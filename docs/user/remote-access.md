@@ -2,6 +2,8 @@
 
 Drive Supaterm from your phone, a browser, or another desktop app while your agents run on a host computer or server. The host must stay running and reachable while you work.
 
+If you use more than one computer, put them in a [fleet](#fleet) so you pair each app once.
+
 ## Set up a host from the terminal
 
 Run `supaterm up` on the machine where your agents will run. Encrypted Relay is on by default. Choose **Local network** only on networks you trust: direct LAN connections use plain HTTP, so someone on the network could read a pairing code or session token. Clear both to turn off remote access.
@@ -43,6 +45,59 @@ Use a lookup service that supports Supaterm’s WebSocket protocol for signed pk
 Enter an HTTPS address outside local development. Supaterm opens a secure WebSocket at `<lookup-url>/<key>?role=publish` on the host and `<lookup-url>/<key>?role=watch` on the joining device. If you use a reverse proxy, allow WebSocket upgrades on both routes.
 
 To restore the default pairing service, run `supaterm settings set irohLookupUrl ""`. Hosts using Supaterm's relays still use Supaterm's directory to advertise their current relay. Hosts with custom relays skip that directory.
+
+## Fleet
+
+A fleet is a group of your own computers that trust each other. Pair an app once and it reaches every computer in the fleet, including ones you add later. Agents on any of the computers can work on the others, so you don't need to [link them](#link-another-environment) yourself.
+
+Every computer and every paired app gets **full access to the whole fleet**. Add only computers and apps you would trust with all of them. A computer can be in one fleet at a time. Only you can change a fleet, in Settings or with the command line. Agents have no tool for it.
+
+### Create a fleet and add computers
+
+- **In Settings**: Open **Settings → Environments → Fleet** on web, desktop, or mobile and create a fleet on one computer. Invite another computer from there, then join with that invitation on the other one.
+- **In a terminal**, such as on a headless server: Run `supaterm fleet create` on the first computer and `supaterm fleet invite` to add another. On the computer you are adding, run `supaterm fleet join` with the link or the four words. It shows which computers are in the fleet and asks before it joins. In a script, pass `--yes`.
+
+```sh
+supaterm fleet create
+supaterm fleet invite
+supaterm fleet join "violin garden tiger lamp"
+```
+
+Any computer in the fleet can invite the next one. An invitation works once and expires after five minutes. Supaterm must be running on both computers, and they must reach each other over Encrypted Relay, Tailscale, or HTTPS. Computers don't join over a plain HTTP address on your local network.
+
+Run `supaterm fleet list` to see the computers and apps and whether each one has access. Add `--json` for scripts.
+
+### Pair an app with the fleet
+
+Create an app invitation in **Settings → Sharing & access** on any computer in the fleet, or run `supaterm fleet invite --app` there. Scan the QR code, open the link, or enter the four words as you would for a single computer. The other computers then appear in the app by themselves.
+
+An app that is too old for fleets pairs with only the computer that made the invitation. In a browser, a computer that is reachable only through Encrypted Relay needs [`supaterm relay-client`](#pair-through-the-encrypted-relay) running on the browser's computer.
+
+### Sign out, remove, or hide
+
+| To                                 | Do this                                                                                                                                                                                       |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign one app out of every computer | Remove the app in **Settings → Environments → Fleet**, or run `supaterm fleet remove <name>`. Your other apps stay signed in.                                                                 |
+| Keep an app off one computer       | Revoke it in **Settings → Sharing & access → Authorized clients** on that computer. It keeps the rest of the fleet. Run `supaterm fleet allow <name>` on that computer to let it back in.     |
+| Take a computer out                | Remove it from another computer in the fleet, or run `supaterm fleet leave` on the computer itself. It loses access to the others, and they lose access to it. Its projects and threads stay. |
+| Stop showing a computer in one app | Hide it in that app. It stays in the fleet, and your other apps and agents still reach it.                                                                                                    |
+| Reuse a computer that was removed  | Run `supaterm fleet forget` on it, then join again with a new invitation.                                                                                                                     |
+
+If two members have the same name, use the ID from `supaterm fleet list`.
+
+### When a computer is asleep or removals conflict
+
+A computer that is asleep or offline learns about changes when it is back and reaches another computer or one of your apps. Until then it can still accept an app or computer you removed elsewhere. If you lose a device, check that the computers it could reach are awake.
+
+If two computers remove each other before they hear from one another, Supaterm doesn't pick a winner. The members in dispute are put on hold and lose fleet access at once, while the rest of the fleet keeps working. Access comes back by itself if later changes settle the conflict. If it doesn't, leave the fleet on the computer that is on hold and join again, or pair the app again. Work on the computer itself isn't affected.
+
+### What stays the same
+
+Pairings with a single computer, limited invitations, guests, and SSH connections work as before and never gain fleet access. Removing a device from the fleet doesn't end a separate pairing it has with one computer, so revoke that under **Authorized clients** too.
+
+If you already linked two computers, agents keep that link's limits even after both are in the fleet. To give them the fleet's access, forget the link in **Settings → Environments → Linked environments**.
+
+A [managed policy](./managed-policy.md) that turns off linked environments or remote clients also keeps a computer out of fleets.
 
 ## Add a connection from a terminal
 
@@ -134,6 +189,8 @@ It installs an AppArmor profile for Chrome's sandbox plus missing libraries and 
 
 ## Link another environment
 
+Computers in the same [fleet](#fleet) don't need links. Link environments when you want access in one direction only, or with limits.
+
 When you pair a new server with full access in the desktop app or a local browser, Supaterm links it automatically. The server needs an HTTPS, Tailscale, or Encrypted Relay address.
 
 Agents on your computer can start threads on the server and keep working after you close the app. Agents on the server don't get access to your computer.
@@ -189,7 +246,7 @@ A Git checkout continues in a new worktree with your unpushed commits, uncommitt
 
 ## Manage or revoke access
 
-Manage pairing links and client sessions in **Settings → Sharing & access → Authorized clients** on the host, or with `supaterm auth --help`. Revoking an unused link prevents new pairings. Revoking a paired device’s session disconnects it until you pair it again with a fresh link. The desktop app on the host can sign back in to its own server automatically.
+Manage pairing links and client sessions in **Settings → Sharing & access → Authorized clients** on the host, or with `supaterm auth --help`. Revoking an unused link prevents new pairings. Revoking a paired device’s session disconnects it until you pair it again with a fresh link. If the device is in your [fleet](#sign-out-remove-or-hide), it loses only this computer until you allow it again. The desktop app on the host can sign back in to its own server automatically.
 
 - **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `supaterm pair`, `supaterm auth pairing create`, or `supaterm auth session issue`. The selected scopes replace the default permissions; each command's `--help` lists them. Without `--scope`, tokens get every permission, including managing access.
 - A client that should not manage access must also go without `terminal:operate` and `orchestration:operate`, since a terminal or full-access agent on the host can reach it.

@@ -278,7 +278,7 @@ const resolveTailscaleLocalTarget = (
   return { localPort: state.port };
 };
 
-const pairingWordsLine = (words: string) => `Pairing words: ${displayPairingWords(words)}`;
+export const pairingWordsLine = (words: string) => `Pairing words: ${displayPairingWords(words)}`;
 
 const formatPairOutput = (input: {
   readonly serverLabel: string;
@@ -365,14 +365,14 @@ const probeEnvironmentDescriptor: (
   Effect.catch((outcome) => Effect.succeed(outcome)),
 );
 
-interface DiscoveredPairTarget {
+export interface DiscoveredPairTarget {
   readonly baseDir: string;
   readonly variant: PairStateVariant;
   readonly state: PersistedServerRuntimeState;
   readonly descriptor: ExecutionEnvironmentDescriptor;
 }
 
-const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
+export const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
   explicitBaseDir: string | undefined,
 ) {
   const hasExplicitBaseDir = explicitBaseDir !== undefined && explicitBaseDir.trim().length > 0;
@@ -421,7 +421,7 @@ const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
  * pinned to where the runtime state was actually found, independent of ambient environment
  * variables.
  */
-const makePairServerConfig = Effect.fn(function* (input: {
+export const makePairServerConfig = Effect.fn(function* (input: {
   readonly target: DiscoveredPairTarget;
   readonly logLevel: ServerConfig.ServerConfig["Service"]["logLevel"];
 }) {
@@ -471,6 +471,29 @@ const makePairServerConfig = Effect.fn(function* (input: {
     tailscaleServeEnabled: false,
     tailscaleServePort: DEFAULT_TAILSCALE_SERVE_PORT,
   });
+});
+
+/** Where the server answers without the relay: one address for the link, and its other routes. */
+export const resolveDirectPairingRoutes = Effect.fn("pair.resolveDirectPairingRoutes")(function* ({
+  state,
+}: DiscoveredPairTarget) {
+  const interfaces = (yield* HostProcess.NetworkInterfaces)();
+  const endpoints = yield* discoverBoundEndpoints({
+    platform: yield* HostProcess.Platform,
+    host: state.host,
+    port: state.port,
+    privateNetworkOnly: state.privateNetworkOnly,
+    interfaces,
+  });
+  return {
+    baseUrl:
+      state.devUrl ??
+      resolveHeadlessConnectionString(state.host, state.port, {
+        interfaces,
+        privateEndpoints: state.privateNetworkOnly ? endpoints : undefined,
+      }),
+    routes: endpoints.map((endpoint) => endpoint.httpBaseUrl),
+  };
 });
 
 const awaitEnvironmentDescriptor = Effect.fn(function* (baseUrl: string) {
@@ -795,21 +818,9 @@ export const pairCommand = Command.make("pair", {
         pairingBaseUrl = resolved.baseUrl;
         notes.push(...resolved.notes);
       }
-      const interfaces = (yield* HostProcess.NetworkInterfaces)();
-      const endpoints = yield* discoverBoundEndpoints({
-        platform: yield* HostProcess.Platform,
-        host: target.state.host,
-        port: target.state.port,
-        privateNetworkOnly: target.state.privateNetworkOnly,
-        interfaces,
-      });
+      const direct = yield* resolveDirectPairingRoutes(target);
       if (pairingBaseUrl === undefined) {
-        pairingBaseUrl =
-          target.state.devUrl ??
-          resolveHeadlessConnectionString(target.state.host, target.state.port, {
-            interfaces,
-            privateEndpoints: target.state.privateNetworkOnly ? endpoints : undefined,
-          });
+        pairingBaseUrl = direct.baseUrl;
         if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
           notes.push(
             `This URL is only reachable from this machine. Re-run with --tailscale, or use \`${yield* resolveHostCliHint("up", Option.some(target.baseDir), ["--lan"])}\` to set up a background service on a trusted network.`,
@@ -833,7 +844,7 @@ export const pairCommand = Command.make("pair", {
       const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential, {
         environmentId: target.descriptor.environmentId,
         irohRelayUrls,
-        routes: endpoints.map((endpoint) => endpoint.httpBaseUrl),
+        routes: direct.routes,
       });
 
       yield* Console.log(

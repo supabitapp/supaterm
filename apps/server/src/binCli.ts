@@ -24,6 +24,7 @@ import * as CliOutputLive from "./cli/cliOutput.ts";
 import { closestCommand } from "./cli/closestCommand.ts";
 import type { doctorCommand } from "./cli/doctor.ts";
 import type { environmentCommand } from "./cli/environment.ts";
+import type { fleetCommand } from "./cli/fleet.ts";
 import type { installCommand } from "./cli/install.ts";
 import type { mcpCommand } from "./cli/mcp.ts";
 import type { pairCommand } from "./cli/pair.ts";
@@ -142,6 +143,7 @@ type LoadedCliSubcommand =
   | typeof pairCommand
   | typeof authCommand
   | typeof environmentCommand
+  | typeof fleetCommand
   | typeof mcpCommand
   | typeof browserCommand
   | typeof projectCommand
@@ -230,6 +232,11 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
     alias: "env",
     description: "Name this environment, or link others so agents here can work there.",
     load: () => import("./cli/environment.ts").then((m) => m.environmentCommand),
+  },
+  {
+    name: "fleet",
+    description: "Link your computers so each app pairs once and agents can work on all of them.",
+    load: () => import("./cli/fleet.ts").then((m) => m.fleetCommand),
   },
   {
     name: "mcp",
@@ -349,7 +356,7 @@ const subcommandEntries: ReadonlyArray<CliSubcommand | LazySubcommandDescriptor>
 const subcommandGroups = [
   ["Run and connect", ["up", "pair", "status", "start", "serve", "app", "relay-client"]],
   ["Projects and automation", ["project", "thread", "workflow", "mcp", "browser"]],
-  ["Settings and access", ["settings", "theme", "environment", "auth", "policy"]],
+  ["Settings and access", ["settings", "theme", "environment", "fleet", "auth", "policy"]],
   ["Install and update", ["service", "install", "update", "uninstall"]],
   ["Troubleshoot", ["doctor", "trace", "triage", "usage", "help"]],
 ] as const;
