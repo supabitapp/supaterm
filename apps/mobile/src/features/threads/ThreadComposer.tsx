@@ -137,12 +137,7 @@ import {
 } from "./composerSendPresentation";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
-import {
-  ATTACHMENT_GAP,
-  ATTACHMENT_SIZE,
-  EDITOR_MIN_HEIGHT,
-  composerLayout,
-} from "./composerLayout";
+import { ATTACHMENT_GAP, EDITOR_MIN_HEIGHT, composerLayout } from "./composerLayout";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerSuggestionChip } from "./ComposerSuggestionChip";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
@@ -199,6 +194,7 @@ export interface ThreadComposerProps {
   readonly contentMaxWidth?: number;
   readonly commandMenuMaxHeight: DerivedValue<number>;
   readonly commandMenuRoom: number;
+  readonly draftRoom: number | null;
   readonly bottomInset?: number;
   readonly connectionState: RemoteClientConnectionState;
   readonly environmentLabel: string | null;
@@ -716,9 +712,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       ? composerMenu.trigger
       : null;
   const isCommandMenuOpen = commandMenuTrigger !== null;
-  const { attachments: attachmentLayout, editorMaxHeight } = composerLayout({
+  const {
+    attachments: attachmentLayout,
+    attachmentSize,
+    editorMinHeight,
+    editorMaxHeight,
+  } = composerLayout({
     expanded: isExpanded,
     commandMenuRoom: isCommandMenuOpen ? props.commandMenuRoom : null,
+    draftRoom: props.draftRoom,
     hasAttachments: stripAttachments.length > 0 || pendingNativeImageCount > 0,
     canStackImages:
       pendingNativeImageCount === 0 &&
@@ -729,7 +731,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     0,
     Math.round((DICTATION_EDITOR_HEIGHT - bodyText.lineHeight) / 2),
   );
-  const baseEditorHeight = isVoiceInputPresented ? DICTATION_EDITOR_HEIGHT : EDITOR_MIN_HEIGHT;
+  const baseEditorHeight = isVoiceInputPresented ? DICTATION_EDITOR_HEIGHT : editorMinHeight;
   const editorPadding = isVoiceInputPresented ? dictationInset : EDITOR_VERTICAL_PADDING;
   const minEditorHeight =
     measuredSuggestion &&
@@ -1187,7 +1189,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             >
               <ComposerAttachmentStrip
                 uploadConnected={thumbnailConnection}
-                imageSize={ATTACHMENT_SIZE}
+                imageSize={attachmentSize}
                 environmentId={props.environmentId}
                 attachments={stripAttachments}
                 pendingImageCount={pendingNativeImageCount}

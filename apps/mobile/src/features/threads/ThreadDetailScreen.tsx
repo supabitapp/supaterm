@@ -1473,6 +1473,8 @@ function ThreadDetailBody(
     composerLift;
   const commandMenuRoom =
     commandMenuViewportHeight - composerBottomInset - COMPOSER_EXPANDED_CHROME;
+  const [draftControlsHeight, setDraftControlsHeight] = useState(0);
+  const draftRoom = props.draftMode ? commandMenuRoom - draftControlsHeight : null;
   const { height: keyboardTranslation, progress: keyboardProgress } =
     useReanimatedKeyboardAnimation();
   const commandMenuMaxHeight = useDerivedValue(() => {
@@ -2502,10 +2504,19 @@ function ThreadDetailBody(
                     </View>
                   ) : (
                     <>
-                      {props.draftMode?.controls(draftViewportHeight)}
+                      {props.draftMode ? (
+                        <View
+                          onLayout={(event) =>
+                            setDraftControlsHeight(event.nativeEvent.layout.height)
+                          }
+                        >
+                          {props.draftMode.controls(draftViewportHeight)}
+                        </View>
+                      ) : null}
                       <ThreadComposer
                         commandMenuMaxHeight={commandMenuMaxHeight}
                         commandMenuRoom={commandMenuRoom}
+                        draftRoom={draftRoom}
                         isDraft={Boolean(props.draftMode)}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}
