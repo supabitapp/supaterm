@@ -148,7 +148,17 @@ export function rebaseScheduledTaskSchedule<
     key === "filters" || key === "savedFilters"
       ? filtersChanged
       : !sameValue(base[key], remote[key]);
-  if (draft[mode] === remote[mode] && (base[mode] === draft[mode] || draft[mode] === "webhook")) {
+  // While another type is selected here, the saved type's fields still follow for a switch back.
+  // The rest stay: a saved mobile draft keeps values typed for other types, which `remote` lacks.
+  if (base[mode] === remote[mode]) {
+    const fields =
+      draft[mode] === base[mode]
+        ? groups
+        : groups.filter((keys) => keys.some((key) => belongsToScheduleType(key, base[mode])));
+    return rebaseFields(fields, session, remote, movedElsewhere);
+  }
+  // Both sides switched to a webhook, whose fields then combine one by one.
+  if (draft[mode] === "webhook" && remote[mode] === "webhook") {
     return rebaseFields(
       groups,
       { ...session, base: { ...base, [mode]: remote[mode] } },

@@ -1,4 +1,10 @@
-import { ProjectId, RunId, RuntimeRequestId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import {
+  EnvironmentId,
+  ProjectId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@supaterm/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@supaterm/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
@@ -204,7 +210,49 @@ describe("activityRows", () => {
       ),
       expected: [["unread", "completed"]],
     },
+    {
+      case: "a thread another machine's captain took over announces its result, a task sent here does not",
+      threads: [{ claimId: "claim" }, {}].map((claim, index) =>
+        shell(`away-${index}`, {
+          status: "completed",
+          latestRunId: RunId.make(`run:away-${index}`),
+          latestRunCompletedAt: at(5),
+          delegatedFrom: {
+            environmentId: EnvironmentId.make("there"),
+            threadId: ThreadId.make("captain"),
+            title: "Captain",
+            ...claim,
+          },
+        }),
+      ),
+      expected: [["away-0", "completed"]],
+    },
   ])("$case", ({ threads, expected }) => {
     expect(rows(threads)).toEqual(expected);
+  });
+
+  it("gives the user a captain's thread's question once the captain left it open", () => {
+    const worker = shell("worker", { ...child("worker", "subagent"), ...asks("user_input", 10) });
+    const waits = (captain: Partial<OrchestrationV2ThreadShell>, wasAnnounced = false) => {
+      const lead = shell("parent", { captain: { promotedAt: "2027-01-01T00:00:00.000Z" } });
+      const byId = new Map(
+        [{ ...lead, ...captain }, worker].map((thread) => [thread.id, thread] as const),
+      );
+      return activityRows(
+        byId.values(),
+        (id) => byId.get(id),
+        1_800_000_100_000,
+        () => wasAnnounced,
+      ).flatMap((row) => row.waits.map((wait) => [row.thread.id, wait.status, wait.at]));
+    };
+    const running = { activityRunStatus: "running", status: "running" } as const;
+    expect(waits(running)).toEqual([]);
+    expect(waits({ status: "completed", latestRunCompletedAt: at(5) })).toEqual([]);
+    // The alert counts from when it became the user's, or it would be too old to ring.
+    expect(waits({ status: "completed", latestRunCompletedAt: at(60) })).toEqual([
+      ["parent", "user_input", DateTime.toEpochMillis(at(60))],
+    ]);
+    // Its next turn does not take the question back.
+    expect(waits(running, true)).toHaveLength(1);
   });
 });

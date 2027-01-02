@@ -146,7 +146,7 @@ describe("persistent project favicon cache", () => {
     "gives no icon, and saves none, that was asked for before a clear (%s)",
     async (scope) => {
       const { storage, load, records, cache: lastLaunch } = fixture();
-      await lastLaunch.resolve(target, url, signal());
+      await lastLaunch.resolve(target, source(url), signal());
       await lastLaunch.flush();
       expect(records.size).toBe(1);
       load.mockClear();
@@ -156,7 +156,7 @@ describe("persistent project favicon cache", () => {
         load,
       });
       // A launch asks for the icons before storage answers.
-      const asked = [null, url].map((value) => cache.resolve(target, value, signal()));
+      const asked = [null, source(url)].map((value) => cache.resolve(target, value, signal()));
       // Lets them get as far as that read.
       await Promise.resolve();
       const clear = () =>
@@ -175,16 +175,16 @@ describe("persistent project favicon cache", () => {
   it("saves no icon that was asked for between two clears", async () => {
     const { cache, load, records } = fixture();
     const first = cache.clearEnvironment(target.environmentId);
-    const asked = cache.resolve(target, url, signal());
+    const asked = cache.resolve(target, source(url), signal());
     const other = cache.resolve(
       { ...target, environmentId: EnvironmentId.make("other") },
-      url,
+      source(url),
       signal(),
     );
     const second = cache.clearEnvironment(target.environmentId);
     expect(await asked).toBeNull();
     // The clears are not about this one.
-    expect(await other).toBe(image);
+    expect(await other).toEqual(shown(image));
     await Promise.all([first, second]);
     await cache.flush();
     expect(load).toHaveBeenCalledOnce();
@@ -192,7 +192,7 @@ describe("persistent project favicon cache", () => {
 
     // One that starts during the last clear waits for it and then loads.
     const last = cache.clearEnvironment(target.environmentId);
-    expect(await cache.resolve(target, url, signal())).toBe(image);
+    expect(await cache.resolve(target, source(url), signal())).toEqual(shown(image));
     await last;
   });
 

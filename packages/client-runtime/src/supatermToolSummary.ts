@@ -1173,6 +1173,11 @@ export function summarizeSupatermToolCalls(
           );
       break;
     }
+    case "status-update":
+      label = done
+        ? resolve(msg("Updated its status"))
+        : resolve(msg("Tried to update its status"));
+      break;
     case "tool-search": {
       const count = selected.length;
       label = done

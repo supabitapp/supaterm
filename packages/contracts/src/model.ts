@@ -2,6 +2,15 @@ import * as Schema from "effect/Schema";
 import { ForwardCompatibleArray, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ProviderDriverKind } from "./providerInstance.ts";
 
+export const ProviderOptionSelectionValue = Schema.Union([TrimmedNonEmptyString, Schema.Boolean]);
+export type ProviderOptionSelectionValue = typeof ProviderOptionSelectionValue.Type;
+
+export const ProviderOptionSelection = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  value: ProviderOptionSelectionValue,
+});
+export type ProviderOptionSelection = typeof ProviderOptionSelection.Type;
+
 export const ProviderOptionChoice = Schema.Struct({
   id: TrimmedNonEmptyString,
   label: TrimmedNonEmptyString,
@@ -45,15 +54,6 @@ export const ProviderOptionDescriptor = Schema.Union([
   BooleanProviderOptionDescriptor,
 ]);
 export type ProviderOptionDescriptor = typeof ProviderOptionDescriptor.Type;
-
-export const ProviderOptionSelectionValue = Schema.Union([TrimmedNonEmptyString, Schema.Boolean]);
-export type ProviderOptionSelectionValue = typeof ProviderOptionSelectionValue.Type;
-
-export const ProviderOptionSelection = Schema.Struct({
-  id: TrimmedNonEmptyString,
-  value: ProviderOptionSelectionValue,
-});
-export type ProviderOptionSelection = typeof ProviderOptionSelection.Type;
 
 export const ProviderOptionSelections = Schema.Array(ProviderOptionSelection);
 export type ProviderOptionSelections = typeof ProviderOptionSelections.Type;

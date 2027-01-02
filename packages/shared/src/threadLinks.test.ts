@@ -42,17 +42,20 @@ const japanese: M = (encodedMsg, options) => {
 describe("thread link destinations", () => {
   it("recognizes a thread route only on an app origin", () => {
     const origins = ["https://example.test:8443/"];
-    expect(parseThreadLinkHref("https://example.test:8443/local/chat%2F1", origins)).toEqual(
-      ref("local", "chat/1"),
+    const uuid = "0b9f6c1e-3d52-4c7a-9e18-5f2a7d40c6b3";
+    expect(parseThreadLinkHref(`https://example.test:8443/${uuid}/chat%2F1`, origins)).toEqual(
+      ref(uuid, "chat/1"),
     );
-    expect(parseThreadLinkHref("https://example.test/local/chat", origins)).toBeNull();
+    expect(parseThreadLinkHref(`https://example.test/${uuid}/chat`, origins)).toBeNull();
     for (const path of [
       "settings/general",
       "api/status",
-      "a/b/c",
-      "a/%zz",
-      "a/b?prompt=x",
-      "a/b#x",
+      "build-shelf/Reader-a1b2.apk",
+      "build-shelf/manual",
+      `${uuid}/b/c`,
+      `${uuid}/%zz`,
+      `${uuid}/b?prompt=x`,
+      `${uuid}/b#x`,
     ]) {
       expect(parseThreadLinkHref("https://example.test:8443/" + path, origins)).toBeNull();
     }

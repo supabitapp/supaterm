@@ -542,6 +542,7 @@ describe("VoiceInputController", () => {
       error: "Could not save this recording.",
       errorAction: "retry",
       errorCode: "save-failed",
+      hasRetainedRetry: true,
       i18nMessage: ["Could not save this recording."],
     });
     expect(failing.deleted).toEqual([]);
@@ -814,6 +815,18 @@ describe("VoiceInputController", () => {
       { text: "hello late text", selection: { start: 15, end: 15 } },
     ]);
     expect(harness.deleted).toEqual(["file:///voice.m4a"]);
+  });
+
+  it("ends the wait after Stop as soon as the app reaches the background", async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = createHarness({ inputTailMillis: 400 });
+      await harness.controller.start();
+      await harness.controller.appMovedToBackground();
+      expect(harness.commits).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps what was already recorded when the app reaches the background", async () => {

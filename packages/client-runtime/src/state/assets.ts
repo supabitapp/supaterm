@@ -408,6 +408,8 @@ export function createAssetEnvironmentAtoms<R, E>(
 export function createProjectFaviconUrlAtomFamily<R, E>(input: {
   readonly runtime: Atom.AtomRuntime<ProjectFaviconUrls.ProjectFaviconUrls | R, E>;
   readonly imageCache: ProjectFaviconCache;
+  /** Runs before an icon's first URL is minted. A cached image shows meanwhile. */
+  readonly beforeMint?: Effect.Effect<void>;
   readonly projectClones?: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<ReadonlyArray<ProjectCloneSnapshot>>;

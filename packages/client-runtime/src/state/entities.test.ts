@@ -20,7 +20,12 @@ import { v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { deriveLatestThreadRun, deriveThreadRuntime } from "./threadExecution.ts";
 import { isThreadWorking } from "./threadInbox.ts";
 import { derivePendingThreadRequests } from "./threadRequests.ts";
-import { formatWorkingDurationLabel, workingDurationShownMs } from "./threadTiming.ts";
+import {
+  formatWorkingDurationLabel,
+  resolveThreadListDurationStartedAt,
+  resolveThreadTotalWorkMs,
+  workingDurationShownMs,
+} from "./threadTiming.ts";
 
 const environmentId = EnvironmentId.make("environment-v2");
 
@@ -256,6 +261,26 @@ describe("V2 client presentation", () => {
     expect(startedAt({ status: "active", startedAt: goalStartedAt }, "preparing")).toBe(
       runStartedAt,
     );
+
+    const shell = presentThreadShell(environmentId, v2ThreadShell);
+    const row = {
+      ...shell,
+      latestRun: null,
+      runtime: {
+        status: "running" as const,
+        activeRunId: null,
+        activityStartedAt: runStartedAt,
+        providerInstanceId: shell.providerInstanceId,
+        providerName: null,
+        lastError: null,
+        updatedAt: runStartedAt,
+      },
+      completedWorkMs: 5_000,
+      goal: { objective: "Ship", status: "active" as const, startedAt: goalStartedAt },
+    };
+    expect(resolveThreadListDurationStartedAt(row)).toBe(goalStartedAt);
+    // `completedWorkMs` holds the goal's earlier runs, so only the one at work adds to it.
+    expect(resolveThreadTotalWorkMs(row, Date.parse(runStartedAt) + 1_000)).toBe(6_000);
   });
 
   it("parks waiting runtime for a post-settlement roster without hiding active running work", () => {

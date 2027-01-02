@@ -37,6 +37,8 @@ import type { ThreadStructure, ThreadStructureVisibleTurnItem } from "./models.t
 import {
   createEnvironmentThreadDetailAtoms,
   deriveWorkspaceMutationId,
+  makeQueuedCountSelector,
+  makeQueueWorkflowSelector,
   resolveLatestForkTarget,
   sameThreadStructure,
 } from "./threadDetail.ts";

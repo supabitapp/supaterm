@@ -302,7 +302,7 @@ export function filterWithoutMovedCopies<T extends MovableThread>(
 /**
  * Filters a thread list to top-level searchable conversations: excludes archived
  * threads, subagents, remote delegates (`delegatedFrom`), side chats, and departed
- * handoff copies.
+ * handoff copies. An open delegate whose parent moved away has no other place, so search finds it.
  */
 export function filterSearchableThreads<
   T extends MovableThread &

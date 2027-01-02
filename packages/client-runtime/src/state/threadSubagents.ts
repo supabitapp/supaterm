@@ -1,5 +1,5 @@
 import * as DateTime from "effect/DateTime";
-import type { NodeId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { NodeId, type ThreadId } from "@supaterm/contracts/baseSchemas";
 import {
   canStopNativeSubagent,
   isOrchestrationV2WorkActive,
@@ -517,7 +517,9 @@ export function deriveThreadSubagentsOverview(input: {
   readonly isThreadHidden?: ((threadId: ThreadId) => boolean) | undefined;
   readonly excludedChildIds?: ReadonlySet<ThreadId> | null;
 }): ThreadSubagentsOverview {
-  const { eligible, rolledBackOnlyChildThreadIds } = partitionProjectionSubagents(input.projection);
+  const partition = partitionProjectionSubagents(input.projection);
+  const { rolledBackOnlyChildThreadIds } = partition;
+  const eligible = withLinkedThreads(partition.eligible, input.projection?.thread);
   const focusRunId = resolveFocusSubagentRunId(input.projection, eligible);
   const latestByChildThread = selectLatestSubagentsByChildThread(eligible);
   // Archived and deleted children leave the active shells, but the parent keeps its record. Only a

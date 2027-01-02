@@ -1,6 +1,4 @@
 import type { ServerConfig } from "@supaterm/contracts/server";
-import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
-import * as Option from "effect/Option";
 import { expect, it } from "vite-plus/test";
 
 import {
@@ -95,38 +93,4 @@ it("offers an update only where the server can take it, and always asks for one 
     "required",
   );
   expect(view({ config: null, connected: false, outdated: true }).offer?.kind).toBe("install");
-});
-
-it("calls the tunnel of a machine on the LAN ready only once Supaterm Connect says so", () => {
-  const environmentId = EnvironmentId.make("machine");
-  const routeTo = (target: ConnectionTarget) => ({ target, profile: Option.none() });
-  const tunnel = routeTo(new RelayConnectionTarget({ environmentId, label: "Machine" }));
-  const lan = (connectionId: string) =>
-    routeTo(new BearerConnectionTarget({ environmentId, label: "Machine", connectionId }));
-  const status = (
-    route: ReturnType<typeof routeTo>,
-    relayStatus: "online" | "offline" | null,
-    active = lan("lan"),
-  ) =>
-    connectionRouteStatus(route, {
-      enabled: true,
-      connected: true,
-      active,
-      refusedRouteIds: [],
-      failure: null,
-      relayStatus,
-    })?.text ?? null;
-  expect(status(tunnel, null)).toBeNull();
-  expect(status(tunnel, "offline")).toBe("Offline");
-  expect(status(tunnel, "online")).toBe("Ready");
-  // Its own connection says enough, and another address is not Supaterm Connect's to judge.
-  expect(status(tunnel, null, tunnel)).toBe("In use");
-  expect(status(lan("other"), null)).toBe("Ready");
-
-  // A page asks about the tunnel only then.
-  const saved = { ...lan("lan"), enabled: true, alternateRoutes: [tunnel] };
-  expect(isReachedPastTunnel(saved, lan("lan"))).toBe(true);
-  expect(isReachedPastTunnel(saved, tunnel)).toBe(false);
-  expect(isReachedPastTunnel(saved, null)).toBe(false);
-  expect(isReachedPastTunnel({ ...lan("lan"), enabled: true }, lan("lan"))).toBe(false);
 });

@@ -146,7 +146,9 @@ export async function linkForCaptain(
   input: {
     readonly names: Parameters<typeof captainLinkOffer>[0];
     /** Undefined when this client does not know the target. */
-    readonly machine: Pick<LinkableMachine, "environmentId" | "label" | "urls"> | undefined;
+    readonly machine:
+      | Pick<LinkableMachine, "environmentId" | "label" | "urls" | "irohRelayUrls">
+      | undefined;
     readonly mint: (
       environmentId: EnvironmentId,
       access: AuthMcpClientAccess,

@@ -6,10 +6,12 @@ import type {
   AuthRevokeClientSessionInput,
   AuthRevokePairingLinkInput,
 } from "@supaterm/contracts/auth";
+import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { canFallBackToPairingLink } from "@supaterm/contracts/environmentHttp";
 import { RelayPreparationError } from "@supaterm/contracts/relay";
 import { WS_METHODS } from "@supaterm/contracts/rpc";
 import * as Effect from "effect/Effect";
+import * as Latch from "effect/Latch";
 import type * as HttpClient from "effect/http/HttpClient";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -19,7 +21,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { PreparedConnection } from "../connection/model.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { subscribe } from "../rpc/client.ts";
+import { subscribeDynamic } from "../rpc/client.ts";
 import {
   connectedEnvironment,
   executeAuthenticatedEnvironmentHttpRequest,
@@ -252,12 +254,8 @@ export function createAuthEnvironmentAtoms<R, E>(
           request: ({ client, headers }) => client.revokeOtherClients({ headers }),
         }).pipe(Effect.map((result) => result.revokedCount)),
     }),
-    accessChanges: createEnvironmentSubscriptionAtomFamily(runtime, {
-      label: "environment-data:server:auth-access-changes",
-      subscribe: (_input: null) =>
-        subscribe(WS_METHODS.subscribeAuthAccess, {}).pipe(
-          Stream.mapAccum(() => EMPTY_AUTH_ACCESS_SNAPSHOT, projectAuthAccessSnapshot),
-        ),
-    }),
+    accessChanges,
+    /** The same list, for a reader that can wait for `beforeWatchedAccess`. */
+    watchedAccessChanges: access?.watched ?? accessChanges,
   };
 }

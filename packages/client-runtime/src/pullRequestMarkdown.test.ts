@@ -10,18 +10,20 @@ import { SOURCE_CONTROL_MEDIA_ASSET } from "@supaterm/contracts/assets";
 import {
   changeRequestReferenceAutolinker,
   makePullRequestMediaKindAtom,
+  pullRequestMediaResource,
   resolveRelativeArtifactLink,
   resolveChangeRequestMediaUrl,
   splitPullRequestBody,
   type PullRequestBodySegment,
 } from "./pullRequestMarkdown.ts";
+import { changeRequestMediaHost } from "./sourceControlClients.ts";
 
 describe("pullRequestMediaResource", () => {
   it("proxies uploads only for the matching Enterprise pull request", () => {
     const url = "https://ghe.example.com/owner/repo/pull/1";
     const host = changeRequestMediaHost({ provider: "github", url });
     const upload = "https://ghe.example.com/user-attachments/assets/abc-123";
-    expect(splitPullRequestBody(upload, () => [], undefined, host)).toMatchObject([
+    expect(splitPullRequestBody(upload, undefined, host)).toMatchObject([
       { kind: "attachment", media: "unknown", url: upload },
     ]);
     expect(pullRequestMediaResource(upload, "/repo", "owner/repo", host)).toMatchObject({

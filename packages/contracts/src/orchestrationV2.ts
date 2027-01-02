@@ -636,7 +636,7 @@ export const sameThreadGroup = (
 ) => a?.id === b?.id && a?.name === b?.name && iconKey(a?.icon) === iconKey(b?.icon);
 
 /**
- * Labs "Supaterm Captains": this thread delegates its work and speaks to the user only through
+ * Labs "Captains": this thread delegates its work and speaks to the user only through
  * `message_user`. Clients hide what it writes and does from `promotedAt` on.
  */
 export const ThreadCaptain = Schema.Struct({
@@ -730,6 +730,13 @@ export const OrchestrationV2AppThread = Schema.Struct({
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
+  captain: Schema.optional(Schema.NullOr(ThreadCaptain)),
+  /** When this thread, or the one it was forked from, stopped being a captain. Its agent hears so once. */
+  captainEndedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+  /** Set while a captain runs a thread it did not start. Not on shells. */
+  takenOver: Schema.optional(Schema.NullOr(ThreadTakenOver)),
+  /** A captain's threads in linked environments that it did not start. Not on shells. */
+  linkedThreads: Schema.optional(Schema.Array(OrchestrationV2LinkedThreadClaim)),
   /** When the last result before the latest quiet scheduled runs came in. Read only while `latestRunQuiet`. */
   lastResultAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
@@ -817,6 +824,31 @@ export const RUN_STOPPED_BY_PROVIDER_REASON = "Stopped by the provider";
 /** The notice of a turn whose start or end was over the checkpoint size limit. Clients show it translated. */
 export const CHECKPOINT_TOO_LARGE_NOTICE =
   "Checkpoint skipped: over 256 MB of new data in a project folder. Its changes in this turn can't be shown as a diff, and a rewind may not restore it. To save checkpoints again, add large build or cache folders to .gitignore.";
+
+/** A command the provider runs itself, so no agent reads or answers it. */
+export function isNativeMaintenanceCommand(message: {
+  readonly text: string;
+  readonly attachments: ReadonlyArray<unknown>;
+}): boolean {
+  return (
+    message.attachments.length === 0 &&
+    ["/compact", "/logout"].includes(message.text.trim().toLowerCase())
+  );
+}
+
+/** Whether a captain owes this message an answer: the user wrote it now, and to the agent. */
+export function awaitsCaptainReply(message: {
+  readonly text: string;
+  readonly attachments: ReadonlyArray<unknown>;
+  readonly createdBy: OrchestrationV2Actor;
+  readonly scheduledTaskId?: ScheduledTaskId | undefined;
+}): boolean {
+  return (
+    message.createdBy === "user" &&
+    message.scheduledTaskId === undefined &&
+    !isNativeMaintenanceCommand(message)
+  );
+}
 
 /** A prompt that only asks the provider to compact, so its turn is the compaction itself. */
 export function isCompactionCommandMessage(message: {
@@ -3134,6 +3166,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
+  captain: Schema.optional(Schema.NullOr(ThreadCaptain)),
   /** The result a quiet latest run leaves unread. Absent from older servers. */
   lastResultAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -3277,7 +3310,7 @@ type OlderDoneCandidate = Pick<
   "lineage" | "delegatedFrom" | "doneOverride" | "doneAt"
 >;
 
-const settledBefore = (thread: OlderDoneCandidate, beforeMs: number): boolean =>
+const doneBefore = (thread: OlderDoneCandidate, beforeMs: number): boolean =>
   isListedThreadLineage(thread.lineage) &&
   thread.doneOverride === "done" &&
   thread.doneAt !== null &&
@@ -3288,15 +3321,15 @@ const settledBefore = (thread: OlderDoneCandidate, beforeMs: number): boolean =>
  * count every such thread, so the server and clients share this one rule.
  */
 export function isOlderDoneThreadShell(thread: OlderDoneCandidate, beforeMs: number): boolean {
-  return thread.delegatedFrom == null && settledBefore(thread, beforeMs);
+  return thread.delegatedFrom == null && doneBefore(thread, beforeMs);
 }
 
 /**
- * A task delegated from a linked environment, settled before `beforeMs`. Shells with
+ * A task delegated from a linked environment, marked done before `beforeMs`. Shells with
  * `omitOlderDelegatedTasks` leave these out and count them apart, in `delegatedCounts`.
  */
 export function isOlderDoneDelegatedShell(thread: OlderDoneCandidate, beforeMs: number): boolean {
-  return thread.delegatedFrom != null && settledBefore(thread, beforeMs);
+  return thread.delegatedFrom != null && doneBefore(thread, beforeMs);
 }
 
 export const OrchestrationV2OlderDoneCount = Schema.Struct({
@@ -3992,7 +4025,7 @@ export const OrchestrationV2Command = Schema.Union([
     ),
     /** The group the new thread starts in. Ignored while Thread groups is off. */
     group: Schema.optional(ThreadGroup),
-    /** Starts the thread as a captain. Refused while Supaterm Captains is off. */
+    /** Starts the thread as a captain. Refused while Captains is off. */
     captain: Schema.optional(Schema.Boolean),
     /** Only the server sets this; a client's thread.create never carries one. */
     linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
@@ -4129,6 +4162,30 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     group: Schema.NullOr(ThreadGroup),
     expectedGroup: Schema.optional(Schema.NullOr(ThreadGroup)),
+  }),
+  Schema.Struct({
+    /**
+     * Makes the thread a captain or an ordinary thread again. Starts no turn: the next message
+     * opens a session for the role and tells the agent about it.
+     */
+    type: Schema.Literal("thread.captain.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    captain: Schema.Boolean,
+  }),
+  Schema.Struct({
+    /**
+     * Hands the thread to a captain, or with null takes it back from the one that runs it. The
+     * thread goes on with what it does, and the captain hears about it with its next message.
+     */
+    type: Schema.Literal("thread.captain.assign"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    captainThreadId: Schema.NullOr(ThreadId),
+    /** The captain the caller saw. Taking the thread back from another one is refused. */
+    expectedCaptainThreadId: Schema.optional(ThreadId),
+    /** The captain's own agent does this, so it needs no telling. */
+    byCaptain: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pin.reorder"),
@@ -4677,6 +4734,33 @@ const OrchestrationV2InternalCommand = Schema.Union([
     /** `environmentId` is this environment's own, which the orchestrator does not know. */
     sameEnvironment: Schema.optional(Schema.Boolean),
   }),
+  /** Hands this thread to a captain in a linked environment, or with null releases that takeover. */
+  Schema.Struct({
+    type: Schema.Literal("thread.captain-claim.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    claimId: TrimmedNonEmptyString,
+    captain: Schema.NullOr(
+      Schema.Struct({ environmentId: EnvironmentId, threadId: ThreadId, title: Schema.String }),
+    ),
+  }),
+  /** The captain's half: records a thread it took over in a linked environment, or its loss. */
+  Schema.Struct({
+    type: Schema.Literal("thread.linked-thread.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    /** The captain's own agent does this, so it needs no telling. */
+    byCaptain: Schema.optional(Schema.Boolean),
+    change: Schema.Union([
+      Schema.Struct({
+        type: Schema.Literal("add"),
+        linked: OrchestrationV2LinkedThreadClaim,
+        /** What the thread does now, which reports to the captain. */
+        runs: Schema.Array(Schema.Struct({ runId: RunId, queued: Schema.Boolean })),
+      }),
+      Schema.Struct({ type: Schema.Literal("remove"), claimId: TrimmedNonEmptyString }),
+    ]),
+  }),
   Schema.Struct({
     type: Schema.Literal("thread.handoff.update"),
     commandId: CommandId,
@@ -4846,6 +4930,23 @@ const OrchestrationV2InternalCommand = Schema.Union([
     nodeId: NodeId,
     turnItemId: TurnItemId,
     ...OrchestrationV2SecretRequestDetailFields,
+  }),
+  /** A captain's question for its user, who answers with a message while its agent goes on. */
+  Schema.Struct({
+    type: Schema.Literal("captain_question.record"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runId: RunId,
+    question: TrimmedNonEmptyString,
+    choices: Schema.Array(TrimmedNonEmptyString),
+  }),
+  /** Where a captain says its work stands. Null once the run ended without it saying so. */
+  Schema.Struct({
+    type: Schema.Literal("captain_status.record"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runId: RunId,
+    status: Schema.NullOr(TrimmedNonEmptyString),
   }),
   Schema.Struct({
     type: Schema.Literal("handoff_request.record"),
@@ -5025,7 +5126,7 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   ]),
   /** The group a new thread starts in. Ignored for an existing thread or while Thread groups is off. */
   group: Schema.optional(ThreadGroup),
-  /** Starts a new thread as a captain. Refused while Supaterm Captains is off. */
+  /** Starts a new thread as a captain. Refused while Captains is off. */
   captain: Schema.optional(Schema.Boolean),
   initialMessage: Schema.optional(
     Schema.Struct({
@@ -5108,7 +5209,7 @@ export const OrchestrationV2SubscribeShellInput = Schema.Struct({
    */
   omitOlderDone: Schema.optionalKey(Schema.Boolean),
   /**
-   * With `omitOlderDone`, snapshots also leave out delegated tasks settled before the same cut
+   * With `omitOlderDone`, snapshots also leave out delegated tasks marked done before the same cut
    * and count them in `olderDone.delegatedCounts`. Older servers ignore it.
    */
   omitOlderDelegatedTasks: Schema.optionalKey(Schema.Boolean),

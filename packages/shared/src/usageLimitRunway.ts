@@ -147,11 +147,11 @@ const orderWithin = ({ outlook, cell }: RunwayEntry) => {
 };
 
 /** Every reported limit on the timeline it resets on, most urgent first. */
-export function usageRunway(pools: readonly LimitPool[], now: number) {
+export function usageRunway(pools: readonly LimitPool[], now: number, showOtherModels = true) {
   const accounts: { pool: LimitPool; row: LedgerRow }[] = [];
   const entries: RunwayEntry[] = [];
   for (const pool of pools) {
-    const { rows, windows } = usageLimitRows(pool, now);
+    const { rows, windows } = usageLimitRows(pool, now, showOtherModels);
     for (const row of rows) {
       accounts.push({ pool, row });
       windows.forEach((window, index) => {

@@ -88,12 +88,12 @@ it("offers a new captain only the threads under its group heading that it can ta
       ...fields,
     }) as EnvironmentThreadShell;
   const lead = member("lead");
-  const settled = member("settled", { doneOverride: "done" });
+  const done = member("done", { doneOverride: "done" });
   const threads = [
     lead,
     member("sibling"),
-    settled,
-    member("settled-too", { doneOverride: "done" }),
+    done,
+    member("done-too", { doneOverride: "done" }),
     member("snoozed", { snoozedUntil: "2026-04-11T00:00:00.000Z" }),
     member("remote", { environmentId: EnvironmentId.make("remote") }),
     member("captain", { captain: { promotedAt: now } }),
@@ -107,7 +107,7 @@ it("offers a new captain only the threads under its group heading that it can ta
       new Set(claims.map((id) => EnvironmentId.make(id))),
     ).map(({ id }) => id);
   expect(offered(lead)).toEqual(["sibling"]);
-  expect(offered(settled)).toEqual([]);
+  expect(offered(done)).toEqual([]);
   // Another machine's threads come along once both can hand one over.
   expect(offered(lead, "local")).toEqual(["sibling"]);
   expect(offered(lead, "local", "remote")).toEqual(["sibling", "remote"]);

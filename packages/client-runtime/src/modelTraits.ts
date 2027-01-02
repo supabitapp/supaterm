@@ -5,6 +5,7 @@ import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
   isClaudeUltrathinkPrompt,
+  settleProviderOptionConflicts,
 } from "@supaterm/shared/model";
 import type { SpeedToggle } from "./providerSpeedToggle.ts";
 import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";

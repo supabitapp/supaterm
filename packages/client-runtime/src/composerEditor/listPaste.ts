@@ -98,7 +98,12 @@ export function pasteList(tr: Transaction, pastedList: ListPaste): void {
   const marker = String($from.node(-1).attrs.marker ?? "-");
   const pasted = tr.doc.type.schema.nodeFromJSON(pastedList);
   if (pastedList.wholeTasks && tr.selection.empty && $from.index(-1) === 0) {
-    tr.insert($from.before(-1), pasted.content.content.slice(0, -1));
+    // The final newline ends the pasted tasks. Leave the original item and its checkmark intact.
+    const { schema } = tr.doc.type;
+    tr.insert(
+      $from.before(-1),
+      pastedList.wholeTasks.map((task) => schema.nodeFromJSON(task)),
+    );
     return;
   }
   // Open edges join the first item to the caret's item and the last to the rest of it.

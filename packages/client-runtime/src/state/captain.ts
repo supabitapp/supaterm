@@ -34,9 +34,9 @@ import type {
 import { type CaptainMove, type CaptainMoveClient, sendCaptainMoves } from "./captainMoves.ts";
 import { isAtomCommandInterrupted, squashAtomCommandFailure } from "./runtime.ts";
 import { resolveSubagentMetadata } from "./subagentDisplay.ts";
-import { effectiveSnoozed, type ThreadSnoozeShell } from "./threadSettled.ts";
+import { effectiveSnoozed, type ThreadSnoozeShell } from "./threadSnooze.ts";
 import { isAnsweringChildQuestion } from "./threadShell.ts";
-import type { ThreadListStatus } from "./threadStatus.ts";
+import type { ThreadRowStatus } from "./threadRowStatus.ts";
 import type { ThreadSubagentOverviewRow } from "./threadSubagents.ts";
 import * as ThreadUndo from "./threadUndo.ts";
 
@@ -128,7 +128,7 @@ type GroupedThread = MovableThread &
 
 /**
  * The other threads listed under the same group heading as `thread` that it can take over as a
- * captain. Settled threads are history, and a settled captain is offered no threads.
+ * captain. Done threads are history, and a Done captain is offered no threads.
  */
 export function groupThreadsForNewCaptain<Thread extends GroupedThread>(
   thread: GroupedThread,
@@ -346,7 +346,6 @@ type Row = OrchestrationV2ProjectedTurnItem;
 /** Cards only the user can answer, failures, and the user's own Stop: Supaterm shows these, not the captain. */
 const SHOWN_TYPES: ReadonlySet<Row["item"]["type"]> = new Set([
   "error",
-  "feedback_request",
   "handoff_request",
   "link_request",
   "run_interrupt_request",
@@ -954,11 +953,11 @@ export function captainWork(
  * A captain between turns still works through its threads, so its row reads Working. Its next turn
  * counts from the user's request, so the time between turns does too.
  */
-export function captainRowStatus(
-  status: ThreadListStatus,
+export function captainRowStatus<Status extends ThreadRowStatus | "preparing">(
+  status: Status,
   captain: Pick<EnvironmentThreadShell, "latestRun" | "latestUserMessageAt" | "runtime">,
   work: CaptainWork,
-): { readonly status: ThreadListStatus; readonly workingSince: string | null } {
+): { readonly status: Status | "working"; readonly workingSince: string | null } {
   const own = status === "working" || status === "preparing";
   if (!own && !(work.any && (status === "waiting" || status === "ready"))) {
     return { status, workingSince: null };

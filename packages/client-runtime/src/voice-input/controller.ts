@@ -120,6 +120,14 @@ export function voiceInputCue(
   return next === "idle" ? "discard" : "stop";
 }
 
+/** The mic retries the dictation kept for this draft instead of recording over it. */
+export function retriesKeptDictation(
+  voice: { readonly state: VoiceInputState; readonly ownerKey: string | null },
+  ownerKey: string | null,
+): boolean {
+  return voice.state.hasRetainedRetry === true && voice.ownerKey === ownerKey;
+}
+
 export type VoiceDraftSnapshot = {
   readonly ownerKey: string;
   readonly text: string;
@@ -464,7 +472,7 @@ function transcriptionFailure(error: unknown): VoiceInputFailure {
   }
   if (isVoiceTranscriptionError(error)) {
     const failure = messageFromError(error);
-    return error.code === "transcription-failed"
+    return error.code === "transcription-failed" || error.code === "disconnected"
       ? { ...failure, code: "transcription-failed" }
       : failure;
   }
@@ -492,6 +500,7 @@ export class VoiceInputController {
   private recordingConfigured = false;
   private finishing = false;
   private endInputTail: (() => void) | null = null;
+  private dropUpload: (() => void) | null = null;
   private retryRecording: {
     uri: string | null;
     ownerKey: string;
@@ -551,7 +560,7 @@ export class VoiceInputController {
         this.capturedDraft = initiatingDraft;
         this.transcription = transcription;
         this.retryRecording = null;
-        await this.finishRecording(true, uri, transcript);
+        await this.finishRecording(true, uri, undefined, transcript);
         return;
       }
       const transcriber = this.dependencies.getTranscriber();
@@ -712,7 +721,12 @@ export class VoiceInputController {
 
   appMovedToBackground(): Promise<void> | void {
     // A call, a timer alert or an app switch must not cost the user what they already said.
-    if (this.state.phase === "recording") return this.stop();
+    if (this.state.phase === "recording") {
+      const stopped = this.stop();
+      // Timers can pause in the background, and the wait would hold the recording open.
+      this.endInputTail?.();
+      return stopped;
+    }
     return this.interruptRecording(
       translatableMessage(msg("Voice input stopped when the app moved to the background.")),
     );
@@ -767,6 +781,7 @@ export class VoiceInputController {
     alreadyStopped: boolean,
     completedUri: string | null,
     deliver?: VoiceRecordingDelivery,
+    knownTranscript?: string,
   ): Promise<void> {
     if (this.finishing || (this.state.phase !== "recording" && this.state.phase !== "preparing"))
       return;
@@ -816,7 +831,7 @@ export class VoiceInputController {
         return;
       }
       const transcription = this.transcription;
-      const recordingUri = this.recordingUri;
+      let recordingUri = this.recordingUri;
       if (
         !transcription ||
         (!transcription.streaming && !recordingUri) ||

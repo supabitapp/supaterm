@@ -12,6 +12,7 @@ import { createModelSelection } from "./model.ts";
 import {
   clearProjectSettingsOverrides,
   hasProjectSettingsOverrides,
+  namedProjectId,
   projectSettingsOverridesForWrite,
   resolveNewThreadEnvMode,
   resolveProjectSettings,

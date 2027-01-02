@@ -33,7 +33,7 @@ import { threadFamilyRead } from "./threadFamilies.ts";
 import { createListedThreadGroupsCache } from "./threadGroups.ts";
 import { hasUnseenPermissionDenial } from "./models.ts";
 import { projectLastActiveTimes } from "./threadSort.ts";
-import { hiddenThreadKeys, NO_HIDDEN_THREADS } from "./threadTagFilter.ts";
+import { hiddenThreadKeys, isRetainedThreadCopy, NO_HIDDEN_THREADS } from "./threadTagFilter.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { EnvironmentShellState } from "./shell.ts";
@@ -56,7 +56,6 @@ const EMPTY_SIDE_CHATS_BY_PARENT: ReadonlyMap<
   ThreadId,
   ReadonlyArray<OrchestrationV2ThreadShell>
 > = new Map();
-const EMPTY_THREAD_IDS: ReadonlySet<ThreadId> = new Set();
 const EMPTY_THREAD_SHELLS: ReadonlyArray<EnvironmentThreadShell> = Object.freeze([]);
 const EMPTY_THREAD_REFS_BY_PROJECT: ReadonlyMap<
   ProjectId,
@@ -89,6 +88,7 @@ export function isShownUnderParent(
 export { movedThreadCopyKeys } from "./threadSearch.ts";
 
 // A moved thread's subagents and side chats stay behind it, so what they delegated is left too.
+// A copy the user released from an unconfirmed move keeps its tasks, whatever continues it.
 function leftByMove(
   { environmentId, threadId }: ScopedThreadRef,
   threads: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>,
@@ -98,14 +98,16 @@ function leftByMove(
   let current: ThreadId | null = threadId;
   while (current !== null && !visited.has(current)) {
     visited.add(current);
+    const thread: OrchestrationV2ThreadShell | undefined = threads.get(current);
+    if (thread?.handoff?.state === "departed") return true;
     if (
       continuedKeys.size > 0 &&
+      (thread === undefined || !isRetainedThreadCopy(thread)) &&
       continuedKeys.has(threadKey({ environmentId, threadId: current }))
-    )
+    ) {
       return true;
-    const thread = threads.get(current);
+    }
     if (thread === undefined) return false;
-    if (thread.handoff?.state === "departed") return true;
     current = isListedThreadLineage(thread.lineage) ? null : thread.lineage.parentThreadId;
   }
   return false;
@@ -185,6 +187,7 @@ const stronger = <B extends RolledUpRequest | null>(a: RolledUpRequest | null | 
 const atOrAfter = (at: DateTime.Utc | null | undefined, since: DateTime.Utc) =>
   at != null && DateTime.toEpochMillis(at) >= DateTime.toEpochMillis(since);
 
+// A captain takes every wake into the turn it is in, so the end of that turn settles it too.
 const wakeIsPending = (parent: OrchestrationV2ThreadShell, askedAt: DateTime.Utc) =>
   parent.status === "queued" ||
   !(
@@ -375,6 +378,7 @@ function sameQuietThreadShell(
     previous.pendingSubagentRequest === next.pendingSubagentRequest &&
     previous.childWorking === next.childWorking &&
     previous.runningSubagentCount === next.runningSubagentCount &&
+    previous.parentMoved === next.parentMoved &&
     sameQuietThread(previous.source, next.source, threadRuntimeIsUnsettled(next.runtime))
   );
 }
@@ -539,6 +543,7 @@ export function createEnvironmentThreadShellAtoms(input: {
       readonly childWorking: boolean;
       readonly connectionPhase: EnvironmentConnectionPhase | undefined;
       readonly nested: number;
+      readonly parentMoved: boolean;
       readonly value: EnvironmentThreadShell;
     }
   >();
@@ -563,6 +568,7 @@ export function createEnvironmentThreadShellAtoms(input: {
       last.request === request &&
       last.childWorking === childWorking &&
       last.nested === nested &&
+      last.parentMoved === parentMoved &&
       last.connectionPhase === connectionPhase
     ) {
       return last.value;
@@ -574,6 +580,7 @@ export function createEnvironmentThreadShellAtoms(input: {
       childWorking,
       connectionPhase,
       nested,
+      parentMoved,
     );
     lastScoped.set(thread, {
       environmentId,
@@ -581,6 +588,7 @@ export function createEnvironmentThreadShellAtoms(input: {
       childWorking,
       connectionPhase,
       nested,
+      parentMoved,
       value,
     });
     return value;
@@ -592,13 +600,14 @@ export function createEnvironmentThreadShellAtoms(input: {
     childWorking: boolean,
     connectionPhase: EnvironmentConnectionPhase | undefined,
     nested: number,
+    parentMoved: boolean,
   ): EnvironmentThreadShell => {
     let byEnvironment = scopedThreads.get(thread);
     if (byEnvironment === undefined) {
       byEnvironment = new Map();
       scopedThreads.set(thread, byEnvironment);
     }
-    const key = `${environmentId}:${request ?? ""}:${connectionPhase ?? ""}:${childWorking}:${nested}`;
+    const key = `${environmentId}:${request ?? ""}:${connectionPhase ?? ""}:${childWorking}:${nested}:${parentMoved}`;
     let value = byEnvironment.get(key);
     if (value === undefined) {
       const shell = presentThreadShell(environmentId, thread, request, nested);
@@ -606,7 +615,12 @@ export function createEnvironmentThreadShellAtoms(input: {
         threadRuntimeIsWorking(shell.runtime) ||
         shell.runtime?.status === "failed" ||
         hasUnseenPermissionDenial(shell);
-      value = { ...shell, connectionPhase, childWorking: childWorking && !ownState };
+      value = {
+        ...shell,
+        connectionPhase,
+        childWorking: childWorking && !ownState,
+        parentMoved,
+      };
       byEnvironment.set(key, value);
     }
     return value;
@@ -633,6 +647,21 @@ export function createEnvironmentThreadShellAtoms(input: {
     }).pipe(Atom.withLabel(`environment-threads:${environmentId}`)),
   );
 
+  // The thread a delegated task shows under and rolls up to. A move leaves the task's record on
+  // the departed copy, never on the continuation, so from then on the task stands on its own.
+  const delegatingParent = (get: Atom.AtomContext, thread: OrchestrationV2ThreadShell) => {
+    const parent = thread.delegatedFrom;
+    if (parent == null) return undefined;
+    const index = get(environmentThreadIndexAtom(parent.environmentId));
+    if (leftByMove(parent, index, get(continuedKeysAtom))) return undefined;
+    // A captain that ends while its machine cannot reach this one leaves the claim behind. Its
+    // list is gone by then, so the thread shows on its own, where the user can remove it.
+    const shell = index.get(parent.threadId);
+    return parent.claimId !== undefined && shell !== undefined && shell.captain == null
+      ? undefined
+      : parent;
+  };
+
   const EMPTY_CHILD_WORK: ReadonlySet<string> = new Set();
   const childWorkAtom = Atom.make((get) => {
     let next: Set<string> | undefined;
@@ -645,7 +674,7 @@ export function createEnvironmentThreadShellAtoms(input: {
           next ??= new Set();
           next.add(threadKey({ environmentId, threadId: parentThreadId }));
         }
-        const parent = thread.delegatedFrom;
+        const parent = delegatingParent(get, thread);
         if (parent && parent.environmentId !== environmentId && delegatedChildIsWorking(thread)) {
           next ??= new Set();
           next.add(threadKey(parent));
@@ -743,10 +772,12 @@ export function createEnvironmentThreadShellAtoms(input: {
       environmentId: EnvironmentId,
       thread: OrchestrationV2ThreadShell | undefined,
     ): ScopedThreadRef | null => {
-      const { lineage, delegatedFrom } = thread ?? {};
-      if (lineage?.relationshipToParent === "subagent" && lineage.parentThreadId !== null) {
+      if (thread === undefined) return null;
+      const { lineage } = thread;
+      if (lineage.relationshipToParent === "subagent" && lineage.parentThreadId !== null) {
         return { environmentId, threadId: lineage.parentThreadId };
       }
+      const delegatedFrom = delegatingParent(get, thread);
       return delegatedFrom !== undefined &&
         environmentIds.has(delegatedFrom.environmentId) &&
         get(input.connectionPhaseAtom(environmentId)) === "connected"
@@ -884,39 +915,6 @@ export function createEnvironmentThreadShellAtoms(input: {
       return next;
     }).pipe(Atom.withLabel(`environment-pending-subagent-requests:${environmentId}`));
   });
-
-  // Parents with a side chat that would sit in Working if it had a row of its own, which
-  // includes one that waits on its subagents. Kept while the same parents qualify.
-  const workingSideChatParentsAtom = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get): ReadonlySet<ThreadId> => {
-      const sideChatsByParent = get(environmentSideChatsByParentAtom(environmentId));
-      if (sideChatsByParent.size === 0) return EMPTY_THREAD_IDS;
-      const subagentRequests = get(pendingSubagentRequestsAtom(environmentId));
-      const connectionPhase = get(input.connectionPhaseAtom(environmentId));
-      const remote = get(remoteWorkAtom);
-      const next = new Set<ThreadId>();
-      for (const [parentId, sideChats] of sideChatsByParent) {
-        if (
-          sideChats.some(
-            (thread) =>
-              thread.archivedAt === null &&
-              isThreadWorking(
-                scopedThread(get, environmentId, thread, subagentRequests, connectionPhase, remote),
-              ),
-          )
-        ) {
-          next.add(parentId);
-        }
-      }
-      return next;
-    }).pipe(
-      Atom.withEquality<ReadonlySet<ThreadId>>(
-        (previous, next) =>
-          previous.size === next.size && [...next].every((id) => previous.has(id)),
-      ),
-      Atom.withLabel(`environment-working-side-chat-parents:${environmentId}`),
-    ),
-  );
 
   const environmentThreadRefsAtom = Atom.family((environmentId: EnvironmentId) => {
     let previousThreads: ReadonlyArray<OrchestrationV2ThreadShell> | undefined;
@@ -1257,7 +1255,6 @@ export function createEnvironmentThreadShellAtoms(input: {
         const threads = get(environmentThreadIndexAtom(projectRef.environmentId));
         const subagentRequests = get(pendingSubagentRequestsAtom(projectRef.environmentId));
         const connectionPhase = get(input.connectionPhaseAtom(projectRef.environmentId));
-        const sideChatWork = get(workingSideChatParentsAtom(projectRef.environmentId));
         for (const ref of refs) {
           const key = threadKey(ref);
           if (seen.has(key)) {
@@ -1268,6 +1265,7 @@ export function createEnvironmentThreadShellAtoms(input: {
           if (thread !== undefined) {
             next.push(
               scopedThread(
+                get,
                 ref.environmentId,
                 thread,
                 subagentRequests,
@@ -1307,10 +1305,17 @@ export function createEnvironmentThreadShellAtoms(input: {
     for (const environmentId of enabledEnvironmentIds(get(input.catalogValueAtom))) {
       const subagentRequests = get(pendingSubagentRequestsAtom(environmentId));
       const connectionPhase = get(input.connectionPhaseAtom(environmentId));
-      const sideChatWork = get(workingSideChatParentsAtom(environmentId));
       for (const thread of get(environmentThreadsAtom(environmentId))) {
         next.push(
-          scopedThread(environmentId, thread, subagentRequests, connectionPhase, childWork, nested),
+          scopedThread(
+            get,
+            environmentId,
+            thread,
+            subagentRequests,
+            connectionPhase,
+            childWork,
+            nested,
+          ),
         );
       }
     }
@@ -1421,6 +1426,29 @@ export function createEnvironmentThreadShellAtoms(input: {
     return next;
   }).pipe(Atom.withLabel("environment-hidden-list-keys"));
 
+  // Navigation also leaves out what an unread config could hide. hiddenThreadKeysAtom does not: an
+  // open thread or notification closes when it is hidden, and these may turn out to be visible.
+  const unlistedThreadKeysAtom = Atom.make((get) => {
+    const hidden = get(hiddenListKeysAtom);
+    const unread = input.hiddenThreadTagsUnreadAtom;
+    const environments = Array.from(
+      enabledEnvironmentIds(get(input.catalogValueAtom)),
+      (environmentId) => ({
+        environmentId,
+        unread: unread !== undefined && get(unread(environmentId)),
+      }),
+    );
+    if (!environments.some((environment) => environment.unread)) return hidden;
+    const unlisted = hiddenThreadKeys(
+      environments.map(({ environmentId, unread }) => ({
+        environmentId,
+        threads: get(environmentThreadsAtom(environmentId)),
+        hiddenTags: unread ? "unread" : get(input.hiddenThreadTagsAtom(environmentId)),
+      })),
+    );
+    return unlisted.size === 0 ? hidden : new Set([...hidden, ...unlisted]);
+  }).pipe(Atom.withLabel("environment-unlisted-thread-keys"));
+
   // Threads a continuation names as its source, whose own copy may not say it departed. What hides
   // a continuation hides that copy too, except archiving it, which lists the copy again.
   const continuedKeysAtom = Atom.make((get): ReadonlySet<string> => {
@@ -1505,13 +1533,12 @@ export function createEnvironmentThreadShellAtoms(input: {
   const liveNavigationThreadShellsAtom = Atom.make((get): ReadonlyArray<EnvironmentThreadShell> => {
     const next: EnvironmentThreadShell[] = [];
     const underParent = get(delegatedUnderParentAtom);
-    const hidden = get(hiddenListKeysAtom);
+    const hidden = get(unlistedThreadKeysAtom);
     const childWork = get(childWorkAtom);
     const nested = get(nestedRunningSubagentsAtom);
     for (const environmentId of enabledEnvironmentIds(get(input.catalogValueAtom))) {
       const subagentRequests = get(pendingSubagentRequestsAtom(environmentId));
       const connectionPhase = get(input.connectionPhaseAtom(environmentId));
-      const sideChatWork = get(workingSideChatParentsAtom(environmentId));
       for (const thread of get(environmentThreadsAtom(environmentId))) {
         if (
           thread.archivedAt !== null ||
@@ -1521,7 +1548,15 @@ export function createEnvironmentThreadShellAtoms(input: {
           continue;
         }
         next.push(
-          scopedThread(environmentId, thread, subagentRequests, connectionPhase, childWork, nested),
+          scopedThread(
+            get,
+            environmentId,
+            thread,
+            subagentRequests,
+            connectionPhase,
+            childWork,
+            nested,
+          ),
         );
       }
     }

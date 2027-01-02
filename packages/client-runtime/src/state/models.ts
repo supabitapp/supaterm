@@ -194,6 +194,8 @@ export interface EnvironmentThreadShell {
   readonly environmentId: EnvironmentId;
   readonly connectionPhase?: EnvironmentConnectionPhase | undefined;
   readonly childWorking?: boolean | undefined;
+  /** The thread that delegated this one moved away, so lists and search show it on its own. */
+  readonly parentMoved?: boolean | undefined;
   readonly id: ThreadId;
   readonly projectId: ProjectId;
   readonly title: string;
@@ -478,9 +480,8 @@ export function resolveThreadPreviousProviders(
 }
 
 /**
- * Both shell and detail timers count from the activity-owning run's work
- * start, never last activity. A wake or steer keeps the start of the work it
- * continues.
+ * Timers count from the activity-owning run's work start, which a wake or steer keeps.
+ * List rows pass their goal: an active one counts from its own start, across runs.
  */
 export function resolveThreadWorkingStartedAt(input: {
   readonly latestRun: Pick<

@@ -322,6 +322,7 @@ describe("detectComposerTrigger", () => {
   it("suggests the latest mention after full-width punctuation in a mention or path word", () => {
     for (const [text, kind, query] of [
       ["@src，#123", "pull-request", "123"],
+      ["@src，:review", "skill", "review"],
       ["/tmp/log，@src", "path", "src"],
       ["/tmp/log，#123", "pull-request", "123"],
       // A bracketed hash stays in the name the mention is still spelling.
@@ -340,7 +341,12 @@ describe("detectComposerTrigger", () => {
       });
     }
     // A finished mention does not reopen the file search before it.
-    for (const text of ["@src，#123。", "@src，$review。", "/tmp/说明，草稿/file(#123"]) {
+    for (const text of [
+      "@src，#123。",
+      "@src，$review。",
+      "@src，:review。",
+      "/tmp/说明，草稿/file(#123",
+    ]) {
       expect(detectComposerTrigger(text, text.length)).toBeNull();
     }
     expect(detectComposerTrigger("/model，再看", "/model，再看".length)).toMatchObject({

@@ -11,7 +11,10 @@ import {
   isProviderNativeSubagentThread,
 } from "@supaterm/contracts/orchestrationV2";
 import { composerPreviewText } from "@supaterm/shared/composerPreview";
-import type { WorkflowAgentCounts } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import {
+  subagentChildKey,
+  type WorkflowAgentCounts,
+} from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { graphemeCutIndex } from "@supaterm/shared/String";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";

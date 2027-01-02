@@ -53,7 +53,7 @@ const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
 export const voiceConnectionLost = () =>
   new VoiceTranscriptionError({
-    code: "transcription-failed",
+    code: "disconnected",
     ...translatableMessage(
       msg("Connection lost. Your recording is saved; retry once reconnected."),
     ),
@@ -61,7 +61,13 @@ export const voiceConnectionLost = () =>
 
 /** For a failed check before sending: only an answer from the host may end the recording. */
 export const keepUnlessRefused = (error: unknown): null => {
-  if (isVoiceTranscriptionError(error) && error.code !== "transcription-failed") throw error;
+  if (
+    isVoiceTranscriptionError(error) &&
+    error.code !== "transcription-failed" &&
+    error.code !== "disconnected"
+  ) {
+    throw error;
+  }
   return null;
 };
 

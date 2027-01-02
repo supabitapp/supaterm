@@ -4,6 +4,7 @@ import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import type { PullRequestLinkedThreadsResult } from "@supaterm/contracts/pullRequest";
 import type { ServerProvider } from "@supaterm/contracts/server";
 import { type ServerSettings, resolveReportedProviderEnabled } from "@supaterm/contracts/settings";
+import type { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import type {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
@@ -163,7 +164,7 @@ const promptLinkSourceControl = (hosts: PromptLinkHosts): PromptLinkSourceContro
     const { definition, link } = parsed;
     const page = new URL(link.repositoryUrl);
     const repository =
-      readRepository(value) ??
+      readRepository(value, hosts) ??
       (definition.kind === "bitbucket-data-center" && page.host === new URL(value).host
         ? { host: link.host, path: link.repository, url: page.href }
         : null);

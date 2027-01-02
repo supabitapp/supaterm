@@ -3,6 +3,7 @@ import { markdownLinkDestinationScanner } from "@supaterm/shared/markdownLinks";
 import { parseUrl } from "@supaterm/shared/url";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@supaterm/contracts/assets";
 import type { Root, RootContent } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";

@@ -298,7 +298,7 @@ export function sortByLastActive<T extends { readonly lastActive: number | null 
  * list, so the list stays static between lifecycle transitions while an un-done
  * thread surfaces at the top. Malformed timestamps sink to 0.
  */
-function activeThreadAnchorTimestampMs(thread: {
+export function activeThreadAnchorTimestampMs(thread: {
   readonly createdAt: string;
   readonly reopenedAt?: string | null | undefined;
 }): number {

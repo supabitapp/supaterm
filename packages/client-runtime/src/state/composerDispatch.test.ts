@@ -100,6 +100,7 @@ it("treats only the commands the composer runs itself as local", () => {
   }
   expect(composerRunsDraftLocally({ ...all, text: "fix the bug" })).toBe(false);
   expect(composerRunsDraftLocally({ ...all, text: "/fork the auth flow" })).toBe(false);
+  expect(composerRunsDraftLocally({ ...all, text: "/captain fix the bug" })).toBe(false);
   expect(composerRunsDraftLocally({ ...all, holdsOnlyText: false, text: "/clear" })).toBe(false);
   expect(composerRunsDraftLocally({ ...all, holdsOnlyText: false, text: "/side why?" })).toBe(true);
 });

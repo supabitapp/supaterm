@@ -92,6 +92,7 @@ export type SupatermMcpToolSummaryAction =
   | "html-preview"
   | "html-render"
   | "send-to-user"
+  | "status-update"
   | "tool-search";
 
 export interface SupatermMcpToolDefinition {
@@ -530,6 +531,8 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
+  message_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
+  user_status_update: tool(["Update", "Updating", "Updated", "its status"], "status-update"),
   tool_search: tool(["Search", "Searching", "Searched", "Supaterm tools"], "tool-search"),
 } satisfies Record<string, SupatermMcpToolDefinition>;
 

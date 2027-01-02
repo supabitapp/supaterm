@@ -137,6 +137,19 @@ export function sortInboxThreadsByReturn<T extends InboxThreadInput>(
   return sortActiveThreadsByOrderKey(threads, inboxActiveOrder(observedReturnAt), context);
 }
 
+/** A captain in a group brings the group along, so its members stay under their heading. */
+export function captainsFirst<T extends Pick<EnvironmentThreadShell, "captain" | "group">>(
+  threads: readonly T[],
+  showsGroups = true,
+): readonly T[] {
+  const captains = threads.filter((thread) => thread.captain);
+  if (captains.length === 0) return threads;
+  const groupIds = new Set(showsGroups ? captains.flatMap(({ group }) => group?.id ?? []) : []);
+  const leads = (thread: T) =>
+    Boolean(thread.captain) || (thread.group != null && groupIds.has(thread.group.id));
+  return [...threads.filter(leads), ...threads.filter((thread) => !leads(thread))];
+}
+
 type WorkingSortInput = Pick<
   EnvironmentThreadShell,
   "id" | "environmentId" | "createdAt" | "latestRun" | "latestUserAuthoredMessageAt"

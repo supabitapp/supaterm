@@ -5,6 +5,7 @@ import { ProjectId } from "@supaterm/contracts/baseSchemas";
 import { IssueTrackerKind } from "@supaterm/contracts/issue";
 import { PullRequestOperationError, type PullRequestRef } from "@supaterm/contracts/pullRequest";
 import { describe, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
 
 import * as Story from "../testkit/story/Story.ts";
 

@@ -20,17 +20,9 @@ import { arrayElementsEqual, parseProjectKey, projectKey, projectRefsEqual } fro
 const EMPTY_PROJECTS: ReadonlyArray<OrchestrationProjectShell> = Object.freeze([]);
 const EMPTY_PROJECT_INDEX: ReadonlyMap<ProjectId, OrchestrationProjectShell> = new Map();
 
-/** Trouble on this device, in Supaterm Connect or with an outdated server has its own message. */
-function isMachineUnreachable({
-  _tag,
-  reason,
-  hop,
-  failureCause,
-}: ConnectionAttemptError): boolean {
-  if (failureCause === "not_linked" || failureCause === "different_install") return true;
-  if (_tag === "ConnectionBlockedError" || hop === "relay") return false;
-  return reason !== "session-pending" && reason !== "approval-pending";
-}
+/** Trouble on this device, with the relay or with an outdated server has its own message. */
+const isMachineUnreachable = ({ _tag, hop, failureCause }: ConnectionAttemptError): boolean =>
+  failureCause === "different_install" || (_tag === "ConnectionTransientError" && hop !== "relay");
 
 export function createEnvironmentProjectAtoms(input: {
   readonly catalogValueAtom: Atom.Atom<EnvironmentCatalogState>;

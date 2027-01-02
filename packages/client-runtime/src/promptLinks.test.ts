@@ -2,6 +2,7 @@ import { ProjectId } from "@supaterm/contracts/baseSchemas";
 import type { RepositoryIdentity } from "@supaterm/contracts/environment";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
 import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { buildNewThreadLink } from "@supaterm/shared/promptLinks";
 import { describe, expect, it } from "vite-plus/test";

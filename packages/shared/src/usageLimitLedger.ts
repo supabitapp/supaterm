@@ -1,7 +1,7 @@
 import type { ServerProviderUsageWindow } from "@supaterm/contracts/providerUsageLimits";
 import {
   antigravityWindowGroup,
-  displayLimitWindows,
+  limitPageWindows,
   limitPlanWeights,
   type LimitAccount,
   type LimitPool,
@@ -303,8 +303,9 @@ function ledgerColumn(window: LimitPoolWindow, index: number, rows: readonly Led
 
 export type LedgerColumn = ReturnType<typeof ledgerColumn>;
 
-export function usageLimitRows(pool: LimitPool, now: number) {
-  const windows = displayLimitWindows(pool);
+/** Hiding other models drops their cells; `status` and `readyAt` still count every window. */
+export function usageLimitRows(pool: LimitPool, now: number, showOtherModels = true) {
+  const { windows } = limitPageWindows(pool, showOtherModels);
   // Compare like plans only. A monthly-only plan need not have a session or weekly limit.
   const byPlan = new Map<string | undefined, Set<string>>();
   if (pool.driver === "codex" || pool.driver === "claudeAgent") {
@@ -321,8 +322,8 @@ export function usageLimitRows(pool: LimitPool, now: number) {
   return { rows, windows };
 }
 
-export function usageLimitLedger(pool: LimitPool, now: number) {
-  const { rows, windows } = usageLimitRows(pool, now);
+export function usageLimitLedger(pool: LimitPool, now: number, showOtherModels = true) {
+  const { rows, windows } = usageLimitRows(pool, now, showOtherModels);
   const columns = windows.map((window, index) => ledgerColumn(window, index, rows));
   const next = columns
     .filter((column) => column.steps.length)

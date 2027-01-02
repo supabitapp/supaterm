@@ -3,6 +3,7 @@ import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  captainsFirst,
   createInboxReturnTracker,
   isThreadWorking,
   sortInboxThreadsByReturn,
@@ -225,5 +226,19 @@ describe("sortInboxThreadsByReturn", () => {
     // A place the user gave it holds through later runs too.
     const moved = { ...woken, activeOrderKey: "0n", activeOrderAt: at(11) };
     expect(order([newer, moved], Date.parse(at(13)))).toEqual(["older", "newer"]);
+  });
+
+  it("lists captains first, with the whole group of one that is in a group", () => {
+    const captain = { promotedAt: at(1) };
+    const entries = [
+      { ...thread("other", false), captain: null },
+      { ...thread("member", false), group },
+      { ...thread("lead", false), group, captain },
+      { ...thread("alone", false), captain },
+    ];
+    const order = (showsGroups: boolean) =>
+      captainsFirst(entries, showsGroups).map((entry) => entry.id);
+    expect(order(true)).toEqual(["member", "lead", "alone", "other"]);
+    expect(order(false)).toEqual(["lead", "alone", "other", "member"]);
   });
 });

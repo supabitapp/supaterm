@@ -3,7 +3,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import {
-  INLINE_CODE_FILE_LINK_REGEX,
+  inlineCodeFileLinkRegexFor,
   isInlineCodeFileLink,
   SCRIPT_PUNCTUATION,
 } from "./markdownLinks.ts";
@@ -219,6 +219,8 @@ const MAY_HOLD_INERT_LINK =
 const INERT_SCHEME =
   /^(?!(?:supaterm-context|supaterm-citation|model):|data:(?:image|video)\/)[a-z][a-z\d+.-]*:/i;
 
+const fileLinkRegex = inlineCodeFileLinkRegexFor(undefined);
+
 /** `text` without a character that could start a block, a link or a formula. */
 const literalText = (text: string) =>
   text.replace(/[!-/:-@[-`{-~]|^\s/g, (character) => `&#${character.charCodeAt(0)};`);
@@ -254,7 +256,7 @@ export function markdownWithInertLinkLabels(
     // Both apps link a file path in inline code, so there it becomes text.
     const literal =
       node.type === "text" ||
-      (node.type === "inlineCode" && isInlineCodeFileLink(node.value, INLINE_CODE_FILE_LINK_REGEX));
+      (node.type === "inlineCode" && isInlineCodeFileLink(node.value, fileLinkRegex));
     if (inLabel && literal && !meetsFormula(start, end))
       edits.push({ start, end, content: literalText(node.value) });
     if (!("children" in node)) return;

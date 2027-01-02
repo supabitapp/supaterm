@@ -54,6 +54,7 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as ConnectionWakeups from "../connection/wakeups.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
+import { makeFirstFiberScheduler } from "../platform/hostYield.ts";
 import { isNewerThreadSnapshot } from "../platform/orchestrationCache.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
@@ -399,6 +400,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
   threadId: ThreadIdType,
   resumeCache?: ThreadResumeCache,
   readerLock?: Semaphore.Semaphore,
+  viewers?: SubscriptionRef.SubscriptionRef<number>,
 ) {
   const applyLock = readerLock ?? (yield* Semaphore.make(1));
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
@@ -2066,10 +2068,13 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
 export class EnvironmentThreads extends Context.Service<
   EnvironmentThreads,
   {
-    /** The thread's state, then each change, for as long as the stream runs. */
+    /**
+     * The thread's state, then each change, for as long as the stream runs. With background, keep
+     * the thread open without telling the server that somebody reads it.
+     */
     readonly changes: (
       ref: ScopedThreadRef,
-      options?: { readonly activeOnly: boolean },
+      options?: { readonly activeOnly?: boolean; readonly background?: boolean },
     ) => Stream.Stream<EnvironmentThreadState>;
     /**
      * Loads the open thread's earlier history, or with `workAnchorId` that fold's deferred work
@@ -2207,7 +2212,7 @@ const make = Effect.gen(function* () {
       const follow = followStreamInEnvironment(
         environmentId,
         Stream.unwrap(
-          makeEnvironmentThreadState(threadId, resume, applyLock).pipe(
+          makeEnvironmentThreadState(threadId, resume, applyLock, viewers).pipe(
             Effect.map(SubscriptionRef.changes),
           ),
         ),
@@ -2276,23 +2281,31 @@ const make = Effect.gen(function* () {
     return true;
   }, Effect.scoped);
   return EnvironmentThreads.of({
-    changes: (ref, options) =>
-      options?.activeOnly
-        ? Stream.unwrap(
-            Effect.scoped(RcMap.getOption(states, threadKey(ref))).pipe(
-              Effect.map(
-                Option.match({
-                  onNone: () => Stream.empty,
-                  onSome: ({ state }) => SubscriptionRef.changes(state),
-                }),
-              ),
-            ),
-          )
-        : Stream.unwrap(
-            Effect.map(RcMap.get(states, threadKey(ref)), ({ state }) =>
-              SubscriptionRef.changes(state),
+    changes: (ref, options) => {
+      const key = threadKey(ref);
+      if (options?.activeOnly)
+        return Stream.unwrap(
+          Effect.scoped(RcMap.getOption(states, key)).pipe(
+            Effect.map(
+              Option.match({
+                onNone: () => Stream.empty,
+                onSome: ({ state }) => SubscriptionRef.changes(state),
+              }),
             ),
           ),
+        );
+      return Stream.unwrap(
+        Effect.gen(function* () {
+          const { state, viewers } = yield* RcMap.get(states, key);
+          if (!options?.background)
+            yield* Effect.acquireRelease(
+              SubscriptionRef.update(viewers, (count) => count + 1),
+              () => SubscriptionRef.update(viewers, (count) => count - 1),
+            );
+          return SubscriptionRef.changes(state);
+        }),
+      );
+    },
     loadEarlier: Effect.fn("EnvironmentThreads.loadEarlier")(function* (ref, options) {
       if (Option.isNone(historyController)) return { _tag: "noop" } as const;
       // A thread kept in memory shows before its sync registers the history loader. Wait without

@@ -68,7 +68,15 @@ export function matchComposerProjectItems<Project extends ComposerProjectCandida
 export type ComposerThreadCandidate = ThreadSearchShell &
   Pick<EnvironmentThreadShell, "archivedAt" | "lineage"> &
   Partial<
-    Pick<EnvironmentThreadShell, "delegatedFrom" | "handoff" | "movedFrom" | "keptAfterHandoff">
+    Pick<
+      EnvironmentThreadShell,
+      | "delegatedFrom"
+      | "handoff"
+      | "movedFrom"
+      | "keptAfterHandoff"
+      | "parentMoved"
+      | "doneOverride"
+    >
   >;
 
 export interface ComposerThreadItem {

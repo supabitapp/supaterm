@@ -126,6 +126,7 @@ export function composerRunsDraftLocally(input: {
     (input.usageLimits && isUsageLimitsCommand(input.text)) ||
     (input.codexFeedback && parseCodexFeedbackCommand(commandText) !== null) ||
     (input.freshSession && isClearComposerCommand(commandText)) ||
-    (input.fork && isForkComposerCommand(commandText))
+    (input.fork && isForkComposerCommand(commandText)) ||
+    (input.captain && parseCaptainCommand(commandText)?.prompt === "")
   );
 }
