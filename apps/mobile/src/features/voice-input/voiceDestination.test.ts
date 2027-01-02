@@ -16,6 +16,8 @@ import {
   voiceGrantAtom,
   voiceRouteAtom,
 } from "./voiceDestination";
+import { launchFreshAtom } from "../../state/launch-fresh";
+import { threadOutboxManager } from "../../state/thread-outbox";
 import { readVoiceGrant } from "./voiceGrantStorage";
 
 const mocks = vi.hoisted(() => ({
@@ -32,7 +34,11 @@ const link = await vi.hoisted(async () => {
   const { Atom } = await import("effect/reactivity");
   return Atom.family((_id: string) => Atom.make<number | null>(0));
 });
-vi.mock("../../lib/launchSettled", () => ({ whenLaunchSettled: async () => {} }));
+const launch = vi.hoisted(() => ({ settled: Promise.resolve() }));
+vi.mock("../../lib/launchSettled", () => ({ whenLaunchSettled: () => launch.settled }));
+vi.mock("../../state/thread-outbox", () => ({
+  threadOutboxManager: { queuedMessagesByThreadKeyAtom: Atom.make({}).pipe(Atom.keepAlive) },
+}));
 vi.mock("expo", () => ({
   requireOptionalNativeModule: () => ({ decodeRecording: async () => new Uint8Array([0, 0]) }),
 }));
@@ -332,6 +338,34 @@ it("waits for the saved transcription choice before holding a queued recording",
     await settled;
     expect(resolveQueuedVoiceTranscriber(sentTo)).toMatchObject({ status: "unavailable" });
   } finally {
+    appAtomRegistry.reset();
+  }
+});
+
+it("transcribes a queued recording during a launch that does not end", async () => {
+  const host = EnvironmentId.make("my-server");
+  const queue = threadOutboxManager.queuedMessagesByThreadKeyAtom as unknown as Atom.Writable<
+    Record<string, ReadonlyArray<{ readonly voice?: object }>>
+  >;
+  appAtomRegistry.reset();
+  launch.settled = new Promise(() => {});
+  const stop = appAtomRegistry.mount(queuedVoiceTranscriptionInputsAtom);
+  try {
+    appAtomRegistry.set(launchFreshAtom as unknown as Atom.Writable<boolean>, false);
+    chooseVoiceDestination(host);
+    appAtomRegistry.set(queue, { thread: [{}] });
+    await Promise.resolve();
+    expect(resolveQueuedVoiceTranscriber(undefined)).toEqual({ status: "wait" });
+    expect(resolveQueuedVoiceTranscriber(null)).toEqual({ status: "wait" });
+
+    appAtomRegistry.set(queue, { thread: [{}, { voice: {} }] });
+    expect(resolveQueuedVoiceTranscriber(undefined)).toMatchObject({ status: "ready" });
+    await vi.waitFor(() =>
+      expect(resolveQueuedVoiceTranscriber(null)).toMatchObject({ status: "unavailable" }),
+    );
+  } finally {
+    stop();
+    launch.settled = Promise.resolve();
     appAtomRegistry.reset();
   }
 });
