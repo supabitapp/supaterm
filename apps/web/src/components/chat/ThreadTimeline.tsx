@@ -1,10 +1,13 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   type CaptainCounts,
+  type CaptainRequest,
   captainStatus,
   selectCaptainConversation,
 } from "@supaterm/client-runtime/state/captain";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { ThreadCaptain } from "@supaterm/contracts/orchestrationV2";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react";
 import { type ComponentProps, useLayoutEffect, useState } from "react";
 import {
@@ -17,6 +20,7 @@ import {
   useThreadNodes,
   useTimelineVisibleTurnItems,
 } from "../../state/entities";
+import { captainRequestsAtom } from "../../state/threads";
 import {
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -28,6 +32,8 @@ import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 import { MessagesTimeline } from "./MessagesTimeline";
 import { CaptainTimelineContext } from "./TimelineRowParts";
+
+const NO_CAPTAIN_REQUESTS_ATOM = Atom.make<ReadonlyArray<CaptainRequest>>([]);
 
 /**
  * The timeline with the streamed text. ChatView reads the thread through its quiet
@@ -69,6 +75,11 @@ export function ThreadTimeline({
   const m = useMessages();
   const allTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
   const visibleTurnItems = selectCaptainConversation(allTurnItems, captain);
+  const captainRequests = useAtomValue(
+    captain === null || threadDetailRef === null
+      ? NO_CAPTAIN_REQUESTS_ATOM
+      : captainRequestsAtom(threadDetailRef),
+  );
   const status =
     captain === null || detailLoading
       ? null
@@ -79,6 +90,7 @@ export function ThreadTimeline({
             sending: captainSending && captainWorking,
             working: captainWorking,
             counts: captainCounts,
+            requests: captainRequests,
           },
           m,
         );

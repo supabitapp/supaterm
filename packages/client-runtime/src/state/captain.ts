@@ -470,6 +470,8 @@ export function captainStatus(
     readonly sending: boolean;
     readonly working: boolean;
     readonly counts: CaptainCounts;
+    /** What the cards above the composer ask. A thread whose detail has not loaded has none yet. */
+    readonly requests: ReadonlyArray<CaptainRequest>;
   },
   resolve: M,
 ): CaptainStatus | null {
@@ -479,10 +481,17 @@ export function captainStatus(
     return { kind: "working", label: activity ?? (awaiting ? null : resolve(msg("Working"))) };
   }
   if (awaiting) return { kind: "unanswered" };
-  const label = captainCountsText(input.counts, resolve);
+  const asking = [...captainRequestsByThread(input.requests).values()];
+  const asked = asking.filter(({ thread }) => !thread.captain).length;
+  const counts = {
+    asks: input.counts.asks && asking.length === asked,
+    needsYou: Math.max(0, input.counts.needsYou - asked),
+    working: input.counts.working,
+  };
+  const label = captainCountsText(counts, resolve);
   return label === null
     ? null
-    : { kind: "threads", label, needsYou: input.counts.asks || input.counts.needsYou > 0 };
+    : { kind: "threads", label, needsYou: counts.asks || counts.needsYou > 0 };
 }
 
 /** The status in words, for clients that show a line of text and for screen readers. */
@@ -837,6 +846,21 @@ export function captainRequestText(request: CaptainRequest, resolve: M): string 
       return request.item.label;
     case "link":
       return request.item.reason;
+  }
+}
+
+export function captainRequestKindText(kind: CaptainRequest["kind"], resolve: M): string {
+  switch (kind) {
+    case "approval":
+      return resolve(msg("Needs approval"));
+    case "question":
+      return resolve(msg("Has a question"));
+    case "secret":
+      return resolve(msg("Needs a secret"));
+    case "link":
+      return resolve(msg("Wants to link a machine"));
+    case "action":
+      return resolve(msg("Waits for you"));
   }
 }
 

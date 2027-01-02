@@ -24,6 +24,7 @@ import { pendingThreadCreationLabel } from "@supaterm/client-runtime/pending-thr
 import {
   captainCounts,
   type CaptainCounts,
+  type CaptainRequest,
   captainMenuState,
   canRemoveFromCaptain,
   captainStatus,
@@ -200,6 +201,7 @@ import {
   captainRequestThreadsAtom,
   environmentThreadDetails,
   environmentThreadShells,
+  captainRequestsAtom,
   runningCaptainAtom,
   threadActiveAgentCountAtom,
   threadEnvironment,
@@ -576,6 +578,7 @@ function createScreenVisitTracker(screen: {
 // Android's default long-press timeout, when a TextView starts its selection.
 const ANDROID_LONG_PRESS_MS = 400;
 const NO_WORKFLOW_AGENTS_ATOM = Atom.make(undefined);
+const NO_CAPTAIN_REQUESTS_ATOM = Atom.make<ReadonlyArray<CaptainRequest>>([]);
 const NO_RUNNING_CAPTAIN_ATOM = Atom.make<EnvironmentThreadShell | null>(null);
 const NO_REQUEST_THREADS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]);
 const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
@@ -637,6 +640,12 @@ function ThreadTimelineFeed(
   );
   const [feedCache] = useState(createThreadFeedCache);
   const activityShown = useCaptainActivityShown(threadKey);
+  const isCaptain = structure?.projection.thread.captain != null;
+  const captainRequests = useAtomValue(
+    isCaptain && feedProps.detailRef !== null
+      ? captainRequestsAtom(feedProps.detailRef)
+      : NO_CAPTAIN_REQUESTS_ATOM,
+  );
   if (props.feed !== undefined)
     return (
       <McpServerIconsProvider environmentId={feedProps.environmentId}>
@@ -686,10 +695,26 @@ function ThreadTimelineFeed(
             sending: pendingAcknowledgments.length > 0 && captainWorking,
             working: captainWorking,
             counts,
+            requests: captainRequests,
           },
           resolve,
         );
   const needsYou = status?.kind === "threads" && status.needsYou;
+  const { onOpenAgents, statusLines = [] } = feedProps;
+  // The line that stops its threads already stands for them, so the captain's words go there.
+  const threadsLine =
+    captain === null ? undefined : statusLines.find((line) => line.key === "background");
+  const ownLines = statusLines.map((line) =>
+    line !== threadsLine
+      ? line
+      : {
+          ...line,
+          ...(onOpenAgents ? { onOpen: onOpenAgents } : {}),
+          ...(status?.kind === "threads"
+            ? { label: status.label, accessibilityLabel: status.label, attention: needsYou }
+            : {}),
+        },
+  );
   return (
     <McpServerIconsProvider environmentId={feedProps.environmentId}>
       <ThreadFeed
@@ -702,7 +727,8 @@ function ThreadTimelineFeed(
               runlessWorkActive: false,
               onOpenAgents: undefined,
             })}
-        {...(status === null
+        statusLines={ownLines}
+        {...(status === null || (status.kind === "threads" && threadsLine !== undefined)
           ? {}
           : {
               statusLines: [
@@ -729,7 +755,7 @@ function ThreadTimelineFeed(
                       }
                     : {}),
                 },
-                ...(feedProps.statusLines ?? []),
+                ...ownLines,
               ],
             })}
         feed={feed}

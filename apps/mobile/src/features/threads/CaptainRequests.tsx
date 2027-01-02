@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  captainRequestKindText,
   captainRequestRow,
   captainRequestText,
   isCaptainsOwn,
@@ -9,7 +10,6 @@ import {
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -23,18 +23,21 @@ import { useControlTheme } from "../../components/ui/useControlTheme";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
-import {
-  captainRequestsAtom,
-  shownCaptainRequestAtom,
-  threadEnvironment,
-} from "../../state/threads";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { captainRequestsAtom, shownCaptainRequestAtom } from "../../state/threads";
 import { useThreadRequests } from "../../state/use-selected-thread-requests";
 import { ChildApproval } from "./ChildThreadApprovals";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { PendingUserInputBody, QuestionText } from "./PendingUserInputCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
+
+const REQUEST_SYMBOL = {
+  approval: "exclamationmark.shield",
+  question: "questionmark.circle.fill",
+  secret: { ios: "key", android: "lock" },
+  link: "link",
+  action: "arrow.up.right.circle",
+} as const satisfies Record<CaptainRequest["kind"], AppSymbolName>;
 
 type InputFocusChange = (focused: boolean) => void;
 
@@ -67,6 +70,7 @@ function QuestionBody(props: {
         onPauseTimer={requests.onPauseUserInputTimer}
         supportsQuestionAutoDismiss={config?.settings.autoDismissQuestions !== false}
         onSubmit={requests.onSubmitUserInput}
+        onDismiss={requests.onDismissUserInput}
       />
     </View>
   );
@@ -155,32 +159,6 @@ function HeaderButton(props: {
   );
 }
 
-function DismissQuestion({
-  request,
-}: {
-  readonly request: Extract<CaptainRequest, { readonly kind: "question" }>;
-}) {
-  const gt = useGT();
-  const { environmentId, id: threadId } = request.thread;
-  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const dismiss = useAtomCommand(threadEnvironment.dismissUserInput, "thread user input dismissal");
-  const [dismissing, setDismissing] = useState(false);
-  return (
-    <HeaderButton
-      icon="xmark"
-      label={gt`Dismiss without answering`}
-      disabled={dismissing || !canOperate}
-      onPress={() => {
-        setDismissing(true);
-        void dismiss({
-          environmentId,
-          input: { threadId, requestId: request.question.requestId },
-        }).then(() => setDismissing(false));
-      }}
-    />
-  );
-}
-
 /**
  * Everything a captain's threads need from the user, one at a time above its composer, so nobody
  * has to open a thread to unblock it.
@@ -191,6 +169,7 @@ export function CaptainRequests(props: {
   readonly onInputFocusChange: InputFocusChange;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const openThread = useOpenLinkedThread();
   const { maxHeight } = props;
   const requests = useAtomValue(captainRequestsAtom(props.threadRef));
@@ -202,6 +181,7 @@ export function CaptainRequests(props: {
   const { environmentId, id } = request.thread;
   const own = isCaptainsOwn(request, props.threadRef);
   const title = own ? gt`Captain` : request.thread.title;
+  const kind = captainRequestKindText(request.kind, m);
   const pick = (next: number, fold = false) =>
     pickCaptainRequest(appAtomRegistry, props.threadRef, requests[next]!.key, fold);
   return (
@@ -209,24 +189,26 @@ export function CaptainRequests(props: {
       <View className="min-h-9 flex-row items-center">
         <Pressable
           accessibilityRole={own ? "header" : "button"}
-          accessibilityLabel={gt`${{ title }} needs you`}
+          accessibilityLabel={`${gt`${{ title }} needs you`}, ${kind}`}
           accessibilityHint={own ? undefined : gt`Opens this agent's thread`}
           disabled={own}
           className="min-w-0 flex-1 flex-row items-center gap-1.5 active:opacity-60"
           onPress={() => openThread({ environmentId: String(environmentId), threadId: String(id) })}
         >
           <SymbolView
-            name="questionmark.circle.fill"
+            name={REQUEST_SYMBOL[request.kind]}
             size={15}
             tintColorClassName="accent-warning-foreground"
             type="monochrome"
           />
-          <Text
-            numberOfLines={1}
-            className="min-w-0 shrink font-supaterm-bold text-sm text-foreground"
-          >
-            {title}
-          </Text>
+          <View className="min-w-0 shrink">
+            <Text numberOfLines={1} className="font-supaterm-bold text-sm text-foreground">
+              {title}
+            </Text>
+            <Text numberOfLines={1} className="font-sans text-xs text-foreground-secondary">
+              {kind}
+            </Text>
+          </View>
         </Pressable>
         {requests.length > 1 ? (
           <>
@@ -255,9 +237,6 @@ export function CaptainRequests(props: {
           expanded={!folded}
           onPress={() => pick(index, !folded)}
         />
-        {request.kind === "question" && request.question.dismissible ? (
-          <DismissQuestion key={request.key} request={request} />
-        ) : null}
       </View>
       {folded ? null : (
         <Animated.View style={heightStyle} className="overflow-hidden">

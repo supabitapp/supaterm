@@ -1,0 +1,17 @@
+{"type":"transcript_start","provider":"acpRegistry","protocol":"acp.ndjson-jsonrpc","version":"1","scenario":"dev_replay_captain","metadata":{"generatedBy":"hand-written for the dev replay agent"}}
+{"type":"expect_outbound","frame":{"kind":"request","method":"session/prompt","params":"<any>"}}
+{"type":"emit_inbound","frame":{"kind":"request","method":"supaterm/mcp_call","params":{"name":"user_status_update","arguments":{"status":"2.4 release: fixes underway"}}},"afterMs":400}
+{"type":"emit_inbound","frame":{"kind":"request","method":"supaterm/mcp_call","params":{"name":"delegate_task","arguments":{"title":"Fix the coupon rounding bug","task":"Apply the coupon before tax and add a test.","target":{"model":"bench-stream"}}}},"afterMs":400}
+{"type":"emit_inbound","frame":{"kind":"request","method":"supaterm/mcp_call","params":{"name":"delegate_task","arguments":{"title":"Bump the version and changelog","task":"Bump to 2.4.0 and write the changelog.","target":{"model":"approval"}}}},"afterMs":400}
+{"type":"emit_inbound","frame":{"kind":"request","method":"supaterm/mcp_call","params":{"name":"delegate_task","arguments":{"title":"Choose schemas for the import API","task":"Decide how strict the import API is.","target":{"model":"question"}}}},"afterMs":400}
+{"type":"emit_inbound","frame":{"kind":"request","method":"supaterm/mcp_call","params":{"name":"delegate_task","arguments":{"title":"Check the crash reports since 2.3","task":"Read the crash reports and list new ones.","target":{"model":"multi-turn"}}}},"afterMs":400}
+{"type":"emit_inbound","frame":{"kind":"request","method":"supaterm/mcp_call","params":{"name":"delegate_task","arguments":{"title":"Update the getting started guide","task":"Bring the guide up to date with 2.4.","target":{"model":"typography"}}}},"afterMs":400}
+{"type":"emit_inbound","frame":{"kind":"request","method":"supaterm/mcp_call","params":{"name":"message_user","arguments":{"message":"I split the release into five threads: the coupon fix, the version bump, the import API, crash reports, and the guide.\n\nI'll tell you when the build is ready to test."}}},"afterMs":400}
+{"type":"emit_inbound","frame":{"kind":"notification","method":"session/update","params":{"sessionId":"dev-replay-session","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"All delegated. Waiting for reports."}}}}}
+{"type":"emit_inbound","frame":{"kind":"response","method":"session/prompt","result":{"stopReason":"end_turn"}}}
+{"type":"expect_outbound","frame":{"kind":"request","method":"session/prompt","params":"<any>"}}
+{"type":"emit_inbound","frame":{"kind":"request","method":"supaterm/mcp_call","params":{"name":"message_user","arguments":{"message":"Crash reports are clean: nothing new since 2.3. The guide is updated too.","question":{"text":"Android review can take three days. Ship iOS first, or hold both platforms until Android is approved?","choices":["Ship iOS first","Hold both"]}}}},"afterMs":600}
+{"type":"emit_inbound","frame":{"kind":"response","method":"session/prompt","result":{"stopReason":"end_turn"}}}
+{"type":"expect_outbound","frame":{"kind":"request","method":"session/prompt","params":"<any>"}}
+{"type":"emit_inbound","frame":{"kind":"notification","method":"session/update","params":{"sessionId":"dev-replay-session","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Noted, nothing to report."}}}}}
+{"type":"emit_inbound","frame":{"kind":"response","method":"session/prompt","result":{"stopReason":"end_turn"}}}

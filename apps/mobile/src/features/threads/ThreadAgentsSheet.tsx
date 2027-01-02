@@ -4,6 +4,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { LegendList } from "@legendapp/list/react-native";
 import {
+  captainRequestKindText,
   captainRequestsByThread,
   captainRequestText,
   captainRowThreadKey,
@@ -736,7 +737,7 @@ function AgentRowBody(props: {
       : {
           ...own,
           tone: "needsYou" as const,
-          statusLabel: gt({ context: "agent status" })`Needs you`,
+          statusLabel: captainRequestKindText(request.kind, messages),
           detail: captainRequestText(request, messages),
         };
   const referable =
@@ -776,18 +777,22 @@ function AgentRowBody(props: {
               </Text>
             </>
           ) : null}
-          {tree.modelNamedOnce ? null : <MetaSeparator />}
-          <SubagentMetadataSegments
-            environmentId={tree.environmentId}
-            subagent={displaySubagent}
-            hoisted={{
-              providerLookup: tree.providerLookup,
-              parentShell: tree.shellsById.get(row.parentThreadId) ?? tree.parentShell,
-              childShell: row.childShell,
-              projectsById: tree.projectsById,
-              modelNamedOnce: tree.modelNamedOnce,
-            }}
-          />
+          {request !== undefined ? null : (
+            <>
+              {tree.modelNamedOnce ? null : <MetaSeparator />}
+              <SubagentMetadataSegments
+                environmentId={tree.environmentId}
+                subagent={displaySubagent}
+                hoisted={{
+                  providerLookup: tree.providerLookup,
+                  parentShell: tree.shellsById.get(row.parentThreadId) ?? tree.parentShell,
+                  childShell: row.childShell,
+                  projectsById: tree.projectsById,
+                  modelNamedOnce: tree.modelNamedOnce,
+                }}
+              />
+            </>
+          )}
         </>
       }
       footer={

@@ -1570,7 +1570,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
     m,
   );
-  const rowAccessibilityLabel = [baseAccessibilityLabel, captainLine?.text, hostPressure?.title]
+  const rowAccessibilityLabel = [
+    baseAccessibilityLabel,
+    thread.captain ? gt`Captain` : null,
+    captainLine?.text,
+    hostPressure?.title,
+  ]
     .filter(Boolean)
     .join(", ");
 
@@ -2450,7 +2455,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             selected={selected}
           />
         ) : captainLine ? (
-          <View className="flex-row items-center gap-2">
+          <View className="flex-row items-center gap-1">
+            <SymbolView
+              name="square.stack.3d.up"
+              size={12}
+              tintColorClassName={rowItemContent.tone.icon}
+            />
             <Text
               className={cn("min-w-0 flex-1 text-xs", rowItemContent.tone.time)}
               numberOfLines={1}
