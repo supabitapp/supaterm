@@ -4,7 +4,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { resolveMarkdownImageGallery } from "./markdownImageGallery";
 import { resolveMarkdownMediaPreview } from "./ExpandedImagePreview";
 
-it("keeps the selected preview and other images available when a neighboring asset fails", async () => {
+it("signs each neighboring image only when it is shown, and keeps the others when one fails", async () => {
   const base =
     "https://dev.azure.com/org/project/_apis/git/repositories/repo/pullRequests/42/attachments";
   const environmentId = EnvironmentId.make("remote");
@@ -29,7 +29,7 @@ it("keeps the selected preview and other images available when a neighboring ass
       });
     },
   );
-  const resolved = await resolveMarkdownImageGallery(
+  const resolved = resolveMarkdownImageGallery(
     { images: [selected, failed, available], index: 0 },
     {
       cwd: "/repo",
@@ -41,7 +41,11 @@ it("keeps the selected preview and other images available when a neighboring ass
   );
   expect(resolved.index).toBe(0);
   expect(resolved.images[0]).toBe(selected);
-  expect(resolved.images[1]).toBe(failed);
-  expect(resolved.images[2]?.src).toBe("https://remote.example/api/assets/signed/available.gif");
+  expect(resolved.images.slice(1).map((image) => image.src)).toEqual([null, null]);
+  expect(createAssetUrl).not.toHaveBeenCalled();
+  await expect(resolved.images[1]!.load!()).resolves.toBe(failed);
+  await expect(resolved.images[2]!.load!()).resolves.toMatchObject({
+    src: "https://remote.example/api/assets/signed/available.gif",
+  });
   expect(createAssetUrl).toHaveBeenCalledTimes(2);
 });

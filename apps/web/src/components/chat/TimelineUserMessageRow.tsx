@@ -3,6 +3,7 @@ import { MonitorIcon } from "@supaterm/icons";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { TimelineRowCtx, type TimelineRow, TimelineRowActivityCtx } from "./timelineRowContext";
 import {
+  CaptainTimelineContext,
   MessageAuthorHeading,
   MESSAGE_HEADING_LEVEL,
   OwnerMessageAuthorContext,
@@ -1427,7 +1428,10 @@ function useUserMessageDeliveryMarker(row: Extract<TimelineRow, { kind: "message
     row.steerCount ?? 1,
     useMessages(),
   );
+  const isCaptain = use(CaptainTimelineContext);
   if (!delivery) return null;
+  // A captain takes every message at once, so how one reached it is not worth a label.
+  if (isCaptain && delivery.state !== "failed" && delivery.state !== "cancelled") return null;
   const Icon = {
     unread: ClockIcon,
     steer: RedoIcon,

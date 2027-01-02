@@ -3,37 +3,45 @@ import {
   mediaReferenceFileName,
   mediaUrlReference,
 } from "@supaterm/client-runtime/media-reference";
-import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
+import { pullRequestMediaResource } from "@supaterm/client-runtime/pull-request-markdown";
+import {
+  resolveMarkdownMediaPreview,
+  type ExpandedImageItem,
+  type ExpandedImagePreview,
+} from "./ExpandedImagePreview";
 import { resolveExternalWebLinkHost } from "./externalLinkContextMenu";
 import { resolveProtocolRelativeMediaUrl } from "../media/mediaContent";
 
 export const markdownImageItems = new WeakMap<Element, ExpandedImageItem>();
 
-export async function resolveMarkdownImageGallery(
+/** Images only this environment can read get their signed URL when they come into view. */
+export function resolveMarkdownImageGallery(
   gallery: ExpandedImagePreview,
   input: Omit<Parameters<typeof resolveMarkdownMediaPreview>[0], "source">,
-): Promise<ExpandedImagePreview> {
-  const images = await Promise.all(
-    gallery.images.map(async (item) => {
-      if (item.actionsSource?.asset || !item.originalUrl || !input.sourceControlMedia || !input.cwd)
-        return item;
-      if (
-        !pullRequestMediaResource(
-          item.originalUrl,
-          input.cwd,
-          input.sourceControlMediaRepository,
-          input.sourceControlMediaHost,
-        )
+): ExpandedImagePreview {
+  const images = gallery.images.map((item): ExpandedImageItem => {
+    const source = item.originalUrl;
+    if (item.actionsSource?.asset || !source || !input.sourceControlMedia || !input.cwd)
+      return item;
+    if (
+      !pullRequestMediaResource(
+        source,
+        input.cwd,
+        input.sourceControlMediaRepository,
+        input.sourceControlMediaHost,
       )
-        return item;
-      try {
-        const resolved = await resolveMarkdownMediaPreview({ ...input, source: item.originalUrl });
-        return resolved?.images[0] ?? item;
-      } catch {
-        return item;
-      }
-    }),
-  );
+    )
+      return item;
+    return {
+      ...item,
+      src: null,
+      load: () =>
+        resolveMarkdownMediaPreview({ ...input, source }).then(
+          (resolved) => resolved ?? item,
+          () => item,
+        ),
+    };
+  });
   return { ...gallery, images };
 }
 

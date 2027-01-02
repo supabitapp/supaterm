@@ -4,13 +4,19 @@ import {
   selectCaptainConversation,
 } from "@supaterm/client-runtime/state/captain";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ThreadCaptain } from "@supaterm/contracts/orchestrationV2";
+import { useMessages } from "gt-react";
 import { type ComponentProps, useLayoutEffect, useState } from "react";
 import {
   createTimelineEntriesProjector,
   type TimelineEntriesInput,
   type TimelineEntry,
 } from "../../session-logic";
-import { useThreadNodes, useTimelineVisibleTurnItems } from "../../state/entities";
+import {
+  useThreadCatchingUp,
+  useThreadNodes,
+  useTimelineVisibleTurnItems,
+} from "../../state/entities";
 import {
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -38,6 +44,7 @@ export function ThreadTimeline({
   detailLoading,
   captain,
   captainWorking,
+  captainSending,
   captainCounts,
   onShowCaptainActivity,
   ...timelineProps
@@ -54,6 +61,8 @@ export function ThreadTimeline({
   /** Set while the thread is a captain whose work stays hidden. */
   captain: ThreadCaptain | null;
   captainWorking: boolean;
+  /** A message to the captain is still in the outbox. */
+  captainSending: boolean;
   captainCounts: CaptainCounts;
   onShowCaptainActivity: () => void;
 }) {
@@ -67,7 +76,7 @@ export function ThreadTimeline({
           {
             rows: allTurnItems,
             shown: visibleTurnItems,
-            sending: entriesInput.optimisticMessages.length > 0 && captainWorking,
+            sending: captainSending && captainWorking,
             working: captainWorking,
             counts: captainCounts,
           },

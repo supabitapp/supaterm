@@ -196,7 +196,8 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
     setIsRefreshing(false);
   };
 
-  if (!status) return null;
+  // Before the first connection this is a saved status, and the setup offer needs the session.
+  if (!status || sessionUnknown) return null;
 
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
   const setup = canManageProviders ? welcomeSetupFor(status) : null;

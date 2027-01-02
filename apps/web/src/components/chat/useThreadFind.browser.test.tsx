@@ -183,6 +183,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "needle",
         skills: [],
@@ -213,6 +214,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -232,6 +234,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -332,6 +335,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -373,6 +377,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -417,6 +422,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -441,6 +447,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -455,6 +462,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -471,6 +479,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -495,6 +504,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -527,6 +537,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -548,6 +559,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -576,6 +588,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],
@@ -629,6 +642,7 @@ describe("V2 find state", () => {
       input: {
         threadId,
         theme: "light",
+        findSentMessages: true,
         noneSelectedLabel: "None selected",
         query: "COD4",
         skills: [],

@@ -162,22 +162,24 @@ export function SubagentTooltipContent(props: {
           ) : null}
         </span>
       </div>
-      <div className="flex min-w-0 items-center justify-between gap-4">
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 rounded-sm font-medium capitalize",
-            failed
-              ? "text-error"
-              : props.status === "completed"
-                ? "text-success"
-                : "text-muted-foreground",
-          )}
-        >
-          <StatusIcon aria-hidden className="size-3 shrink-0" />
-          {props.status.replaceAll("_", " ")}
-        </span>
-        {props.elapsed}
-      </div>
+      {props.hideActivity ? null : (
+        <div className="flex min-w-0 items-center justify-between gap-4">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-sm font-medium capitalize",
+              failed
+                ? "text-error"
+                : props.status === "completed"
+                  ? "text-success"
+                  : "text-muted-foreground",
+            )}
+          >
+            <StatusIcon aria-hidden className="size-3 shrink-0" />
+            {props.status.replaceAll("_", " ")}
+          </span>
+          {props.elapsed}
+        </div>
+      )}
       {metadata.map(({ label, value }) => {
         const Icon = label === "Branch" ? GitBranchIcon : FolderIcon;
         return (

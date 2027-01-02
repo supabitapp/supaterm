@@ -204,7 +204,6 @@ export async function rewindToMessage(input: {
         const image = {
           ...attachment,
           type: "image" as const,
-          ...("source" in original && original.source ? { source: original.source } : {}),
           previewUrl: URL.createObjectURL(file),
         };
         images.push(image);

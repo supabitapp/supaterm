@@ -14,7 +14,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const { item } = row.projectedItem;
-  // Without a thread behind the view, as on a guest page, its requests are answered elsewhere.
+  // Without a thread behind the view, as on a share link page, its requests are answered elsewhere.
   const visibility = ctx.threadRef === null ? "inherited" : row.projectedItem.visibility;
   const retryRunId =
     visibility === "local" &&

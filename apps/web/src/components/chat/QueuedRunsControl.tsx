@@ -295,6 +295,7 @@ export function QueuedRunsControl({
               >
                 <QueuedMessage
                   environmentId={props.environmentId}
+                  threadRef={scopeThreadRef(props.environmentId, props.threadId)}
                   message={item.message}
                   previewText={previewText}
                   thumbnails={item.thumbnails}
@@ -604,7 +605,9 @@ function QueuedMessage(props: {
               </span>
             ) : null}
             {/* In full, like a sent turn: a queued message is read before it is sent. */}
-            {props.previewText ? <QueuedMessageText text={props.previewText} /> : null}
+            {props.previewText ? (
+              <QueuedMessageText text={props.previewText} threadRef={props.threadRef} />
+            ) : null}
           </div>
         ) : null}
       </div>

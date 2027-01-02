@@ -66,9 +66,11 @@ export function useMoveToCaptain() {
           }),
         offerLink: offerCaptainLink,
       });
-    const moving = threads
-      .filter((thread) => !(moves && readThreadShell(thread)?.captain))
-      .map((thread) => ({ thread, claim: ThreadUndo.begin("captain", scopedThreadKey(thread)) }));
+    const moving = threads.flatMap((thread) =>
+      moves && readThreadShell(thread)?.captain
+        ? []
+        : [{ thread, claim: ThreadUndo.begin("captain", scopedThreadKey(thread)) }],
+    );
     const results = await send(
       moving.map(({ thread }) => thread),
       move,

@@ -155,6 +155,7 @@ function sendInput(
     panelAnimationsActive: false,
     panelAnimationDurationMs: 0,
     freshSessionAvailable: false,
+    onBecomeCaptain: undefined,
     onForkLatest: undefined,
     usageLimitsKey: null,
     usageLimitsOffered: false,

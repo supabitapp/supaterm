@@ -531,6 +531,9 @@ describe("composer rich text document model", () => {
   });
 
   it.each([
+    "```ts\n```\nafter",
+    "```ts\n\n```",
+    "```ts\n",
     "```ts\nconst a = 1;\n```",
     "before\n```ts\nconst a = 1;\n```\nafter",
     "```ts\n  indented\n    deeper\n```",
@@ -564,13 +567,6 @@ describe("composer rich text document model", () => {
   it("still places the end of an inline mark after its markers", () => {
     const map = roundTrip("a **bold** c");
     expect(flatToMarkdown(map, 6)).toBe(10);
-  });
-
-  it.each([
-    ["```\n\n```", "```\n```"],
-    ["```\n", "```"],
-  ])("canonicalizes the empty fence %s", (value, expected) => {
-    expect(roundTrip(value).value).toBe(expected);
   });
 
   it("keeps chips in a fence's info string and body each in their own place", () => {

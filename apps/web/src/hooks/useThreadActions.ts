@@ -1150,9 +1150,9 @@ export function useThreadActions() {
     const resolved = resolveThreadTarget(target);
 
     if (confirmThreadDelete && localApi) {
-      const confirmationResult = await settlePromise(() =>
+      const confirmationResult = await settlePromise(async () =>
         localApi.dialogs.confirm(
-          threadDeleteConfirmation(
+          await threadDeleteConfirmation(
             {
               title: resolved?.thread.title ?? readArchivedThreadShell(target)?.title ?? null,
               threadRefs: [target],

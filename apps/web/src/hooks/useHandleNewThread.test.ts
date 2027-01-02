@@ -371,7 +371,7 @@ describe("useNewThreadHandler", () => {
       projectId: "project-remote",
     } as never);
     testState.draftStore.setDraftThreadContext.mockClear();
-    // A send now is refused at once, so nothing holds it.
+    // A send now goes to the outbox at once, so nothing holds it.
     expect(readPendingWorkspaceDefault(opened!.draftId)).toBeNull();
 
     testState.connect("environment-ssh");

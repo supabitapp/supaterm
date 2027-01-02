@@ -125,6 +125,8 @@ type HookInput = {
   readonly projectName?: string | null | undefined;
   readonly ownerKey: string;
   readonly disabled?: boolean | undefined;
+  /** `disabled` may only mean the connection is down, which must not end a recording. */
+  readonly disconnected?: boolean | undefined;
   readonly canNavigateToSettings?: boolean | undefined;
   readonly partialText?: boolean | undefined;
   /** False keeps the transcript off the cleanup provider even when cleanup is on; the model test uses it. */
@@ -258,6 +260,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   }
 
   const session = useRetainedVoiceInputSession({
+    environmentId: destination.environmentId,
     prepared,
     grantId,
     onDevice,
@@ -267,6 +270,10 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const snapshot = useVoiceInputSessionSnapshot(session);
   const owns = snapshot.target?.ownerKey === input.ownerKey;
   const activity: SpeechActivity = owns && session ? session : SILENT_SPEECH_ACTIVITY;
+  const retryingDictation = retriesKeptDictation(
+    { state: snapshot.state, ownerKey: snapshot.target?.ownerKey ?? null },
+    input.ownerKey,
+  );
   const { checking, ...dialog } = setup;
   const state = checking
     ? { ...IDLE_VOICE_STATE, phase: "preparing" as const }
@@ -283,15 +290,17 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     latestRef.current = { input, cleanupPrepared, session };
   });
   const mountedRef = useRef(false);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- abandons this editor's pending work, and a recording that cannot outlive it, on unmount or a destination change
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- drops this editor's pending setup requests on unmount or when the destination or its connection changes
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       startRequestRef.current += 1;
-      session?.ownerChanged(latestRef.current.input.ownerKey);
     };
-  }, [session]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new destination or connection runs the cleanup, which drops setup requests for the old one
+  }, [session, prepared]);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- release a recording that cannot outlive its editor
+  useEffect(() => () => session?.ownerChanged(latestRef.current.input.ownerKey), [session]);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- tells the global indicator this draft is on screen
   useEffect(
     () => (input.presented === false ? undefined : presentVoiceOwner(input.ownerKey)),
@@ -358,12 +367,14 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   }, [input.ownerKey, ended, session]);
 
   const submitAfterDictation = useStableCallback((submit: (text: string) => void) => {
-    if (latestRef.current.input.disabled || state.phase === "preparing") return;
+    const current = latestRef.current.input;
+    if (state.phase === "preparing") return;
     if (!session || !voiceInputBlocksSubmission(state)) {
-      submit(latestRef.current.input.readDraft().text);
+      if (!current.disabled) submit(current.readDraft().text);
       return;
     }
-    session.queueSubmission(latestRef.current.input.ownerKey, submit);
+    if (current.disabled && !current.disconnected) return;
+    session.queueSubmission(current.ownerKey, submit);
   });
 
   const createTarget = useStableCallback((): VoiceInputTarget => {
@@ -583,6 +594,11 @@ export function useEnvironmentSpeechInput(input: HookInput) {
 
   const start = useStableCallback(async () => {
     if (session && voiceInputBlocksSubmission(session.state)) return;
+    if (retryingDictation) {
+      // Model setup, or choosing another place to transcribe, would discard the recording.
+      if (!input.disabled) await session?.start(createTarget());
+      return;
+    }
     if (destination.disconnectedLabel !== undefined) {
       // Never another machine: that would send audio somewhere the person did not choose.
       // Shown even while disabled: a thread on that same machine disables its composer.
@@ -645,11 +661,12 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     typeof navigator !== "undefined" &&
     Boolean(navigator.mediaDevices?.getUserMedia) &&
     typeof AudioWorkletNode !== "undefined";
+  const destinationUsable = destinationReady || voiceInputBlocksSubmission(state);
   const unavailable = !recordable
     ? { reason: m(msg("Voice input needs HTTPS or localhost.")), opensSettings: false }
     : busyElsewhere
       ? { reason: m(msg("Another draft is recording.")), opensSettings: false }
-      : destinationReady || grantId === null
+      : destinationUsable || grantId === null
         ? null
         : destination.device
           ? {
@@ -664,7 +681,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
                   opensSettings: false,
                 }
               : null;
-  const available = destinationReady && !busyElsewhere && recordable;
+  const available = destinationUsable && !busyElsewhere && recordable;
   const transcriberReady =
     onDevice ||
     (prepared !== null &&
@@ -685,7 +702,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     transcriptionEnvironmentId: destination.environmentId,
     transcriptionEnvironmentLabel: destination.label,
     /** A press only explains that the chosen machine is not connected; it never records. */
-    destinationDisconnected: destination.disconnectedLabel !== undefined,
+    destinationDisconnected: !retryingDictation && destination.disconnectedLabel !== undefined,
     setup: {
       ...dialog,
       setOpen: (open: boolean) => {

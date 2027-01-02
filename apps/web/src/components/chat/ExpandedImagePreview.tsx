@@ -1,8 +1,13 @@
 import type { ComposerFileAttachment } from "../../composerDraftStore";
 import { type ChatFileAttachment, type ChatImageAttachment, isVideoAttachment } from "../../types";
-import type { AssetCreateUrlResult, AssetResource } from "@supaterm/contracts/assets";
+import {
+  AssetSourceControlMediaUrlValidationError,
+  type AssetCreateUrlResult,
+  type AssetResource,
+} from "@supaterm/contracts/assets";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import * as Schema from "effect/Schema";
 import { imageMimeType } from "@supaterm/shared/image";
 import { videoMimeType } from "@supaterm/shared/video";
 import { resolveMediaSource } from "@supaterm/client-runtime/media-source";
@@ -103,10 +108,18 @@ export async function resolveMarkdownMediaPreview(input: {
       environmentId: asset.environmentId,
       input: { resource: asset.resource },
     });
-    if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-    const assetUrl = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
-    if (assetUrl === null) throw new Error("The environment returned an invalid media URL.");
-    src = assetUrl + media.srcFragment;
+    if (result._tag === "Failure") {
+      const error = squashAtomCommandFailure(result);
+      if (media.access !== "direct" || !isUnsupportedMediaHost(error)) throw error;
+      src = resolveProtocolRelativeMediaUrl(media.uri);
+      asset = undefined;
+    } else {
+      const assetUrl = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
+      if (assetUrl === null) {
+        throw new Error(m(msg("The environment returned an invalid media URL.")));
+      }
+      src = assetUrl + media.srcFragment;
+    }
   }
   return {
     src,

@@ -104,8 +104,15 @@ export function CitationCardTitle({ children }: { children: ReactNode }) {
   );
 }
 
-export function ResponseReplyBarLink({ citation }: { citation: AssistantCitation }) {
-  const linkProps = useCitationSourceLinkProps(citation);
+export function ResponseReplyBarLink({
+  citation,
+  threadRef,
+}: {
+  citation: AssistantCitation;
+  /** The thread the composer writes to. */
+  threadRef: ScopedThreadRef | null;
+}) {
+  const linkProps = useCitationSourceLinkProps(citation, threadRef);
   return (
     <Link {...linkProps} className="text-inherit no-underline hover:text-foreground">
       {assistantCitationLabel(citation)}
@@ -125,7 +132,7 @@ export function ResponseReplyQuote({
 }) {
   const gt = useGT();
   const { citation } = record;
-  const linkProps = useCitationSourceLinkProps(citation);
+  const linkProps = useCitationSourceLinkProps(citation, threadRef);
   const title = record.subagents?.map((subagent) => subagent.title).join(", ");
   return (
     <Link
@@ -151,10 +158,13 @@ export function ResponseReplyQuote({
 
 export function AssistantCitationChip({
   citation,
+  threadRef,
   composer = false,
   commentEditor,
 }: {
   citation: AssistantCitation;
+  /** The thread the chip shows in. */
+  threadRef: ScopedThreadRef | null;
   composer?: boolean;
   commentEditor?: {
     open: boolean;

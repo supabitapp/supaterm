@@ -32,7 +32,8 @@ type SideThreadTriggerProps = Partial<ReturnType<typeof referenceDragProps>> & {
 /**
  * What everything that opens a subagent, side chat or linked thread shares. The modifier or a
  * middle click opens it in the other place; `panel: false` hides the panel action outside pop-outs
- * too, and `reference` lets it be dragged into a chat. Gives nothing where threads cannot open.
+ * too, `reference` lets it be dragged into a chat, and `extra` adds a menu entry. Gives nothing
+ * where threads cannot open.
  */
 export function useSideThreadTrigger() {
   const gt = useGT();
@@ -43,6 +44,7 @@ export function useSideThreadTrigger() {
     options?: {
       readonly panel?: boolean;
       readonly reference?: Omit<Extract<DraggedReference, { type: "thread" }>, "type">;
+      readonly extra?: { readonly label: string; readonly run: () => void } | undefined;
     },
   ): SideThreadTriggerProps => {
     if (!canOpen) return {};
@@ -89,6 +91,7 @@ export function useSideThreadTrigger() {
             (clicked) => {
               if (clicked === "add-to-message" && options?.reference)
                 destination?.add({ type: "thread", ...options.reference });
+              if (clicked === "extra") options?.extra?.run();
               if (clicked === "panel" || clicked === "main") open(clicked);
             },
             () => undefined,

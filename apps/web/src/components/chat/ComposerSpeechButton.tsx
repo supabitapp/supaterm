@@ -237,6 +237,8 @@ export function ComposerSpeechButton(props: {
   const recording = phase === "recording";
   const busy = !idle && !recording;
   const unavailable = idle ? props.unavailable : null;
+  // A kept recording or transcript is retried by the next press instead of recording.
+  const retries = props.state.hasRetainedRetry === true;
   const prewarm = idle && !unavailable && !props.disabled ? props.onPrewarm : undefined;
   const label = unavailable
     ? gt`Voice input unavailable`
@@ -244,7 +246,9 @@ export function ComposerSpeechButton(props: {
       ? gt`Stop and insert`
       : busy
         ? resolveSpeechPresentation(props.state, null, m).status
-        : gt`Voice input`;
+        : retries
+          ? gt`Retry transcription`
+          : gt`Voice input`;
   const detail = unavailable
     ? unavailable.reason
     : idle && props.destinationLabel
@@ -493,7 +497,11 @@ export function ComposerVoiceSession(props: {
 
 export function composerVoiceBannerItem(
   state: VoiceInputState,
-  actions: { readonly onRetry: () => void; readonly onDismiss: () => void },
+  actions: {
+    readonly onRetry: () => void;
+    readonly onDismiss: () => void;
+    readonly retryDisabled: boolean;
+  },
   resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem | null {
   if (state.phase !== "error") return null;
@@ -516,8 +524,15 @@ export function composerVoiceBannerItem(
           <T>Open settings</T>
         </Button>
       ) : state.errorAction !== null ? (
-        <Button size="xs" variant="ghost" onClick={actions.onRetry}>
-          <T>Record again</T>
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={actions.retryDisabled}
+          onClick={actions.onRetry}
+        >
+          {state.hasRetainedRetry
+            ? resolve(msg({ context: "verb, retries transcription" })`Retry`)
+            : resolve(msg("Record again"))}
         </Button>
       ) : null,
     dismissLabel: resolve(msg("Dismiss")),

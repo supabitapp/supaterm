@@ -27,7 +27,13 @@ import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { UserInputAttachments } from "@supaterm/contracts/providerPolicy";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "@supaterm/icons";
+import {
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CircleHelpIcon,
+  XIcon,
+} from "@supaterm/icons";
 import { use, useState, type FormEvent, type ReactNode } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -51,18 +57,22 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { textDirection } from "~/textDirection";
 
 import ChatMarkdown from "../ChatMarkdown";
-import { CircleHelpFilledIcon } from "../Icons";
 import { Button, InlineButton } from "../ui/button";
 import { Input } from "../ui/input";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { ChildApprovalBody } from "./ChildThreadApprovals";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { LinkRequestCard } from "./LinkRequestCard";
+import { QuestionAutoDismissCountdown } from "./QuestionAutoDismissTimer";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { pickedModel } from "./usePendingThreadRequests";
+import {
+  useQuestionTimerPause,
+  useSupportsQuestionAutoDismiss,
+} from "./usePendingThreadRequestsWithTimerPause";
 
-// The card's own header has the dismiss button.
-const NO_DISMISS = () => {};
+// The card's own header replaces the panel's, and with it its buttons.
+const NO_HEADER_ACTION = () => {};
 const NO_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
 
 type QuestionRequest = Extract<CaptainRequest, { readonly kind: "question" }>;
@@ -101,6 +111,13 @@ function QuestionBody({
   const answers = seedUserInputDraftAnswers(pending.questions, stored);
   const progress = derivePendingUserInputProgress(pending.questions, answers, index);
   const active = progress.activeQuestion;
+  const pendingUserInputs = derivePendingUserInputs([pending]);
+  const { supportsQuestionAutoDismiss, pauseActiveQuestionTimer } = useQuestionTimerPause({
+    environmentId,
+    activeThreadId: threadId,
+    activePendingUserInput: pendingUserInputs[0] ?? null,
+    setThreadError: (_threadId, message) => setError(message),
+  });
 
   const send = async (input: Parameters<typeof respond>[0]) => {
     if (responding || !canRespond) return;
@@ -176,7 +193,8 @@ function QuestionBody({
   return (
     <>
       <ComposerPendingUserInputPanel
-        pendingUserInputs={derivePendingUserInputs([pending])}
+        pendingUserInputs={pendingUserInputs}
+        supportsQuestionAutoDismiss={supportsQuestionAutoDismiss}
         cwd={thread.worktreePath ?? undefined}
         threadRef={scopeThreadRef(environmentId, threadId)}
         disabled={!canRespond}
@@ -184,6 +202,7 @@ function QuestionBody({
         answers={answers}
         questionIndex={index}
         onToggleOption={(questionId, optionValue) => {
+          pauseActiveQuestionTimer();
           const question = pending.questions.find((entry) => entry.id === questionId);
           if (question === undefined) return false;
           const answer = togglePendingUserInputOptionSelection(
@@ -218,7 +237,8 @@ function QuestionBody({
           return true;
         }}
         onAdvance={advance}
-        onDismiss={NO_DISMISS}
+        onPrevious={NO_HEADER_ACTION}
+        onDismiss={NO_HEADER_ACTION}
         showHeader={false}
       />
       {active === null || active === undefined ? null : (
@@ -235,12 +255,13 @@ function QuestionBody({
                   active.options.length > 0 ? gt`Or type another answer` : gt`Type your answer`
                 }
                 aria-label={gt`Your own answer`}
-                onChange={(event) =>
+                onChange={(event) => {
+                  pauseActiveQuestionTimer();
                   update(
                     active.id,
                     setPendingUserInputCustomAnswer(active, answers[active.id], event.target.value),
-                  )
-                }
+                  );
+                }}
               />
             </div>
           )}
@@ -278,8 +299,12 @@ function QuestionActions({ request }: { readonly request: QuestionRequest }) {
   const [dismissing, setDismissing] = useState(false);
   const draftKey = userInputDraftKey(environmentId, threadId, pending.requestId);
   const index = usePendingUserInputQuestionIndex((state) => state[draftKey] ?? 0);
+  const supportsQuestionAutoDismiss = useSupportsQuestionAutoDismiss(environmentId);
   return (
     <>
+      {supportsQuestionAutoDismiss && pending.autoDismissAt ? (
+        <QuestionAutoDismissCountdown deadline={pending.autoDismissAt} />
+      ) : null}
       {pending.questions.length > 1 ? (
         <span className="px-1 text-muted-foreground tabular-nums">
           {index + 1}/{pending.questions.length}
@@ -391,7 +416,7 @@ export function CaptainRequests(props: {
       className="mb-2 flex max-h-96 flex-col overflow-y-auto rounded-xl border border-warning/40 bg-card"
     >
       <header className="flex min-h-9 items-center gap-1 ps-3.5 pe-2 py-1 text-xs">
-        <CircleHelpFilledIcon aria-hidden className="size-3.5 shrink-0 text-warning" />
+        <CircleHelpIcon aria-hidden weight="fill" className="size-3.5 shrink-0 text-warning" />
         <span className="flex min-w-0 flex-1 px-0.5">
           {own ? (
             <span className="truncate font-medium text-foreground">{title}</span>

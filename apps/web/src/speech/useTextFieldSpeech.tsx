@@ -48,6 +48,7 @@ export function useTextFieldSpeech(input: {
     label: input.label,
     persistentDraft: input.persistentDraft,
     disabled: input.disabled,
+    disconnected: input.disconnected,
     canNavigateToSettings: false,
     partialText: false,
     readDraft: () => {

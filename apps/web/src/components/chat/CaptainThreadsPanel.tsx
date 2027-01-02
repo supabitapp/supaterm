@@ -28,12 +28,14 @@ import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import type { ThreadPullRequestLink } from "@supaterm/contracts/threadPullRequest";
 import { foldSearchQuery } from "@supaterm/shared/paletteSearch";
-import { useNavigate } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import {
   ChevronRightIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
   CircleDashedIcon,
+  CircleHelpIcon,
   CircleIcon,
   CircleSlashIcon,
   EyeIcon,
@@ -41,13 +43,13 @@ import {
   SearchIcon,
   SquareIcon,
 } from "@supaterm/icons";
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { useCaptainActivityStore } from "~/captainActivityStore";
 import { useMoveToCaptain } from "~/hooks/useMoveToCaptain";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
-import { openSideThread } from "~/lib/sideChatPane";
+import { useOpenSideThread } from "~/lib/sideThreadNavigation";
 import { cn } from "~/lib/utils";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
@@ -68,9 +70,7 @@ import {
 } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { textDirection } from "~/textDirection";
-import { buildThreadRouteParams } from "~/threadRoutes";
 
-import { CircleAlertFilledIcon, CircleCheckFilledIcon, CircleHelpFilledIcon } from "../Icons";
 import { RelativeTime } from "../RelativeTime";
 import { useOpenThreadFamily } from "../ThreadRouteView";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
@@ -91,17 +91,14 @@ const GROUP_PREVIEW = 8;
 /** Below this, scanning the list beats typing. */
 const SEARCH_FROM = 8;
 
-const GROUP_ICON: Record<
-  CaptainThreadGroup,
-  { icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>; className: string }
-> = {
-  needsYou: { icon: CircleHelpFilledIcon, className: "text-warning" },
-  failed: { icon: CircleAlertFilledIcon, className: "text-destructive" },
-  working: { icon: CircleDashedIcon, className: "text-info-foreground" },
-  waiting: { icon: CircleIcon, className: "text-muted-foreground" },
-  done: { icon: CircleCheckFilledIcon, className: "text-success-foreground" },
-  stopped: { icon: CircleSlashIcon, className: "text-muted-foreground" },
-};
+const GROUP_ICON = {
+  needsYou: { icon: CircleHelpIcon, weight: "fill", className: "text-warning" },
+  failed: { icon: CircleAlertIcon, weight: "fill", className: "text-destructive" },
+  working: { icon: CircleDashedIcon, weight: "regular", className: "text-info-foreground" },
+  waiting: { icon: CircleIcon, weight: "regular", className: "text-muted-foreground" },
+  done: { icon: CircleCheckIcon, weight: "fill", className: "text-success-foreground" },
+  stopped: { icon: CircleSlashIcon, weight: "regular", className: "text-muted-foreground" },
+} as const satisfies Record<CaptainThreadGroup, unknown>;
 
 const rowTitle = (row: ThreadSubagentOverviewRow) =>
   formatSubagentDisplayTitle(
@@ -245,7 +242,7 @@ function CaptainThreadButton(props: {
 export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const gt = useGT();
   const m = useMessages();
-  const navigate = useNavigate();
+  const openSideThread = useOpenSideThread();
   const view = useOwnerWindow();
   const { environmentId, threadId } = threadRef;
   useOpenThreadFamily(threadRef, true);
@@ -278,7 +275,6 @@ export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedT
     reopenedRemoteTaskIds: reopenedRemoteTasks,
     isThreadHidden: (id) => hiddenKeys.has(scopedThreadKey(scopeThreadRef(environmentId, id))),
     excludedChildIds: useAtomValue(environmentThreadShells.excludedSubagentIdsAtom(threadRef)),
-    resolve: m,
   });
   const models = new Map(
     rows.map((row) => [
@@ -316,15 +312,15 @@ export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedT
       toastManager.add({ type: "error", title: gt`Could not stop the threads` });
     }
   };
-  const open = (childThreadId: ThreadId, intent: SideThreadOpenIntent) =>
+  const open = (childThreadId: ThreadId, intent: SideThreadOpenIntent) => {
+    const childRef = scopeThreadRef(environmentId, childThreadId);
     openSideThread({
-      threadRef: scopeThreadRef(environmentId, childThreadId),
-      panelRef: threadRef,
+      threadRef: childRef,
+      pair: { parentRef: threadRef, childRef },
       // A plain click keeps the captain's chat on screen, whatever subagents do elsewhere.
       intent: intent === "primary" ? "panel" : intent === "alternate" ? "main" : intent,
-      navigate: (ref) =>
-        void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) }),
     });
+  };
 
   /** Undefined for a row the captain cannot give back, such as a thread one of its threads runs. */
   const removal = (row: ThreadSubagentOverviewRow) => {
@@ -392,7 +388,7 @@ export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedT
                 disabled={stopping}
                 onClick={() => void stopAll()}
               >
-                {stopping ? <Spinner size="xs" /> : <SquareIcon className="fill-current" />}
+                {stopping ? <Spinner size="xs" /> : <SquareIcon weight="fill" />}
               </Button>
             }
             label={gt`Stop the captain and all its threads`}
@@ -474,7 +470,7 @@ export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedT
               <ul>
                 {shown.map((row) => {
                   const title = rowTitle(row);
-                  const { icon: Icon, className } = GROUP_ICON[group];
+                  const { icon: Icon, weight, className } = GROUP_ICON[group];
                   const model = sharedModel === null ? (models.get(row.key) ?? null) : null;
                   const state = rowState(group, row, environmentId);
                   const link = resolveThreadCurrentPullRequestLink(
@@ -500,7 +496,11 @@ export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedT
                         onOpen={open}
                         onRemove={removal(row)}
                       >
-                        <Icon aria-hidden className={cn("size-4 shrink-0", className)} />
+                        <Icon
+                          aria-hidden
+                          weight={weight}
+                          className={cn("size-4 shrink-0", className)}
+                        />
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <span
                             dir={textDirection(title)}

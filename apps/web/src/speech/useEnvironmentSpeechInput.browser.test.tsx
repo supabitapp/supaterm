@@ -74,22 +74,27 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../components/sidebar/mainAppLocation", () => ({
   useCloseAppModal: () => () => Promise.resolve(),
 }));
-vi.mock("../state/session", () => ({
-  useEnvironmentScopeDenied: (id: string) => !mocks.pendingAccess && !mocks.canDictate.has(id),
-  useEnvironmentScope: (id: string, scope: string) =>
-    scope === "settings:write" ? mocks.canManage : mocks.canDictate.has(id),
-  readEnvironmentScope: (id: string, scope: string) =>
-    scope === "settings:write" ? mocks.canManage : mocks.canDictate.has(id),
-  usePreparedConnection: (environmentId: string | null) => {
-    if (!environmentId || !mocks.connected.has(environmentId)) return Option.none();
+vi.mock("../state/session", () => {
+  const readPreparedConnection = (environmentId: string | null) => {
+    if (!environmentId || !mocks.connected.has(environmentId)) return null;
     let prepared = mocks.prepared.get(environmentId);
     if (!prepared) {
       prepared = { environmentId, label: environmentId };
       mocks.prepared.set(environmentId, prepared);
     }
-    return Option.some(prepared);
-  },
-}));
+    return prepared;
+  };
+  return {
+    useEnvironmentScopeDenied: (id: string) => !mocks.pendingAccess && !mocks.canDictate.has(id),
+    useEnvironmentScope: (id: string, scope: string) =>
+      scope === "settings:write" ? mocks.canManage : mocks.canDictate.has(id),
+    readEnvironmentScope: (id: string, scope: string) =>
+      scope === "settings:write" ? mocks.canManage : mocks.canDictate.has(id),
+    readPreparedConnection,
+    usePreparedConnection: (environmentId: string | null) =>
+      Option.fromNullishOr(readPreparedConnection(environmentId)),
+  };
+});
 vi.mock("../state/environments", () => ({
   useClientHostEnvironmentId: () => mocks.clientHostId,
   useEnvironment: (id: string | null) => (id === null ? null : { label: id }),
@@ -341,6 +346,7 @@ function Probe(props: {
     cleanup: props.cleanup,
     canNavigateToSettings: props.canNavigateToSettings,
     disabled: props.disabled,
+    disconnected: props.disconnected,
     ownerKey: props.ownerKey ?? "draft",
     persistentDraft: props.persistent
       ? {
@@ -580,6 +586,23 @@ it("keeps recording across a reconnect and sends the take on the new connection"
   expect(mocks.cleanedOn).toHaveLength(1);
   expect(mocks.cleanedOn[0]).toBe(mocks.prepared.get(THREAD_ENV));
   expect(mocks.committed).toHaveBeenCalledExactlyOnceWith("Cleaned dictated", expect.anything());
+});
+
+it("sends a voice message that was recording when the connection dropped", async () => {
+  setup({ destination: "env-a" });
+  await using screen = await render(<Probe />);
+  await act(() => mocks.voice.start());
+  mocks.connected.delete("env-a");
+  mocks.prepared.delete("env-a");
+  await screen.rerender(<Probe disabled disconnected />);
+  using _audio = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(new Response(new Uint8Array(6_400)));
+  const deliver = vi.fn(async () => {});
+  await act(() => mocks.voice.send(deliver));
+  expect(deliver).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ durationMs: 100 }));
+  expect(mocks.voice.state.phase).toBe("idle");
+  expect(mocks.transcribeCalls).toEqual([]);
 });
 
 it("keeps the recording until Retry can send it, whatever state the server returns in", async () => {

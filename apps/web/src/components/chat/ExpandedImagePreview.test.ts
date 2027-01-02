@@ -43,7 +43,7 @@ describe("resolveMarkdownMediaPreview", () => {
         createAssetUrl,
       });
       expect(createAssetUrl).toHaveBeenCalledWith({ environmentId, input: { resource } });
-      expect(preview?.images[0]).toMatchObject({
+      expect(preview).toMatchObject({
         src: `https://remote.example/api/assets/signed/demo.${extension}#t=2`,
         originalUrl: source,
         ...(extension === "mp4" ? { type: "video" } : {}),
@@ -67,8 +67,8 @@ describe("resolveMarkdownMediaPreview", () => {
       createAssetUrl: async () =>
         AsyncResult.failure(Cause.fail(new AssetSourceControlMediaUrlValidationError({}))),
     });
-    expect(preview?.images[0]?.src).toBe(source);
-    expect(preview?.images[0]?.actionsSource?.asset).toBeUndefined();
+    expect(preview?.src).toBe(source);
+    expect(preview?.actionsSource?.asset).toBeUndefined();
     await expect(
       resolveMarkdownMediaPreview({
         ...input,
@@ -106,7 +106,7 @@ describe("resolveMarkdownMediaPreview", () => {
         },
       });
 
-      expect(preview?.images[0]).toMatchObject({
+      expect(preview).toMatchObject({
         src: `${mediaProtocol}${source}`,
         originalUrl: source,
         actionsSource: {

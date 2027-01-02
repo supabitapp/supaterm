@@ -28,6 +28,7 @@ import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { toastManager } from "../components/ui/toast";
+import { readPreparedConnection } from "../state/session";
 import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { setCapturePreload } from "./browserPcmCapture";
 import { chooseRecordingMicrophone, recordingMicrophoneName } from "./browserMicrophones";
@@ -87,7 +88,7 @@ export type VoiceInputSessionActivity = {
 
 type SessionKey = {
   /** Null is Apple Speech, which transcribes on this Mac without an environment. */
-  readonly prepared: PreparedConnection | null;
+  readonly environmentId: EnvironmentId | null;
   readonly grantId: string;
   readonly cloudProvider: CloudSpeechProvider | undefined;
   readonly cloudModel: CloudSpeechModelId | undefined;
@@ -124,6 +125,7 @@ export class VoiceInputSession {
   private readonly listeners = new Set<() => void>();
   private readonly activityListeners = new Set<() => void>();
   private disposed = false;
+  private prepared: PreparedConnection | null = null;
   private recordingOptions: RecordingOptions | null = null;
   private onSpeechStatus: ((status: EnvironmentSpeechStatus) => void) | undefined;
 
@@ -333,6 +335,12 @@ export class VoiceInputSession {
 
   readonly getActivity = (): VoiceInputSessionActivity => this.activity;
 
+  setConnection(prepared: PreparedConnection | null): void {
+    if (prepared === this.prepared) return;
+    this.prepared = prepared;
+    this.controller.connectionChanged();
+  }
+
   /** Starts recording into `target`, or does nothing while another draft holds the microphone. */
   start(
     target: VoiceInputTarget,
@@ -531,17 +539,20 @@ export function useRetainedVoiceInputSession(input: {
   readonly cloudProvider?: CloudSpeechProvider | undefined;
   readonly cloudModel?: CloudSpeechModelId | undefined;
 }): VoiceInputSession | null {
-  const { grantId, cloudProvider, cloudModel } = input;
-  const prepared = input.onDevice ? null : input.prepared;
-  const ready = (input.onDevice === true || prepared !== null) && grantId !== null;
+  const { prepared, grantId, cloudProvider, cloudModel } = input;
+  const environmentId = input.onDevice ? null : input.environmentId;
+  const ready = (input.onDevice === true || environmentId !== null) && grantId !== null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- retains the shared recording session for this destination while mounted
   useEffect(() => {
     if (!ready || !grantId || typeof navigator === "undefined") return;
-    return retainVoiceInputSession({ prepared, grantId, cloudProvider, cloudModel });
-  }, [ready, prepared, grantId, cloudProvider, cloudModel]);
-  return useSyncExternalStore(subscribeRegistry, () =>
-    ready && grantId ? findSession({ prepared, grantId, cloudProvider, cloudModel }) : null,
+    return retainVoiceInputSession({ environmentId, grantId, cloudProvider, cloudModel });
+  }, [ready, environmentId, grantId, cloudProvider, cloudModel]);
+  const session = useSyncExternalStore(subscribeRegistry, () =>
+    ready && grantId ? findSession({ environmentId, grantId, cloudProvider, cloudModel }) : null,
   );
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a reconnect replaces the connection the shared session sends on
+  useEffect(() => session?.setConnection(prepared), [session, prepared]);
+  return session;
 }
 
 const IDLE_SNAPSHOT: VoiceInputSessionSnapshot = {

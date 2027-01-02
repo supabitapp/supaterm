@@ -1,5 +1,8 @@
 import { derivePhase } from "../session-logic";
-import { isProviderCheckPending } from "@supaterm/client-runtime/state/provider-instance-display";
+import {
+  isProviderCheckPending,
+  resolveProviderInstanceDisplayName,
+} from "@supaterm/client-runtime/state/provider-instance-display";
 import { deriveThreadTitleSeed } from "@supaterm/client-runtime/operations";
 import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import type { AssetCreateUrlInput, AssetCreateUrlResult } from "@supaterm/contracts/assets";

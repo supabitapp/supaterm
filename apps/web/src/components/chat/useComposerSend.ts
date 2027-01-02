@@ -73,6 +73,7 @@ import { skillReloadRefresh } from "@supaterm/client-runtime/providerSkills";
 import {
   isClearComposerCommand,
   isForkComposerCommand,
+  parseCaptainCommand,
   parseSideChatCommand,
 } from "@supaterm/shared/composerTrigger";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
@@ -117,6 +118,7 @@ import {
   multipleModelSendBlock,
   referencedThreadContexts,
 } from "./composerSend.logic";
+import { readEnvironmentCaptainsEnabled } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { serverEnvironment } from "../../state/server";
 import { vcsEnvironment } from "../../state/vcs";
@@ -193,6 +195,8 @@ interface ComposerSendInput {
   readonly panelAnimationDurationMs: number;
   /** `/clear` can arm a fresh session on this thread. */
   readonly freshSessionAvailable: boolean;
+  /** What `/captain` does here; undefined where it is unavailable. Resolves false if refused. */
+  readonly onBecomeCaptain: (() => Promise<boolean>) | undefined;
   /** Forks the thread; absent where `/fork` is unavailable. */
   readonly onForkLatest: ForkLatest | undefined;
   readonly usageLimitsKey: string | null;
@@ -357,12 +361,14 @@ export function useComposerSend(input: ComposerSendInput) {
   };
   // After a wait the composer can show another draft: another thread's, a question's answer, or a
   // queued message opened for an edit. Then only the store takes the prompt.
-  const clearEditor = () => {
+  const writeToEditor = (prompt: string) => {
     const composer = composerRef.current;
-    if (composer?.getAttachmentTargetKey() !== composerTargetKey(composerDraftTarget)) return;
-    promptRef.current = "";
-    composer.resetCursorState();
+    if (composer?.getAttachmentTargetKey() !== composerTargetKey(composerDraftTarget)) return false;
+    promptRef.current = prompt;
+    composer.resetCursorState({ prompt });
+    return true;
   };
+  const clearEditor = () => void writeToEditor("");
   const waitBeforeSend = async <T>(pending: Promise<T>) => {
     const finishWatching = watchComposerSendEdits(composerDraftTarget);
     const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
@@ -465,9 +471,7 @@ export function useComposerSend(input: ComposerSendInput) {
     }
 
     const captainCommand =
-      onBecomeCaptain && !detachedOverride && !directAnnotation
-        ? parseCaptainCommand(promptAtSend)
-        : null;
+      onBecomeCaptain && !voice && !directAnnotation ? parseCaptainCommand(promptAtSend) : null;
     if (captainCommand && onBecomeCaptain) {
       if (sendInFlightRef.current) return;
       sendInFlightRef.current = true;
@@ -1241,6 +1245,11 @@ export function useComposerSend(input: ComposerSendInput) {
               multipleTargets.length > 1 ? title : null,
             )
           : undefined;
+      // Read live: a `/captain` in this same send set it after the last render.
+      const startsAsCaptain =
+        draftId !== null &&
+        useComposerDraftStore.getState().getDraftSession(draftId)?.captain === true &&
+        readEnvironmentCaptainsEnabled(environmentId);
       const targets =
         multipleModelSelections === null
           ? [
@@ -1286,6 +1295,7 @@ export function useComposerSend(input: ComposerSendInput) {
                       multipleModelSelections === null ? activeThread.worktreePath : null,
                     createdAt: activeThread.createdAt,
                     ...(sendGroup ? { group: sendGroup } : {}),
+                    ...(startsAsCaptain ? { captain: true } : {}),
                   },
                   ...(worktree && worktreeBaseBranch
                     ? {
@@ -1375,8 +1385,12 @@ export function useComposerSend(input: ComposerSendInput) {
       });
       if (cleared) clearEditor();
       setThreadError(threadIdForSend, null);
-      if (isLocalDraftThread && multipleModelSelections === null)
-        markPromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));
+      if (isLocalDraftThread) {
+        // An earlier send of this draft can report itself not sent while this one prepares.
+        toastManager.close(notSentToastId);
+        if (multipleModelSelections === null)
+          markPromotedDraftThreadByRef(scopeThreadRef(environmentId, threadIdForSend));
+      }
       if (freshArm !== undefined) disarmFreshSession(routeThreadKey, freshArm);
       clearUsageLimitsFor(routeThreadKey);
       if (submissionIntent === "background") handleNewThreadInActiveProject();

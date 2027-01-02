@@ -75,7 +75,10 @@ vi.mock(import("@supaterm/client-runtime/state/threads"), async (importOriginal)
   ).pipe(Atom.keepAlive);
   return {
     ...original,
-    createEnvironmentThreadStateAtoms: () => ({ stateAtom: () => state.threadState }),
+    createEnvironmentThreadStateAtoms: () => ({
+      stateAtom: () => state.threadState,
+      backgroundStateAtom: () => state.threadState,
+    }),
   };
 });
 

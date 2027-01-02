@@ -1,5 +1,9 @@
 import { type TimelineRow, TimelineRowCtx, TimelineRowActivityCtx } from "./timelineRowContext";
-import { MessageAuthorHeading, MESSAGE_HEADING_LEVEL } from "./TimelineRowParts";
+import {
+  CaptainTimelineContext,
+  MessageAuthorHeading,
+  MESSAGE_HEADING_LEVEL,
+} from "./TimelineRowParts";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { shouldPreserveAssistantLineBreaks } from "@supaterm/shared/markdownPipeline";
 import { MessageId, type TurnItemId } from "@supaterm/contracts/baseSchemas";

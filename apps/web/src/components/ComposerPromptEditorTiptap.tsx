@@ -1,5 +1,5 @@
 import { useNativeFileDrag } from "../useNativeFileDrag";
-import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
+import { resolveLiteralFilePath } from "@supaterm/shared/fileLinks";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import {
   isProviderSkillUserInvocable,
@@ -735,6 +735,7 @@ function ComposerCitationNodeView({ node, editor, getPos }: NodeViewProps) {
     >
       <AssistantCitationChip
         citation={citation}
+        threadRef={threadRef}
         composer
         commentEditor={{
           open: commentTarget !== null,
@@ -1237,6 +1238,19 @@ const ComposerUndoGroupingExtension = Extension.create<
   dispatchTransaction({ transaction, next }) {
     this.storage.previous = groupUndoByChangeKind(transaction, this.storage.previous);
     next(transaction);
+  },
+});
+
+const ComposerForwardDelete = Extension.create({
+  name: "composer-forward-delete",
+  addCommands() {
+    return {
+      // Tiptap removes the empty block itself, even when there is nothing after the caret.
+      deleteCurrentNode: () => (props) => {
+        const { doc, selection } = props.tr;
+        return !selection.eq(Selection.atEnd(doc)) && commands.deleteCurrentNode()(props);
+      },
+    };
   },
 });
 

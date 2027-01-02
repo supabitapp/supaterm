@@ -100,7 +100,9 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
 }: MarkdownFileLinkProps) {
   const m = useMessages();
   const gt = useGT();
-  const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath, targetPath);
+  const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath, {
+    referencePath: targetPath,
+  });
   const isDirectory = useFileMetadata(environmentId, iconPath)?.kind === "directory";
   const registerLink = (node: Element | null) => {
     if (node && galleryImage && !isDirectory) {

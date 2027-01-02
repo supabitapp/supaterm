@@ -153,6 +153,7 @@ import { resolveCitationPhase, type CitedHistory } from "./citationProcedure";
 import {
   type TimelineLatestRun,
   resolveTimelineIsAtEnd,
+  timelineEndBandCoversScrollRange,
   timelineRowSpanIndices,
   type MessagesTimelineRow,
   type MessagesTimelineRowsInput,
@@ -170,6 +171,7 @@ import {
   timelineRowHistoryEndOrdinal,
   timelineEntryRunId,
 } from "./MessagesTimeline.logic";
+import { CAPTAIN_ROLE_ITEM_PREFIX } from "@supaterm/shared/toolOutput";
 import type { ThreadFindMatch } from "./threadFind";
 import { useThreadFindNavigation } from "./useThreadFindNavigation";
 import { useTimelineMessageJump } from "./useTimelineMessageJump";
@@ -427,7 +429,13 @@ export interface TimelineShortcuts {
   readonly firstPendingApproval: () => PendingApproval | null;
 }
 
-export function MessagesTimeline(props: MessagesTimelineProps) {
+export function MessagesTimeline({
+  awaitingSync = false,
+  ...props
+}: MessagesTimelineProps & {
+  /** The entries are a kept copy shown as live, which its sync has not confirmed yet. */
+  readonly awaitingSync?: boolean;
+}) {
   const find = useContext(ThreadFindTimelineContext);
   const findOpen = find?.findOpen ?? props.findOpen;
   const liveFollowEnabled = !findOpen && props.liveFollowEnabled;
@@ -571,7 +579,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   messageJump = null,
   onMessageJumpFailed = NOOP_MESSAGE_JUMP_FAILED,
   shortcutsRef,
-}: MessagesTimelineProps) {
+}: MessagesTimelineProps & { readonly catchingUp?: boolean }) {
   const m = useMessages();
   const windowsHost = useAtomValue(
     serverEnvironment.configValueAtom(activeThreadEnvironmentId),
@@ -1265,33 +1273,38 @@ const ConversationTimeline = memo(function ConversationTimeline({
     handleHistoryPrefetch();
     const state = listRef.current?.getState?.();
     if (restoringThreadPosition || state?.data !== rows) return;
-    const isAtEnd = resolveTimelineIsAtEnd(state);
-    const position = state?.data?.length ? resolveWorkGroupScrollAnchor(state) : undefined;
-    if (position && state && isAtEnd !== undefined) {
-      const index = state.indexByKey(position.rowId);
-      const row = index === undefined ? undefined : state.elementAtIndex(index);
-      const element = listRef.current?.getScrollableNode();
-      if (row && element) {
-        rememberTimelinePosition(
-          listIdentityKey,
-          {
-            ...position,
-            offsetWithinRow: element.getBoundingClientRect().top - row.getBoundingClientRect().top,
-            scrollOffset: element.scrollTop,
-            atEnd: isAtEnd,
-            disclosures: {
-              runs: paintedRunFolds,
-              workGroups: rememberedWorkGroupIds,
-              attempts: paintedExpandedAttemptIds,
-              workGroupState: workGroupViewState,
+    // A thread left scrolled up can reopen on an old copy too short to scroll. Its end is not
+    // one the reader reached, so it must not re-arm follow or replace the remembered position.
+    if (!(syncing && !liveFollowEnabled && timelineEndBandCoversScrollRange(state))) {
+      const isAtEnd = resolveTimelineIsAtEnd(state);
+      const position = state?.data?.length ? resolveWorkGroupScrollAnchor(state) : undefined;
+      if (position && state && isAtEnd !== undefined) {
+        const index = state.indexByKey(position.rowId);
+        const row = index === undefined ? undefined : state.elementAtIndex(index);
+        const element = listRef.current?.getScrollableNode();
+        if (row && element) {
+          rememberTimelinePosition(
+            listIdentityKey,
+            {
+              ...position,
+              offsetWithinRow:
+                element.getBoundingClientRect().top - row.getBoundingClientRect().top,
+              scrollOffset: element.scrollTop,
+              atEnd: isAtEnd,
+              disclosures: {
+                runs: paintedRunFolds,
+                workGroups: rememberedWorkGroupIds,
+                attempts: paintedExpandedAttemptIds,
+                workGroupState: workGroupViewState,
+              },
             },
-          },
-          liveFollowEnabled && !anchoredEndSpace,
-        );
+            liveFollowEnabled && !anchoredEndSpace,
+          );
+        }
       }
-    }
-    if (isAtEnd !== undefined && !citationPositioning) {
-      onIsAtEndChange(isAtEnd);
+      if (isAtEnd !== undefined && !citationPositioning) {
+        onIsAtEndChange(isAtEnd);
+      }
     }
     reportContentOverflow();
     scheduleMinimapRefresh();
@@ -1320,7 +1333,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
     rows,
     contentInsetEndAdjustment,
     enabled: endFollowAllowed && fullscreenAppRowId === null,
-    smooth: isWorking && !syncing && !prefersReducedMotion && settlingListIdentity === null,
+    smooth:
+      isWorking &&
+      !syncing &&
+      !prefersReducedMotion &&
+      settlingListIdentity === null &&
+      !catchingUp,
   });
   const handleItemSizeChanged = useStableCallback(() => {
     reportContentOverflow();
@@ -2157,11 +2175,14 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
     row.kind === "work-toggle" ||
     row.kind === "thinking" ||
     row.kind === "event";
+  const isCaptainMarker = row.id.startsWith(CAPTAIN_ROLE_ITEM_PREFIX);
 
   return (
     <div
       className={cn(
-        usesWorkLogBlock || row.kind === "working" || row.kind === "worktree-setup"
+        (usesWorkLogBlock && !isCaptainMarker) ||
+          row.kind === "working" ||
+          row.kind === "worktree-setup"
           ? undefined
           : row.kind === "turn-fold"
             ? "pb-1.5"

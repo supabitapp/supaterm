@@ -1,4 +1,4 @@
-import { EraserIcon } from "@supaterm/icons";
+import { EraserIcon, ShipWheelIcon } from "@supaterm/icons";
 
 import { type MessageResolver } from "../../i18n/messages";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";

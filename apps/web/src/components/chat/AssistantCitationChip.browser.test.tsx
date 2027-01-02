@@ -163,6 +163,7 @@ function mount(
     return (
       <AssistantCitationChip
         citation={chipCitation}
+        threadRef={null}
         composer
         commentEditor={{
           open,

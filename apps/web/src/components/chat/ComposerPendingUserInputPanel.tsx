@@ -50,6 +50,8 @@ interface PendingUserInputPanelProps {
   onPrevious: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
   supportsQuestionAutoDismiss?: boolean | undefined;
+  /** False where a card around the question has a header of its own. */
+  showHeader?: boolean;
 }
 
 export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserInputPanel({
@@ -65,6 +67,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
   onPrevious,
   onDismiss,
   supportsQuestionAutoDismiss = false,
+  showHeader = true,
 }: PendingUserInputPanelProps) {
   if (pendingUserInputs.length === 0) return null;
   const activePrompt = pendingUserInputs[0];
@@ -85,6 +88,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
       onPrevious={onPrevious}
       onDismiss={onDismiss}
       timerDeadline={supportsQuestionAutoDismiss ? (activePrompt.autoDismissAt ?? null) : null}
+      showHeader={showHeader}
     />
   );
 });
@@ -102,6 +106,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onPrevious,
   onDismiss,
   timerDeadline,
+  showHeader,
 }: {
   prompt: PendingUserInput;
   cwd: string | undefined;
@@ -115,6 +120,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onPrevious: () => void;
   onDismiss: (requestId: RuntimeRequestId) => void;
   timerDeadline: string | null;
+  showHeader: boolean;
 }) {
   const gt = useGT();
   // Message-mode requests remain answerable after their provider turn ends.
@@ -273,7 +279,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
   const canGoBack = questionIndex > 0 && !isResponding;
   const header = activeQuestion.header.trim();
-  const showHeader = header !== "" && header !== activeQuestion.question.trim();
+  const hasOwnHeader = header !== "" && header !== activeQuestion.question.trim();
 
   return (
     <Collapsible
@@ -285,84 +291,86 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         setSummaryFadesIn(!open);
       }}
     >
-      <div className="flex items-center gap-2 px-2 py-1 text-muted-foreground">
-        <CollapsibleTrigger
-          render={<ComposerBanner.Row render={<button type="button" />} />}
-          title={
-            isCollapsed
-              ? gt`Show the question and its options`
-              : gt`Hide the question and its options`
-          }
-          data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
-          className="min-h-8 flex-1 hover:text-foreground pointer-coarse:min-h-11"
-        >
-          <ComposerBanner.Icon>
-            <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
-          </ComposerBanner.Icon>
-          <ComposerBanner.Content className="gap-2">
-            {showHeader || !isCollapsed ? (
-              <span
-                className={cn(
-                  "min-w-0 font-medium",
-                  isCollapsed ? "max-w-1/2 truncate" : "wrap-anywhere",
-                )}
-                dir={showHeader ? textDirection(header) : undefined}
-              >
-                {showHeader ? header : gt`Needs input`}
+      {showHeader ? (
+        <div className="flex items-center gap-2 px-2 py-1 text-muted-foreground">
+          <CollapsibleTrigger
+            render={<ComposerBanner.Row render={<button type="button" />} />}
+            title={
+              isCollapsed
+                ? gt`Show the question and its options`
+                : gt`Hide the question and its options`
+            }
+            data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
+            className="min-h-8 flex-1 hover:text-foreground pointer-coarse:min-h-11"
+          >
+            <ComposerBanner.Icon>
+              <ComposerBanner.ToggleIcon expanded={!isCollapsed} />
+            </ComposerBanner.Icon>
+            <ComposerBanner.Content className="gap-2">
+              {hasOwnHeader || !isCollapsed ? (
+                <span
+                  className={cn(
+                    "min-w-0 font-medium",
+                    isCollapsed ? "max-w-1/2 truncate" : "wrap-anywhere",
+                  )}
+                  dir={hasOwnHeader ? textDirection(header) : undefined}
+                >
+                  {hasOwnHeader ? header : gt`Needs input`}
+                </span>
+              ) : null}
+              {isCollapsed ? (
+                <span
+                  data-enter={summaryFadesIn ? "" : undefined}
+                  onTransitionEnd={() => setSummaryFadesIn(false)}
+                  className={cn(
+                    "min-w-0 flex-1 truncate text-secondary-label transition-opacity duration-200 ease-drawer data-enter:starting:opacity-0 motion-reduce:transition-none",
+                    questionTextAlign,
+                  )}
+                  dir={markdownProseDirection(activeQuestion.question)}
+                >
+                  {activeQuestion.question}
+                </span>
+              ) : null}
+            </ComposerBanner.Content>
+          </CollapsibleTrigger>
+          <ComposerBanner.Actions className="flex-nowrap gap-2">
+            {timerDeadline !== null ? (
+              <QuestionAutoDismissCountdown deadline={timerDeadline} />
+            ) : null}
+            {prompt.questions.length > 1 ? (
+              <span className="flex items-center gap-1 font-medium tabular-nums">
+                <Button
+                  size="icon-sm"
+                  variant="ghost-muted"
+                  aria-label={gt`Previous question`}
+                  title={gt`Previous question`}
+                  aria-disabled={!canGoBack}
+                  disabled={!canGoBack}
+                  onClick={onPrevious}
+                >
+                  <ChevronLeftIcon className="size-3.5 rtl:rotate-180" />
+                </Button>
+                {questionIndex + 1}/{prompt.questions.length}
               </span>
             ) : null}
-            {isCollapsed ? (
-              <span
-                data-enter={summaryFadesIn ? "" : undefined}
-                onTransitionEnd={() => setSummaryFadesIn(false)}
-                className={cn(
-                  "min-w-0 flex-1 truncate text-secondary-label transition-opacity duration-200 ease-drawer data-enter:starting:opacity-0 motion-reduce:transition-none",
-                  questionTextAlign,
-                )}
-                dir={markdownProseDirection(activeQuestion.question)}
-              >
-                {activeQuestion.question}
-              </span>
-            ) : null}
-          </ComposerBanner.Content>
-        </CollapsibleTrigger>
-        <ComposerBanner.Actions className="flex-nowrap gap-2">
-          {timerDeadline !== null ? (
-            <QuestionAutoDismissCountdown deadline={timerDeadline} />
-          ) : null}
-          {prompt.questions.length > 1 ? (
-            <span className="flex items-center gap-1 font-medium tabular-nums">
+            {prompt.dismissible ? (
               <Button
-                size="icon-sm"
                 variant="ghost-muted"
-                aria-label={gt`Previous question`}
-                title={gt`Previous question`}
-                aria-disabled={!canGoBack}
-                disabled={!canGoBack}
-                onClick={onPrevious}
+                size="sm"
+                title={gt`Dismiss question without answering`}
+                disabled={responseDisabled}
+                data-pending-user-input-dismiss
+                onClick={() => {
+                  cancelAutoAdvance();
+                  onDismiss(prompt.requestId);
+                }}
               >
-                <ChevronLeftIcon className="size-3.5 rtl:rotate-180" />
+                {gt`Skip`}
               </Button>
-              {questionIndex + 1}/{prompt.questions.length}
-            </span>
-          ) : null}
-          {prompt.dismissible ? (
-            <Button
-              variant="ghost-muted"
-              size="sm"
-              title={gt`Dismiss question without answering`}
-              disabled={responseDisabled}
-              data-pending-user-input-dismiss
-              onClick={() => {
-                cancelAutoAdvance();
-                onDismiss(prompt.requestId);
-              }}
-            >
-              {gt`Skip`}
-            </Button>
-          ) : null}
-        </ComposerBanner.Actions>
-      </div>
+            ) : null}
+          </ComposerBanner.Actions>
+        </div>
+      ) : null}
       {timerDeadline !== null ? <QuestionAutoDismissAnnouncer deadline={timerDeadline} /> : null}
       <CollapsiblePanel>
         <ComposerBanner.ScrollGroup key={activeQuestion.id}>

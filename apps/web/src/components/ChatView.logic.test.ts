@@ -508,17 +508,6 @@ describe("waitForRevertedMessage", () => {
       mimeType: "image/png",
       sizeBytes: 3,
     };
-    const snapshot = {
-      ...screenshot,
-      id: ChatAttachmentId.make("snapshot"),
-      name: "Editor.png",
-      source: {
-        kind: "snap-shot" as const,
-        capturedAt: "2026-03-29T00:00:08.000Z",
-        appName: "Editor",
-        windowTitle: "notes.txt",
-      },
-    };
     const pasted = {
       type: "file" as const,
       id: ChatAttachmentId.make("pasted"),
@@ -542,7 +531,9 @@ describe("waitForRevertedMessage", () => {
       itemId: TurnItemId.make("item:sent-reply"),
       subagents: [],
     });
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(new Uint8Array([1, 2, 3])));
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response(new Uint8Array([1, 2, 3])),
+    );
     useComposerDraftStore.getState().addReferenceContexts(threadRef, [drafted]);
     const draftPrompt = useComposerDraftStore.getState().getComposerDraft(threadRef)!.prompt;
     const sentPrompt = ensureInlineContextReferences("Review", [
@@ -562,7 +553,7 @@ describe("waitForRevertedMessage", () => {
         createdAt: "2026-03-29T00:00:10.000Z",
         updatedAt: "2026-03-29T00:00:10.000Z",
         text: `${formatInlineContextReference(responseContextReference(reply))} ${sentPrompt}`,
-        attachments: [screenshot, snapshot, pasted],
+        attachments: [screenshot, pasted],
         context: {
           version: 1,
           records: [
@@ -616,10 +607,7 @@ describe("waitForRevertedMessage", () => {
       reviewComments: [{ id: "review", filePath: "notes.txt", text: review.text }],
       previewAnnotations: [{ id: "button", comment: "Make this button blue" }],
       // The annotation finds its screenshot by this shared id.
-      images: [
-        { id: "button", name: "preview-annotation-button.png" },
-        { name: snapshot.name, source: snapshot.source },
-      ],
+      images: [{ id: "button", name: "preview-annotation-button.png" }],
       files: [{ name: pasted.name, source: pasted.source }],
       replyTo: reply,
     });

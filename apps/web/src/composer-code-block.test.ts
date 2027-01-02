@@ -17,7 +17,11 @@ import {
   ComposerCodeBlockExtension,
   ComposerListExtensions,
 } from "./composer-rich-text-extensions";
-import { serializeEditorDoc } from "@supaterm/client-runtime/composer-editor/rich-text-map";
+import {
+  flatToMarkdown,
+  pmToFlat,
+  serializeEditorDoc,
+} from "@supaterm/client-runtime/composer-editor/rich-text-map";
 
 const extensions = [
   StarterKit.configure({ codeBlock: false, trailingNode: false }),

@@ -370,6 +370,7 @@ import {
 import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { FORK_UNAVAILABLE } from "@supaterm/client-runtime/state/composer-dispatch";
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
   captainRequestThreadsAtom,
   environmentThreadDetails,
@@ -451,6 +452,7 @@ import {
   composerQuestions,
   type CaptainCounts,
 } from "@supaterm/client-runtime/state/captain";
+import { useOpenSideThread } from "../lib/sideThreadNavigation";
 import { useMoveToCaptain } from "../hooks/useMoveToCaptain";
 import { useSetThreadCaptain } from "../hooks/useSetThreadCaptain";
 import { NoActiveThreadState } from "./NoActiveThreadState";
@@ -752,6 +754,7 @@ function ChatViewContent(props: ChatViewProps) {
   );
   const baseComposerDraftTarget: ScopedThreadRef | DraftId =
     routeKind === "server" ? routeThreadRef : props.draftId;
+  const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const draftThread = useComposerDraftStore((store) =>
     routeKind === "server"
       ? store.getDraftSessionByRef(routeThreadRef)
@@ -1285,6 +1288,13 @@ function ChatViewContent(props: ChatViewProps) {
   const serverRuntime = serverRunState?.runtime ?? null;
   const runlessWorkStartedAt = serverRunState?.runlessWorkStartedAt ?? null;
   const providerSubagentStatus = serverRunState?.providerSubagentStatus ?? null;
+  const activeCaptain = serverThread?.captain ?? null;
+  const captainActivityShown = useCaptainActivityStore((state) => state.shown.has(routeThreadKey));
+  // Null for an ordinary thread, and for a captain whose hidden work the user asked to see.
+  const captainView = captainActivityShown ? null : activeCaptain;
+  const runningCaptain = useAtomValue(
+    routeKind === "server" ? runningCaptainAtom(routeThreadRef) : NO_RUNNING_CAPTAIN_ATOM,
+  );
   const isProviderSubagent =
     serverThread !== null && isProviderNativeSubagentThread(serverThread.source);
   // A queued message hands off when its own turn starts, so the running turn never locks its edit.
@@ -2534,6 +2544,7 @@ function ChatViewContent(props: ChatViewProps) {
     providerStatuses,
     lockedProvider,
     supportsProviderSwitchingViaHandoff,
+    providerSwitchAwaitsWorktree: threadProviderSwitchAwaitsWorktree(serverProjection),
     multipleModelSelections,
     runtimeMode,
     isLocalDraftThread,
@@ -3263,6 +3274,38 @@ function ChatViewContent(props: ChatViewProps) {
     };
   })();
   const openOriginStable = useStableCallback(() => originLink?.open());
+  const showCaptainActivityStable = useStableCallback(() =>
+    useCaptainActivityStore.getState().setShown(routeThreadKey, true),
+  );
+  const askAboutThreadStable = useStableCallback((threadRef: ScopedThreadRef, title: string) => {
+    if (activeThreadRef === null) return;
+    useComposerDraftStore
+      .getState()
+      .addReferenceContexts(composerDraftTarget, [threadContextRecord(threadRef, title)], {
+        insertAtCaret: false,
+      });
+    focusComposerStable();
+  });
+  const openSideThread = useOpenSideThread();
+  const openCaptainThreadStable = useStableCallback((threadRef: ScopedThreadRef) => {
+    if (activeThreadRef === null) return;
+    openSideThread({
+      threadRef,
+      intent: "panel",
+      pair: { parentRef: activeThreadRef, childRef: threadRef },
+    });
+  });
+  const askCaptainStable = useStableCallback(() => {
+    if (runningCaptain === null || activeThread === undefined) return;
+    useComposerDraftStore
+      .getState()
+      .addReferenceContexts(
+        scopeThreadRef(runningCaptain.environmentId, runningCaptain.id),
+        [threadContextRecord(scopeThreadRef(environmentId, activeThread.id), activeThread.title)],
+        { insertAtCaret: false },
+      );
+    onOpenRelatedThreadStable(runningCaptain.id, runningCaptain.environmentId);
+  });
   // A fork names its source where it branched off, and a launch in its first message.
   const timelineOriginLink =
     originLink !== null && (origin?.kind === "side-chat" || origin?.kind === "subagent")
@@ -3349,6 +3392,23 @@ function ChatViewContent(props: ChatViewProps) {
     focusComposerStable();
   });
   const armFreshSessionStable = useStableCallback(() => armFreshSession(routeThreadKey));
+  const captainsEnabled = serverConfig?.settings.captainsEnabled === true;
+  const startsAsCaptain = isLocalDraftThread && captainsEnabled && draftThread?.captain === true;
+  const captainCommandAvailable =
+    composerTakesCommands &&
+    (isLocalDraftThread
+      ? captainsEnabled && !startsAsCaptain && sideChatParentRef === null
+      : activeThreadShell !== null &&
+        captainMenuState(activeThreadShell, captainsEnabled) === false);
+  const setThreadCaptain = useSetThreadCaptain();
+  const moveToCaptain = useMoveToCaptain();
+  const becomeCaptainStable = useStableCallback(async () => {
+    if (isLocalDraftThread) {
+      setDraftThreadContext(composerDraftTarget, { captain: true });
+      return true;
+    }
+    return activeThreadRef !== null && (await setThreadCaptain(activeThreadRef, true));
+  });
   const feedbackBannerItems = feedbackSubmissions.flatMap((submission) => {
     const item = feedbackBannerItem(
       submission,
@@ -3782,7 +3842,8 @@ function ChatViewContent(props: ChatViewProps) {
       "thread.editQueuedMessage": ({ repeat }) =>
         composerRef.current?.isCaretAtStart() === true && editLatestQueuedMessage(repeat),
       "thread.stop": ({ repeat, event }) => {
-        if (!canInterruptRunningThread) return false;
+        // Stop reaches every thread a captain runs, so there it is a button, not a stray Escape.
+        if (!canInterruptRunningThread || activeCaptain !== null) return false;
         if (
           event?.key === "Escape" &&
           (composerRef.current?.isVoiceInputActive() || hasPresentedActiveVoiceInput())
@@ -4026,6 +4087,7 @@ function ChatViewContent(props: ChatViewProps) {
         onDiscard={trackQueueExit}
         inlineIds={new Set(pendingMessages.map((message) => message.id))}
         environmentId={environmentId}
+        threadRef={routeThreadRef}
         editingMessageId={queuedRunEdit.outbox.editingMessageId}
         onEditMessage={queuedRunEdit.outbox.beginEdit}
         onCancelEdit={queuedRunEdit.outbox.cancelEdit}
@@ -4064,7 +4126,8 @@ function ChatViewContent(props: ChatViewProps) {
       />
     ) : null;
   const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
-  const hasThreadNow = attentionNow !== null || workNow !== null || goalNow !== null;
+  const shownWorkNow = captainView === null ? workNow : null;
+  const hasThreadNow = attentionNow !== null || shownWorkNow !== null || goalNow !== null;
   const threadOwesWorkStable = useStableCallback(
     () =>
       queuedRunCount > 0 ||
@@ -4098,7 +4161,12 @@ function ChatViewContent(props: ChatViewProps) {
     outboxControl === null &&
     missingWorkspace === null ? null : (
       <>
-        <ThreadNow key={routeThreadKey} attention={attentionNow} work={workNow} goal={goalNow} />
+        <ThreadNow
+          key={routeThreadKey}
+          attention={attentionNow}
+          work={shownWorkNow}
+          goal={goalNow}
+        />
         {threadStatusLine}
         {queuedRunsControl}
         {outboxControl}
@@ -4176,7 +4244,14 @@ function ChatViewContent(props: ChatViewProps) {
         getShortcutContext={getShortcutContextStable}
         onSendAnnotation={sendPreviewAnnotationStable}
         onCloseSurface={closeRightPanelSurfaceNow}
-        onBackToSubagents={subagentsSurfaceAvailable ? addSubagentsSurfaceStable : undefined}
+        onBackToSubagents={
+          activeCaptain !== null
+            ? // The captain's own list is the thread details, which closing the panel uncovers.
+              toggleRightPanelStable
+            : subagentsSurfaceAvailable
+              ? addSubagentsSurfaceStable
+              : undefined
+        }
         terminal={{
           launchContext: activeTerminalLaunchContext ?? null,
           keybindings,
@@ -4545,6 +4620,7 @@ function ChatViewContent(props: ChatViewProps) {
                   detailLoading={threadDetailLoading}
                   captain={captainView}
                   captainWorking={isWorking}
+                  captainSending={pendingMessages.length > 0}
                   captainCounts={activeCaptainCounts}
                   onShowCaptainActivity={showCaptainActivityStable}
                   citationRequest={citationRequest}
@@ -4559,9 +4635,9 @@ function ChatViewContent(props: ChatViewProps) {
                         onRunShellCommand: runShellCommandStable,
                       }
                     : {})}
-                  isWorking={isWorking}
-                  runlessWorkActive={runlessWorkStartedAt !== null}
-                  isCompacting={isCompacting}
+                  isWorking={isWorking && captainView === null}
+                  runlessWorkActive={runlessWorkStartedAt !== null && captainView === null}
+                  isCompacting={isCompacting && captainView === null}
                   compactionStartedAt={compactionStartedAt}
                   awaitingUser={
                     activePendingApproval !== null
@@ -4723,10 +4799,19 @@ function ChatViewContent(props: ChatViewProps) {
                         "in-data-[mobile-composer-route-transition=true]:[view-transition-name:supaterm-mobile-composer]",
                     )}
                   >
-                    <ChildThreadApprovals
-                      threadRef={activeThreadRef}
-                      onOpenThread={onOpenRelatedThreadStable}
-                    />
+                    {activeCaptain !== null && activeThreadRef !== null ? (
+                      <CaptainRequests
+                        threadRef={activeThreadRef}
+                        onOpenThread={openCaptainThreadStable}
+                        onAskCaptain={askAboutThreadStable}
+                        quietKeys={activePendingUserInput !== null}
+                      />
+                    ) : (
+                      <ChildThreadApprovals
+                        threadRef={activeThreadRef}
+                        onOpenThread={onOpenRelatedThreadStable}
+                      />
+                    )}
                     {isServerThread && !isSideChat && activeThreadRef ? (
                       <ThreadSideChatsRow threadRef={activeThreadRef} />
                     ) : null}
@@ -4758,6 +4843,28 @@ function ChatViewContent(props: ChatViewProps) {
                                     threadId={threadId}
                                   />
                                 ) : null
+                              }
+                            />
+                          ) : null}
+                          {runningCaptain !== null && composerMounted ? (
+                            <CaptainWorkerBar
+                              captainTitle={runningCaptain.title}
+                              onAsk={askCaptainStable}
+                              onRemove={
+                                canOperateThread &&
+                                activeThread !== undefined &&
+                                canRemoveFromCaptain(activeThread.source, runningCaptain.id)
+                                  ? () =>
+                                      void moveToCaptain(
+                                        [scopeThreadRef(environmentId, threadId)],
+                                        {
+                                          from: scopeThreadRef(
+                                            runningCaptain.environmentId,
+                                            runningCaptain.id,
+                                          ),
+                                        },
+                                      )
+                                  : undefined
                               }
                             />
                           ) : null}
@@ -4795,10 +4902,13 @@ function ChatViewContent(props: ChatViewProps) {
                               projectSelectionRequired={
                                 isLocalDraftThread && activeProject === null
                               }
-                              phase={phase}
+                              // A captain always takes the next message, whatever it is doing.
+                              phase={
+                                activeCaptain !== null && phase === "running" ? "ready" : phase
+                              }
                               deferredSteering={deferredSteering}
                               canSteer={canSteer}
-                              canInterrupt={canInterruptRunningThread}
+                              canInterrupt={canInterruptRunningThread && activeCaptain === null}
                               isSendBusy={awaitingLayout || queuedRunEdit.isSaving || isResuming}
                               canResume={canResume && missingWorkspace === null}
                               isRevertingCheckpoint={isRevertingCheckpoint}
@@ -4843,6 +4953,9 @@ function ChatViewContent(props: ChatViewProps) {
                                 freshSessionCommandAvailable ? armFreshSessionStable : undefined
                               }
                               onForkLatest={onForkLatest}
+                              onBecomeCaptain={
+                                captainCommandAvailable ? becomeCaptainStable : undefined
+                              }
                               environmentUnavailable={activeEnvironmentUnavailableState}
                               activePendingApproval={
                                 queuedRunEdit.outbox.isEditing ? null : activePendingApproval
@@ -5000,7 +5113,16 @@ function ChatViewContent(props: ChatViewProps) {
               />
             ) : null}
 
-            {routeKind === "server" ? (
+            {routeKind === "server" && activeCaptain !== null && activeThreadRef !== null ? (
+              <ThreadDetailsCard
+                threadRef={activeThreadRef}
+                anchor={threadPanelPopoverAnchorRef}
+                handle={threadPanelPopoverHandle}
+                contentKey="captain"
+              >
+                {() => <CaptainThreadsPanel key={routeThreadKey} threadRef={activeThreadRef} />}
+              </ThreadDetailsCard>
+            ) : routeKind === "server" ? (
               <ThreadDetailsPanelHost
                 anchor={threadPanelPopoverAnchorRef}
                 handle={threadPanelPopoverHandle}

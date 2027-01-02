@@ -1,3 +1,4 @@
+import { composerQuestions } from "@supaterm/client-runtime/state/captain";
 import type { ThreadStructure } from "@supaterm/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@supaterm/contracts/baseSchemas";

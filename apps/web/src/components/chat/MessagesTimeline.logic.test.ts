@@ -982,7 +982,6 @@ describe("deriveMessagesTimelineRows", () => {
     const rows = (
       expandedRunIds: ReadonlySet<RunId>,
       beforeSteer: TimelineEntry = work("work-before-steer", 4),
-      agents: TimelineEntry[] = [],
     ) =>
       deriveMessagesTimelineRows({
         timelineEntries: [
@@ -990,7 +989,6 @@ describe("deriveMessagesTimelineRows", () => {
           beforeSteer,
           message("steer", 10, "user", "steer"),
           work("work-after-steer", 15),
-          ...agents,
           message("final", 30, "assistant"),
           {
             kind: "event",
@@ -1051,18 +1049,6 @@ describe("deriveMessagesTimelineRows", () => {
       "final",
       "late-subagent",
     ]);
-
-    const agents = ["a", "b"].map((id): TimelineEntry => ({
-      kind: "event",
-      id,
-      createdAt: time(16),
-      projectedItem: {
-        item: { id, type: "subagent", status: "running", runId, subagentId: id },
-      } as OrchestrationV2ProjectedTurnItem,
-    }));
-    const bothFolded = rows(new Set(), undefined, agents);
-    expect(bothFolded[1]).toMatchObject({ id: `turn-fold:${runId}`, agents: undefined });
-    expect(bothFolded[3]).toMatchObject({ id: `turn-fold:${segmentKey}`, agents: { running: 2 } });
   });
 
   it("keeps the previous turn folded while a newly sent message awaits its turn", () => {

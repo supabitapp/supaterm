@@ -112,11 +112,13 @@ export function ReadOnlyThreadTimeline(props: {
   const activityRun = deriveThreadActivityRun(projection);
   const runtime = deriveThreadStructureRuntime(projection);
   const runlessWorkStartedAt = deriveRunlessWorkStartedAt(projection);
-  const isWorking = deriveTimelineWorking({
-    phase: derivePhase(runtime),
-    isCompacting: false,
-    runlessWorkStartedAt,
-  });
+  const isWorking =
+    !props.stale &&
+    deriveTimelineWorking({
+      phase: derivePhase(runtime),
+      isCompacting: false,
+      runlessWorkStartedAt,
+    });
   const workStartedAt =
     resolveThreadWorkingStartedAt({ latestRun: activityRun, runtime }) ?? runlessWorkStartedAt;
   const runningRunId = runtime?.activeRunId ?? null;
@@ -152,6 +154,8 @@ export function ReadOnlyThreadTimeline(props: {
           listRef={listRef}
           timelineEntries={entries}
           isWorking={isWorking}
+          syncing={props.syncing === true}
+          stale={props.stale === true}
           activeTurnStartedAt={workStartedAt}
           latestRun={activityRun}
           runningRunId={runningRunId}

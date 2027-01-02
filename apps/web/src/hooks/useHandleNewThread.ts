@@ -3,7 +3,7 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@supaterm/client-runtime/environment";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@supaterm/contracts/environment";
 import type { ThreadGroup } from "@supaterm/contracts/orchestrationV2";
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
@@ -98,19 +98,6 @@ function pickExplicitWorkspaceOptions(options: NewThreadWorkspaceOptions | undef
       ? { workspaceExplicit: true }
       : {}),
   };
-}
-
-function whenEnvironmentConnects(environmentId: EnvironmentId) {
-  return new Promise<void>((resolve) => {
-    const stop = appAtomRegistry.subscribe(
-      environmentSummaries.connectedEnvironmentIdsAtom,
-      (connected) => {
-        if (!connected.includes(environmentId)) return;
-        stop();
-        resolve();
-      },
-    );
-  });
 }
 
 export function useNewThreadHandler() {
@@ -421,6 +408,7 @@ export function createNewThreadHandler(router: AnyRouter) {
         setModelSelection(draftId, modelSelectionOverride, { replaceOptions: true });
       }
       seedPrompt(draftId);
+      seedCaptain(draftId, false);
       defaultWorkspace?.applyProjectFile(draftId);
       await router.navigate({
         to: "/draft/$draftId",

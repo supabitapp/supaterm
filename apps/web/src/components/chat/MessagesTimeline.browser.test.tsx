@@ -2824,8 +2824,10 @@ describe("MessagesTimeline reopened thread", () => {
   }) {
     const [staticProps] = useState(baseProps);
     const listRef = useRef<LegendListRef | null>(null);
+    const composerRef = useRef<ChatComposerHandle | null>(null);
     const follow = useTimelineFollow({
       legendListRef: listRef,
+      composerRef,
       composerTimelineInset: 0,
       routeThreadKey,
       activeThreadKey: routeThreadKey,
@@ -2855,13 +2857,13 @@ describe("MessagesTimeline reopened thread", () => {
           onIsAtEndChange={follow.onIsAtEndChangeStable}
           onViewportAttach={follow.attachTimelineViewport}
         />
-        {follow.showScrollToBottom ? (
-          <ScrollToEndButton
-            summary={null}
-            bottom={4}
-            onScrollToEnd={() => follow.scrollToEnd(true)}
-          />
-        ) : null}
+        <ScrollToEndPill
+          show={follow.showScrollToBottom}
+          bottom={4}
+          summary={null}
+          composerOverlay={null}
+          onScrollToEnd={() => follow.scrollToEnd(true)}
+        />
       </div>
     );
   }

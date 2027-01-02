@@ -424,7 +424,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const showsReasoningHeading = isReasoning && expanded;
   const item = workEntry.projectedItem?.item;
   const previewText = showsReasoningHeading
-    ? workEntry.toolLifecycleStatus === "inProgress"
+    ? thinking
       ? gt`Thinking`
       : gt`Thought`
     : questionHeading || display.text;
@@ -781,7 +781,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                   cwd={ctx.markdownCwd}
                   parseRawHtml={false}
                   extraRemarkPlugins={
-                    workEntry.toolLifecycleStatus === "inProgress"
+                    thinking
                       ? thoughtPreviewPlugins(gt`Thinking`)
                       : thoughtPreviewPlugins(gt`Thought`)
                   }

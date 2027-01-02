@@ -228,6 +228,7 @@ it.each(["has no connection", "answers as it is cancelled"])(
       getTranscriptionOptions: () => DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
       getMicrophoneId: () => "",
       onLevel() {},
+      onMicrophone() {},
       onText() {},
       onError,
     });
@@ -253,7 +254,7 @@ it.each(["has no connection", "answers as it is cancelled"])(
 it("streams the opening audio in order when the destination becomes ready during capture", async () => {
   using microphone = capture();
   const feed = vi.fn();
-  const finish = vi.fn(async () => "hello").mockRejectedValueOnce(new Error("stream dropped"));
+  const finish = vi.fn(async () => "hello");
   const ready = Promise.withResolvers<void>();
   const platform = createBrowserPcmCapture(
     {
