@@ -1,5 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
 import { resolveLinkedThreadOpen } from "@supaterm/client-runtime/linked-thread";
+import { turnsOnWhenOpened } from "@supaterm/client-runtime/state/fleet";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import { useContext } from "react";
@@ -13,7 +14,7 @@ import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThr
 
 /**
  * Opens a thread that a link or chip in `viaEnvironmentId` points at: in place when this app is
- * connected to its environment, else read-only through `viaEnvironmentId`'s link to it.
+ * connected to its environment or can switch that fleet computer on, else read-only through `viaEnvironmentId`'s link to it.
  */
 export function useOpenThreadLink(viaEnvironmentId: EnvironmentId | null) {
   const registry = useContext(RegistryContext);
@@ -25,6 +26,7 @@ export function useOpenThreadLink(viaEnvironmentId: EnvironmentId | null) {
     const label = linkedName(thread.environmentId);
     const own = registry.get(environmentPresentations.presentationAtom(thread.environmentId));
     if (
+      !turnsOnWhenOpened(own?.entry) &&
       viaEnvironmentId !== null &&
       label !== undefined &&
       resolveLinkedThreadOpen({

@@ -13,6 +13,7 @@ const harness = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
+vi.mock("../../state/fleet", () => ({ turnOnFleetComputer: () => undefined }));
 vi.mock("../layout/AdaptiveWorkspaceLayout", () => ({
   useWorkspacePaneState: () => ({ fileInspector: { supported: harness.inspectorSupported } }),
 }));

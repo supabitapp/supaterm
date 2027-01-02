@@ -16,6 +16,10 @@ vi.mock("../../components/ui/Pane", () => ({ usePaneRole: () => "main" }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../../components/ui/EmptyState", () => ({ EmptyState: () => null }));
 vi.mock("../../native/native-layout-metrics", () => ({ useNativeColumnLayoutMetrics: () => null }));
+vi.mock("../../state/fleet", async () => {
+  const Atom = await import("effect/reactivity/Atom");
+  return { fleetAvailableAtom: Atom.make(true) };
+});
 vi.mock("../../state/use-remote-environment-registry", () => ({
   useSavedRemoteConnections: () => ({ savedConnectionsById: {} }),
 }));

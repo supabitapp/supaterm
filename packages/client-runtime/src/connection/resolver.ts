@@ -20,6 +20,7 @@ import * as ConnectionCredentialStore from "./credentialStore.ts";
 import {
   credentialMissingError,
   environmentMismatchError,
+  isHostCredentialRefusal,
   mapRemoteEnvironmentError,
   profileMissingError,
 } from "./errors.ts";
@@ -39,7 +40,8 @@ import {
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { resolveRelayOrigin } from "../relay/gateway.ts";
 import { deriveWsBaseUrl } from "../environment/endpoint.ts";
-import { credentialConnectionId } from "./routes.ts";
+import { credentialConnectionId, fleetEnrollmentOf } from "./routes.ts";
+import { FleetClient } from "../fleet/client.ts";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 
@@ -105,6 +107,7 @@ const makePrimaryBroker = Effect.fn("clientRuntime.connection.broker.makePrimary
 const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")(function* () {
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
   const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
+  const fleet = Option.getOrUndefined(yield* Effect.serviceOption(FleetClient));
 
   return Effect.fn("clientRuntime.connection.broker.bearer")(function* (
     entry: ConnectionCatalogEntry & { readonly target: BearerConnectionTarget },
@@ -127,27 +130,51 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
         actual: profile.environmentId,
       });
     }
-    const credential = yield* credentials.get(credentialConnectionId(target.connectionId)).pipe(
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Effect.fail(credentialMissingError(target.connectionId)),
-          onSome: Effect.succeed,
-        }),
-      ),
+    const enrollmentId = fleetEnrollmentOf(target.connectionId);
+    const saved = Option.getOrUndefined(
+      yield* credentials.get(credentialConnectionId(target.connectionId)),
     );
-    if (!isBearerCredential(credential)) {
+    const savedToken = isBearerCredential(saved) ? saved.token : undefined;
+    if (savedToken === undefined && (enrollmentId === undefined || fleet === undefined)) {
       return yield* credentialMissingError(target.connectionId);
     }
     const connectionMethod = parseRelayAddress(profile.httpBaseUrl) ? "relay" : "direct";
     const httpBaseUrl = yield* resolveRelayOrigin(profile.httpBaseUrl, profile.iroh);
-    const authorized = yield* remote.authorizeBearer({
-      expectedEnvironmentId: target.environmentId,
-      httpBaseUrl,
-      wsBaseUrl:
-        httpBaseUrl === profile.httpBaseUrl ? profile.wsBaseUrl : deriveWsBaseUrl(httpBaseUrl),
-      bearerToken: credential.token,
-      connectionMethod,
-    });
+    const authorize = (bearerToken: string) =>
+      remote.authorizeBearer({
+        expectedEnvironmentId: target.environmentId,
+        httpBaseUrl,
+        wsBaseUrl:
+          httpBaseUrl === profile.httpBaseUrl ? profile.wsBaseUrl : deriveWsBaseUrl(httpBaseUrl),
+        bearerToken,
+        connectionMethod,
+      });
+    const signIn = (rejected?: string) =>
+      enrollmentId === undefined || fleet === undefined
+        ? Effect.fail(credentialMissingError(target.connectionId))
+        : fleet
+            .session({
+              environmentId: target.environmentId,
+              enrollmentId,
+              label: target.label,
+              address: profile.httpBaseUrl,
+              httpBaseUrl,
+              method: connectionMethod,
+              rejected,
+            })
+            .pipe(Effect.flatMap(authorize));
+    const authorized = yield* savedToken === undefined
+      ? signIn()
+      : authorize(savedToken).pipe(
+          Effect.catchIf(
+            (error) =>
+              enrollmentId !== undefined &&
+              fleet !== undefined &&
+              error.reason === "authentication" &&
+              isHostCredentialRefusal(error),
+            () => signIn(savedToken),
+          ),
+        );
     return {
       ...authorized,
       connectionMethod,

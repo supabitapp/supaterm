@@ -1,4 +1,4 @@
-import type { ConnectionAttemptError } from "@supaterm/client-runtime/connection";
+import type { ConnectionAttemptError, PairingOutcome } from "@supaterm/client-runtime/connection";
 import type { ConnectionPersistenceError } from "@supaterm/client-runtime/platform";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
@@ -133,7 +133,7 @@ export async function handleDesktopAppConnectionRequest(
   registerPairing: (input: {
     readonly pairingUrl: string;
   }) => Promise<
-    AtomCommandResult<EnvironmentId, ConnectionAttemptError | ConnectionPersistenceError>
+    AtomCommandResult<PairingOutcome, ConnectionAttemptError | ConnectionPersistenceError>
   >,
   bridge?: Pick<DesktopBridge, "joinPairingWords">,
 ): Promise<DesktopAppActivationResponse> {
@@ -155,7 +155,7 @@ export async function handleDesktopAppConnectionRequest(
       requestId: request.requestId,
       ok: true,
       result: "connection-added",
-      environmentId: result.value,
+      environmentId: result.value.environmentId,
     };
   }
   const error = Cause.findErrorOption(result.cause);

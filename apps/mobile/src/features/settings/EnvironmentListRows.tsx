@@ -11,6 +11,7 @@ import {
   type EnvironmentStatusLine,
   environmentSwipeActions,
 } from "@supaterm/client-runtime/environment-page";
+import { isFleetEntry, turnsOnWhenOpened } from "@supaterm/client-runtime/state/fleet";
 import { ENVIRONMENT_MACHINE_KIND_LABELS } from "@supaterm/client-runtime/environment-identity";
 import type { EnvironmentMachineKind } from "@supaterm/contracts/environment";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
@@ -88,6 +89,8 @@ export function EnvironmentListRow(props: {
   const kind = resolveEnvironmentMachineKind(serverConfig);
   const access = useEnvironmentAccess(environmentId, presentation);
   const off = !environment.isEnabled && phase !== "unsupported";
+  const inFleet = presentation !== null && isFleetEntry(presentation.entry);
+  const ready = off && turnsOnWhenOpened(presentation?.entry);
   const freeze =
     access.connected && process.env.EXPO_PUBLIC_SHOWCASE !== "1"
       ? hostFreezeNotice(label, serverConfig?.lastEventLoopStall, m)
@@ -97,14 +100,16 @@ export function EnvironmentListRow(props: {
       ? { text: gt`Update required`, tone: "warning" }
       : freeze !== null
         ? { text: freeze.title, tone: "warning" }
-        : environmentListLine(
-            presentation ?? {
-              entry: { enabled: environment.isEnabled },
-              connection: { phase },
-            },
-            access.route,
-            m,
-          );
+        : ready
+          ? { text: gt`Ready to turn on`, tone: "muted" }
+          : environmentListLine(
+              presentation ?? {
+                entry: { enabled: environment.isEnabled },
+                connection: { phase },
+              },
+              access.route,
+              m,
+            );
   const run = (action: EnvironmentAction) => runAction(action, environmentId, { onRename: onOpen });
   const swipeAction = (action: EnvironmentAction) => {
     const title =
@@ -156,13 +161,15 @@ export function EnvironmentListRow(props: {
             label={label}
             description={line.text}
             detail={
-              access.connected && serverConfig
-                ? m(ENVIRONMENT_MACHINE_KIND_LABELS[kind])
-                : undefined
+              inFleet
+                ? gt({ context: "a group of the user's own computers" })`Fleet`
+                : access.connected && serverConfig
+                  ? m(ENVIRONMENT_MACHINE_KIND_LABELS[kind])
+                  : undefined
             }
             descriptionTone={line.tone}
             oneLine
-            dimmed={off}
+            dimmed={off && !ready}
             onPress={onOpen}
           />
         </Menu>

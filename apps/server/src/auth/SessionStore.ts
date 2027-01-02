@@ -8,6 +8,7 @@ import {
   type ServerAuthSessionMethod,
 } from "@supaterm/contracts/auth";
 import { AuthSessionId } from "@supaterm/contracts/baseSchemas";
+import type { FleetEnrollmentId } from "@supaterm/contracts/fleet";
 import { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -390,6 +391,7 @@ export class SessionStore extends Context.Service<
       readonly peerLink?: boolean;
       readonly replaceActiveForSubjectAndMethod?: boolean;
       readonly replaceSessionId?: AuthSessionId;
+      readonly fleetEnrollmentId?: FleetEnrollmentId;
     }) => Effect.Effect<IssuedSession, SessionCredentialInternalError>;
     readonly verify: (token: string) => Effect.Effect<VerifiedSession, SessionCredentialError>;
     /** Checks that a session row is still present, unrevoked, and unexpired. */
@@ -439,6 +441,13 @@ export class SessionStore extends Context.Service<
     readonly revokeAllExcept: (
       sessionId: AuthSessionId,
     ) => Effect.Effect<number, SessionCredentialInternalError>;
+    /** Ends the sessions behind which stands a fleet enrollment `ended` picks, and counts them. */
+    readonly revokeFleet: (
+      ended: (enrollmentId: FleetEnrollmentId, sessionId: AuthSessionId) => boolean,
+    ) => Effect.Effect<number, SessionCredentialInternalError>;
+    readonly fleetEnrollmentOf: (
+      sessionId: AuthSessionId,
+    ) => Effect.Effect<FleetEnrollmentId | null, SessionCredentialInternalError>;
     readonly markConnected: (sessionId: AuthSessionId) => Effect.Effect<void, never>;
     readonly markDisconnected: (sessionId: AuthSessionId) => Effect.Effect<void, never>;
   }
@@ -510,6 +519,9 @@ function toClientMetadata(record: {
     ...(record.browser ? { browser: record.browser } : {}),
   };
 }
+
+const fleetMarker = (row: AuthSessions.AuthSessionRecord) =>
+  row.fleetEnrollmentId === null ? {} : { fleetEnrollmentId: row.fleetEnrollmentId };
 
 function toAuthClientSession(input: Omit<AuthClientSession, "current">): AuthClientSession {
   return {
@@ -601,6 +613,7 @@ const make = Effect.gen(function* () {
         expiresAt: row.value.expiresAt,
         lastConnectedAt: row.value.lastConnectedAt,
         connected,
+        ...fleetMarker(row.value),
       }),
     );
   });
@@ -721,6 +734,9 @@ const make = Effect.gen(function* () {
         },
         issuedAt,
         expiresAt,
+        ...(input?.fleetEnrollmentId === undefined
+          ? {}
+          : { fleetEnrollmentId: input.fleetEnrollmentId }),
       } satisfies AuthSessions.CreateAuthSessionInput;
       const replacedSessionIds = yield* (
         input?.replaceSessionId !== undefined || input?.replaceActiveForSubjectAndMethod
@@ -757,6 +773,9 @@ const make = Effect.gen(function* () {
           expiresAt,
           lastConnectedAt: null,
           connected: false,
+          ...(input?.fleetEnrollmentId === undefined
+            ? {}
+            : { fleetEnrollmentId: input.fleetEnrollmentId }),
         }),
       );
 
@@ -1083,6 +1102,7 @@ const make = Effect.gen(function* () {
           expiresAt: row.expiresAt,
           lastConnectedAt: row.lastConnectedAt,
           connected: connectedSessions.has(row.sessionId),
+          ...fleetMarker(row),
         }),
       );
     },
@@ -1109,6 +1129,33 @@ const make = Effect.gen(function* () {
       return revoked;
     },
   );
+
+  const revokeFleet: SessionStore["Service"]["revokeFleet"] = Effect.fn("SessionStore.revokeFleet")(
+    function* (ended) {
+      const fleetSessions = yield* authSessions.listFleet.pipe(
+        Effect.mapError((cause) => new ActiveSessionsListError({ cause })),
+      );
+      const ending = fleetSessions.filter((session) =>
+        ended(session.fleetEnrollmentId, session.sessionId),
+      );
+      yield* Effect.forEach(ending, (session) => revoke(session.sessionId), { discard: true });
+      return ending.length;
+    },
+  );
+
+  const fleetEnrollmentOf: SessionStore["Service"]["fleetEnrollmentOf"] = Effect.fn(
+    "SessionStore.fleetEnrollmentOf",
+  )(function* (sessionId) {
+    const row = yield* authSessions
+      .getById({ sessionId })
+      .pipe(
+        Effect.mapError((cause) => new SessionCredentialVerificationError({ sessionId, cause })),
+      );
+    return Option.match(row, {
+      onNone: () => null,
+      onSome: (session) => session.fleetEnrollmentId,
+    });
+  });
 
   const revokeAllExcept: SessionStore["Service"]["revokeAllExcept"] = Effect.fn(
     "SessionStore.revokeAllExcept",
@@ -1215,6 +1262,8 @@ const make = Effect.gen(function* () {
       return Stream.fromPubSub(changesPubSub);
     },
     revoke,
+    revokeFleet,
+    fleetEnrollmentOf,
     revokeAllExcept,
     markConnected,
     markDisconnected,

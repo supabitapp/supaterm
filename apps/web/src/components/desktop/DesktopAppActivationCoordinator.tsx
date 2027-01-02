@@ -6,15 +6,20 @@ import {
   handleDesktopAppConnectionRequest,
 } from "../../desktopAppActivation";
 import { connectPairing } from "../../connection/onboarding";
+import { useConnectEnvironment } from "../../hooks/useConnectEnvironment";
 import { useOpenLocalWorkspace } from "../../hooks/useOpenLocalWorkspace";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 export function DesktopAppActivationCoordinator() {
   const openLocalWorkspace = useOpenLocalWorkspace();
-  const registerPairing = useAtomCommand(connectPairing, {
-    reportFailure: false,
-    reportDefect: false,
-  });
+  const pair = useAtomCommand(connectPairing, { reportFailure: false, reportDefect: false });
+  const { notifyConnected } = useConnectEnvironment();
+  const registerPairing = async (input: Parameters<typeof pair>[0]) => {
+    const result = await pair(input);
+    if (result._tag === "Success" && result.value.fleet !== undefined)
+      notifyConnected(result.value.fleet);
+    return result;
+  };
   const [runRequest] = useState(createDesktopAppActivationRunner);
   const bridge = window.desktopBridge;
   const activation = bridge?.appActivation;

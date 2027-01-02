@@ -85,6 +85,8 @@ function headline(
       return resolve(msg`Supaterm on ${{ host }} did not receive this device's sign-in`);
     case "server_error":
       return resolve(msg`Supaterm on ${{ host }} returned an error`);
+    case "fleet_pending":
+      return resolve(msg`${{ host }} is waiting for a fleet change`);
     case null:
       break;
   }
@@ -146,6 +148,12 @@ function steps(
         resolve(msg`Retry. If it keeps failing, restart Supaterm on ${{ host }}.`),
         resolve(
           msg`If that doesn't help, copy the diagnostics and check Supaterm's log on ${{ host }} for the trace ID.`,
+        ),
+      ];
+    case "fleet_pending":
+      return [
+        resolve(
+          msg`Open Supaterm on ${{ host }} or another computer in your fleet. This app connects once the change arrives.`,
         ),
       ];
     case "relay-unreachable":

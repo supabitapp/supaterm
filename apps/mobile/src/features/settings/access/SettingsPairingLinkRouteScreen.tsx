@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useFocusEffect, type StaticScreenProps } from "@react-navigation/native";
 import { toServerClock } from "@supaterm/client-runtime/clock";
 import {
@@ -15,6 +16,7 @@ import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { qrCodePath } from "@supaterm/client-runtime/qr-code-path";
 import { formatExpiresInLabel } from "@supaterm/client-runtime/relative-time";
 import { rereadAuthAccess } from "@supaterm/client-runtime/state/auth";
+import { fleetConsentText } from "@supaterm/client-runtime/state/fleet";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -25,9 +27,12 @@ import {
   type AuthGrantScope,
 } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { FleetInvitation } from "@supaterm/contracts/fleet";
 import type { RelayConnectionInfo } from "@supaterm/contracts/relay";
 import { AUTH_SCOPE_OPTIONS } from "@supaterm/shared/authScopeOptions";
+import { displayPairingWords } from "@supaterm/shared/iroh/protocol";
 import * as DateTime from "effect/DateTime";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, type ScrollViewInstance, Share, View } from "react-native";
@@ -44,6 +49,8 @@ import { useContentTopInset } from "../../../components/ui/useBarInset";
 import { copyTextWithHaptic } from "../../../lib/copyTextWithHaptic";
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { authEnvironment } from "../../../state/auth";
+import { fleetEnvironment } from "../../../state/fleet";
+import { useEnvironmentQuery } from "../../../state/query";
 import { serverEnvironment } from "../../../state/server";
 import { readEnvironmentScope } from "../../../state/session";
 import { useAtomCommand } from "../../../state/use-atom-command";
@@ -53,8 +60,8 @@ import { SettingsNote } from "../components/SettingsNote";
 import { SettingsSection } from "../components/SettingsSection";
 import { useEnvironmentAccess, usePairingShareOptions } from "./useEnvironmentAccess";
 
-/** Lives only in this page's state: the credential is gone once the page loses focus. */
-interface CreatedLink {
+/** Lives only in a page's state: the credential is gone once the page loses focus. */
+export interface CreatedLink {
   readonly id: string;
   readonly credential: string;
   readonly expiresAt: string;
@@ -62,7 +69,18 @@ interface CreatedLink {
   readonly relay: RelayConnectionInfo | null;
   /** See `createdPairingLinkEnded`. */
   readonly staleSnapshot: AuthAccessSnapshot | null;
+  /** Set when the link pairs an app with every computer of a fleet. */
+  readonly fleet?: FleetInvitation;
 }
+
+/** What a new link's end is told by, read again now because a cached list can predate the link. */
+export const readAccessBeforeLink = (environmentId: EnvironmentId, canRead: boolean) =>
+  canRead
+    ? rereadAuthAccess(
+        appAtomRegistry,
+        authEnvironment.accessChanges({ environmentId, input: null }),
+      )
+    : null;
 
 export function SettingsPairingLinkRouteScreen({
   route,
@@ -103,7 +121,7 @@ export function SettingsPairingLinkRouteScreen({
           ? undefined
           : {
               label: gt`Create link`,
-              disabled: form.selected.length === 0,
+              disabled: form.selected.length === 0 || form.fleetPending,
               loading: form.creating,
               onPress: () => void form.create(),
             }
@@ -172,6 +190,19 @@ function usePairingLinkForm({
   const [error, setError] = useState<string | null>(null);
   const delegatable = delegatableScopes(access.session);
   const selected = selectedPairingScopes(picked, delegatable);
+  const invite = useAtomCommand(fleetEnvironment.invite, { reportFailure: false });
+  const mayInvite = useAtomValue(fleetEnvironment.invite.permissionAtom(environmentId));
+  const config = access.presentation?.serverConfig;
+  const offersFleet =
+    access.connected && mayInvite && config?.environment.capabilities.fleetApps === true;
+  const snapshot = useEnvironmentQuery(
+    offersFleet ? fleetEnvironment.fleetSnapshot(environmentId) : null,
+  );
+  const inFleet =
+    snapshot.data?.disabled === undefined && snapshot.data?.fleet?.selfStatus === "active";
+  const [onlyThisComputer, setOnlyThisComputer] = useState(false);
+  const fullAccess = matchingPairingScopePreset(selected, delegatable) === "standard";
+  const withFleet = inFleet && fullAccess && !onlyThisComputer;
   const unavailable = pairingLinkUnavailableMessage(access, messages);
 
   const create = async () => {
@@ -188,9 +219,46 @@ function usePairingLinkForm({
     setCreating(true);
     setError(null);
     const trimmed = label.trim();
+    const fail = (result: AsyncResult.Failure<unknown, unknown>) => {
+      if (isAtomCommandInterrupted(result)) return;
+      setError(
+        errorDisplayMessage(squashAtomCommandFailure(result), messages) ??
+          gt`Failed to create pairing URL.`,
+      );
+      onFailed();
+    };
+    const finish = (
+      link: Pick<CreatedLink, "id" | "credential" | "relay" | "fleet">,
+      expiresAt: DateTime.Utc,
+    ) => {
+      if (startedOn !== visit.current) return;
+      setLabel("");
+      setPicked(null);
+      setOnlyThisComputer(false);
+      onCreated({
+        ...link,
+        expiresAt: DateTime.formatIso(expiresAt),
+        staleSnapshot: readAccessBeforeLink(environmentId, access.canRead),
+      });
+    };
+    if (withFleet) {
+      const invited = await invite({
+        environmentId,
+        input: {
+          kind: "app",
+          words: config?.settings.publicRelayEnabled === true,
+          ...(trimmed ? { label: trimmed } : {}),
+        },
+      });
+      setCreating(false);
+      if (invited._tag === "Failure") return fail(invited);
+      const { id, credential, expiresAt } = invited.value;
+      finish({ id, credential, relay: null, fleet: invited.value }, expiresAt);
+      return;
+    }
     // A link still works over the other addresses when the relay does not come up.
     const prepared =
-      access.presentation?.serverConfig?.settings.publicRelayEnabled === true &&
+      config?.settings.publicRelayEnabled === true &&
       appAtomRegistry.get(serverEnvironment.prepareRelay.permissionAtom(environmentId))
         ? await prepareRelay({ environmentId, input: {} })
         : null;
@@ -199,30 +267,12 @@ function usePairingLinkForm({
       input: { ...(trimmed ? { label: trimmed } : {}), scopes: selected },
     });
     setCreating(false);
-    if (result._tag === "Success") {
-      if (startedOn !== visit.current) return;
-      const { id, credential, expiresAt } = result.value;
-      setLabel("");
-      setPicked(null);
-      onCreated({
-        id,
-        credential,
-        expiresAt: DateTime.formatIso(expiresAt),
-        relay: prepared?._tag === "Success" ? prepared.value : null,
-        staleSnapshot: access.canRead
-          ? rereadAuthAccess(
-              appAtomRegistry,
-              authEnvironment.accessChanges({ environmentId, input: null }),
-            )
-          : null,
-      });
-    } else if (!isAtomCommandInterrupted(result)) {
-      setError(
-        errorDisplayMessage(squashAtomCommandFailure(result), messages) ??
-          gt`Failed to create pairing URL.`,
-      );
-      onFailed();
-    }
+    if (result._tag === "Failure") return fail(result);
+    const { id, credential, expiresAt } = result.value;
+    finish(
+      { id, credential, relay: prepared?._tag === "Success" ? prepared.value : null },
+      expiresAt,
+    );
   };
   return {
     label,
@@ -234,6 +284,13 @@ function usePairingLinkForm({
     creating,
     error,
     create,
+    computer: access.presentation?.entry.target.label ?? "",
+    inFleet,
+    /** A link made now would pair one computer without having offered the fleet. */
+    fleetPending: offersFleet && snapshot.data === null && snapshot.error === null,
+    fullAccess,
+    withFleet,
+    setOnlyThisComputer,
   };
 }
 
@@ -260,6 +317,33 @@ function PairingLinkForm({ form }: { readonly form: ReturnType<typeof usePairing
           disabled={creating}
         />
       </SettingsSection>
+      {form.inFleet ? (
+        <SettingsSection
+          title={gt({
+            context: "section heading, which computers a link gives access to",
+          })`Computers it can use`}
+          footer={
+            form.fullAccess
+              ? undefined
+              : gt`The whole fleet is available only with Standard permissions.`
+          }
+          separated
+        >
+          <ListChoiceRow
+            label={gt`Every computer in the fleet`}
+            description={fleetConsentText("app", messages)}
+            selected={form.withFleet}
+            disabled={creating || !form.fullAccess}
+            onPress={() => form.setOnlyThisComputer(false)}
+          />
+          <ListChoiceRow
+            label={gt`Only ${{ computer: form.computer }}`}
+            selected={!form.withFleet}
+            disabled={creating}
+            onPress={() => form.setOnlyThisComputer(true)}
+          />
+        </SettingsSection>
+      ) : null}
       <SettingsSection
         title={gt`Permissions`}
         footer={gt`Limit what the paired client can do.`}
@@ -315,17 +399,16 @@ function SharePairingLink({
   readonly onEnded: () => void;
 }) {
   const gt = useGT();
-  const messages = useMessages();
-  const { canRead, connected, snapshot, error } = useEnvironmentAccess(environmentId);
-  const options = usePairingShareOptions(environmentId, created.credential, created.relay);
+  const options = usePairingShareOptions(
+    environmentId,
+    created.credential,
+    created.relay,
+    created.fleet,
+  );
   const [optionId, setOptionId] = useState<string | null>(null);
   const option = selectPairingShareOption(options, optionId, null);
-  const nowMs = toServerClock(environmentId, useVisibleSecondClock(true));
-  const hasEnded = createdPairingLinkEnded(created, snapshot, nowMs);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- drops the credential when the server or the clock ends the link
-  useEffect(() => {
-    if (hasEnded) onEnded();
-  }, [hasEnded, onEnded]);
+  const { hasEnded, expiry, watched } = useCreatedLink(environmentId, created, onEnded);
+  const words = created.fleet?.relay?.words;
   if (hasEnded) return null;
 
   return (
@@ -358,7 +441,7 @@ function SharePairingLink({
           )}
         </>
       )}
-      {canRead && connected && error === null ? null : (
+      {watched ? null : (
         <SettingsNote>
           {option === null
             ? gt`This connection cannot see when the code is used or revoked, so it may already have stopped working.`
@@ -367,13 +450,14 @@ function SharePairingLink({
       )}
       <SettingsSection
         separated
-        title={formatExpiresInLabel(created.expiresAt, nowMs, messages)}
+        title={expiry}
         footer={
           option === null
             ? gt`Anyone with this code can connect. It works once and is not shown again after you leave this page.`
             : gt`Anyone with this link can connect. It works once and is not shown again after you leave this page.`
         }
       >
+        {words === undefined ? null : <PairingWordsRow words={words} />}
         {option === null ? null : (
           <ListActionRow
             icon="doc.on.doc"
@@ -385,12 +469,7 @@ function SharePairingLink({
           <ListActionRow
             icon="square.and.arrow.up"
             label={gt({ context: "verb, opens the system share sheet" })`Share link`}
-            onPress={() => {
-              // Android ignores `url`. The rejection is dropped: it could repeat the link.
-              Share.share(
-                Platform.OS === "ios" ? { url: option.url } : { message: option.url },
-              ).catch(() => undefined);
-            }}
+            onPress={() => shareLink(option.url)}
           />
         )}
         <ListActionRow
@@ -400,6 +479,47 @@ function SharePairingLink({
         />
       </SettingsSection>
     </>
+  );
+}
+
+/** Watches a link until it is used, revoked or expired, then drops it. */
+export function useCreatedLink(
+  environmentId: EnvironmentId,
+  created: CreatedLink,
+  onEnded: () => void,
+) {
+  const messages = useMessages();
+  const { canRead, connected, snapshot, error } = useEnvironmentAccess(environmentId);
+  const nowMs = toServerClock(environmentId, useVisibleSecondClock(true));
+  const hasEnded = createdPairingLinkEnded(created, snapshot, nowMs);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- drops the credential when the server or the clock ends the link
+  useEffect(() => {
+    if (hasEnded) onEnded();
+  }, [hasEnded, onEnded]);
+  return {
+    hasEnded,
+    expiry: formatExpiresInLabel(created.expiresAt, nowMs, messages),
+    /** Whether this connection can see the link being used or revoked. */
+    watched: canRead && connected && error === null,
+  };
+}
+
+/** Android ignores `url`. The rejection is dropped: it could repeat the link. */
+export const shareLink = (url: string) =>
+  void Share.share(Platform.OS === "ios" ? { url } : { message: url }).catch(() => undefined);
+
+/** The words to type on the other device. Tapping copies them. */
+export function PairingWordsRow({ words }: { readonly words: string }) {
+  const gt = useGT();
+  const shown = displayPairingWords(words);
+  return (
+    <ListActionRow
+      icon="character.cursor.ibeam"
+      label={shown}
+      description={gt`Type these four words on the other device, or tap to copy them`}
+      accessibilityLabel={gt`Copy words: ${{ words: shown }}`}
+      onPress={() => copyTextWithHaptic(shown, { target: "pairing words" })}
+    />
   );
 }
 

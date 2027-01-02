@@ -35,6 +35,9 @@ const SETTINGS_ROW_TARGET: Readonly<
 > = {
   SettingsEnvironmentDetail: "SettingsEnvironments",
   SettingsEnvironmentNew: "SettingsEnvironments",
+  SettingsFleet: "SettingsEnvironments",
+  SettingsFleetAddComputer: "SettingsEnvironments",
+  SettingsFleetJoin: "SettingsEnvironments",
   SettingsLinkEnvironment: "SettingsEnvironments",
   SettingsLinkedEnvironments: "SettingsEnvironments",
   SettingsEnvironmentRoute: "SettingsEnvironments",

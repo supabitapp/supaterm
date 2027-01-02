@@ -1,4 +1,5 @@
 import { EnvironmentId, ForwardCompatibleOptional } from "@supaterm/contracts/baseSchemas";
+import { FleetEnrollmentId, FleetId } from "@supaterm/contracts/fleet";
 import { DesktopSshEnvironmentTargetSchema } from "@supaterm/contracts/ipc";
 import { IrohRoute } from "@supaterm/contracts/relay";
 import * as Option from "effect/Option";
@@ -17,6 +18,21 @@ const ConnectionProfileBase = {
   label: Schema.String,
 };
 
+/** Kept on the route that holds a fleet computer's session, for every route that shares it. */
+const FleetRouteDetails = Schema.Struct({
+  fleetId: FleetId,
+  enrollmentId: FleetEnrollmentId,
+  /** The computer's profile these routes came from, or -1 before one arrived. */
+  revision: Schema.Int,
+  /** The user paired at this address, so a later profile that leaves it out does not drop it. */
+  pairedHere: Schema.optionalKey(Schema.Literal(true)),
+  /** This app joined the fleet over plain HTTP, so its sessions may use plain HTTP too. */
+  pairedInClear: Schema.optionalKey(Schema.Literal(true)),
+  /** The computer is not an active member now. Everything saved stays, out of sight. */
+  hidden: Schema.optionalKey(Schema.Literal(true)),
+});
+export type FleetRouteDetails = typeof FleetRouteDetails.Type;
+
 export class BearerConnectionProfile extends Schema.TaggedClass<BearerConnectionProfile>()(
   "BearerConnectionProfile",
   {
@@ -33,6 +49,7 @@ export class BearerConnectionProfile extends Schema.TaggedClass<BearerConnection
      * on Supaterm's relays.
      */
     iroh: ForwardCompatibleOptional(IrohRoute),
+    fleet: ForwardCompatibleOptional(FleetRouteDetails),
   },
 ) {}
 

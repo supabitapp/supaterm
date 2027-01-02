@@ -1,6 +1,7 @@
 import "~/index.css";
 import * as Atom from "effect/reactivity/Atom";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type { PairingOutcome } from "@supaterm/client-runtime/connection";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
 import { useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -13,8 +14,8 @@ const mocks = vi.hoisted(() => ({
   connectSshEnvironment: vi.fn<(input: unknown) => Promise<AtomCommandResult<void, Error>>>(
     async () => AsyncResult.success(undefined),
   ),
-  connectPairing: vi.fn<(input: unknown) => Promise<AtomCommandResult<void, Error>>>(async () =>
-    AsyncResult.success(undefined),
+  connectPairing: vi.fn<(input: unknown) => Promise<AtomCommandResult<PairingOutcome, Error>>>(
+    async () => AsyncResult.success({ environmentId: "paired" as EnvironmentId }),
   ),
   refresh: () => {},
 }));

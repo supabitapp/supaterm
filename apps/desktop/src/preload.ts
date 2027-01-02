@@ -192,6 +192,13 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       IpcChannels.SET_CONNECTION_CATALOG_CHANNEL,
       sshTunnelClaim === undefined ? catalog : { catalog, sshTunnelClaim },
     ),
+  appIdentity: {
+    existing: () => ipcRenderer.invoke(IpcChannels.GET_APP_KEY_CHANNEL),
+    getOrCreate: () => ipcRenderer.invoke(IpcChannels.GET_OR_CREATE_APP_KEY_CHANNEL),
+    signProfile: (body) => ipcRenderer.invoke(IpcChannels.SIGN_APP_PROFILE_CHANNEL, body),
+    prove: (input) => ipcRenderer.invoke(IpcChannels.PROVE_APP_KEY_CHANNEL, input),
+    reset: () => ipcRenderer.invoke(IpcChannels.RESET_APP_KEY_CHANNEL),
+  },
   startRelay: (address, iroh) =>
     ipcRenderer.invoke(IpcChannels.START_RELAY_CHANNEL, {
       address,

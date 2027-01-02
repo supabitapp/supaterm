@@ -25,6 +25,7 @@ import {
   EnvironmentAuthCredentialFailureReason,
   type EnvironmentAuthCredentialFailureReason as EnvironmentAuthCredentialFailureReasonType,
 } from "@supaterm/contracts/environmentHttp";
+import type { FleetEnrollmentId, FleetMemberKind } from "@supaterm/contracts/fleet";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import { encodeOAuthScope } from "@supaterm/shared/oauthScope";
 import { buildPairingUrl } from "@supaterm/shared/remote";
@@ -48,11 +49,13 @@ import * as ServerSecretStore from "./ServerSecretStore.ts";
 import * as SessionStore from "./SessionStore.ts";
 import { REUSABLE_DEV_SESSION_EXPIRES_AT, resolveReusableDevAuth } from "./ReusableDevAuth.ts";
 import { DESKTOP_RENDERER_ORIGINS } from "../httpCors.ts";
+import * as FleetAccessDenials from "../persistence/FleetAccessDenials.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import {
   isPairingLinkSubject,
+  FLEET_COMPUTER_SUBJECT_PREFIX,
   MCP_APPROVAL_SUBJECT_PREFIX,
   PEER_LINK_PAIRING_SUBJECT_PREFIX,
 } from "../persistence/AuthPairingLinks.ts";
@@ -87,6 +90,7 @@ export interface IssuedBearerSession {
  * cannot reach the full RPC surface around that cap.
  */
 const MCP_CLIENT_SUBJECT = "mcp-client";
+const FLEET_APP_SESSION_SUBJECT_PREFIX = "fleet-app:";
 const MCP_CLIENT_SESSION_TTL = Duration.days(30);
 // A peer link's session moves back out to its full lifetime when a call finds it this far
 // short, so a used link never expires and a busy one writes at most once per step.
@@ -493,6 +497,18 @@ export class EnvironmentAuth extends Context.Service<
       ServerAuthInvalidCredentialError | ServerAuthInternalError
     >;
     /**
+     * Full access for a fleet member the caller has just checked, as a client for an app and as
+     * a peer link for a computer. Null when someone revoked it on this computer.
+     */
+    readonly issueFleetSession: (input: {
+      readonly kind: FleetMemberKind;
+      readonly enrollmentId: FleetEnrollmentId;
+      readonly client: AuthClientMetadata;
+    }) => Effect.Effect<
+      SessionStore.IssuedSession | null,
+      ServerAuthInternalError | ManagedLimits.ManagedPolicyRefusedError
+    >;
+    /**
      * Spends a code covering all granted scopes and returns the level it approves. A level-bound
      * code must name `access`. Rejects desktop grants and leaves refused codes unspent.
      */
@@ -659,6 +675,7 @@ export const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const environment = yield* ServerEnvironment.ServerEnvironmentIdentity;
   const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+  const fleetDenials = yield* FleetAccessDenials.FleetAccessDenials;
   const devAuth = resolveReusableDevAuth(config);
 
   const authenticateToken = (
@@ -1061,12 +1078,19 @@ export const make = Effect.gen(function* () {
       Effect.withSpan("EnvironmentAuth.listSessions"),
     );
 
-  const revokeSession: EnvironmentAuth["Service"]["revokeSession"] = (sessionId) =>
-    sessions.revoke(sessionId).pipe(
-      revokeOthersLock.withPermits(1),
-      Effect.mapError((cause) => new ServerAuthSessionRevocationError({ cause })),
-      Effect.withSpan("EnvironmentAuth.revokeSession"),
-    );
+  const revokeSession: EnvironmentAuth["Service"]["revokeSession"] = Effect.fn(
+    "EnvironmentAuth.revokeSession",
+  )(
+    function* (sessionId) {
+      const enrollmentId = yield* sessions.fleetEnrollmentOf(sessionId);
+      if (enrollmentId === null) return yield* sessions.revoke(sessionId);
+      // A fleet member signs in again by itself, so revoking it here has to outlast its session.
+      yield* fleetDenials.deny(enrollmentId);
+      return (yield* sessions.revokeFleet((member) => member === enrollmentId)) > 0;
+    },
+    revokeOthersLock.withPermits(1),
+    Effect.mapError((cause) => new ServerAuthSessionRevocationError({ cause })),
+  );
 
   const revokeOtherSessionsExcept = (sessionId: AuthSessionId) =>
     sessions.revokeAllExcept(sessionId).pipe(
@@ -1151,6 +1175,9 @@ export const make = Effect.gen(function* () {
         // "Revoke all others" promises every other way in is gone, so unspent codes go too.
         yield* bootstrapCredentials
           .revokeUnspent()
+          .pipe(Effect.mapError((cause) => new ServerAuthOtherSessionsRevocationError({ cause })));
+        yield* fleetDenials
+          .denyAllExcept(currentSessionId)
           .pipe(Effect.mapError((cause) => new ServerAuthOtherSessionsRevocationError({ cause })));
         return yield* revokeOtherSessionsExcept(currentSessionId);
       }).pipe(
@@ -1300,7 +1327,10 @@ export const make = Effect.gen(function* () {
     ) {
       return false;
     }
-    return yield* revokeSession(session.value.sessionId);
+    return yield* sessions.revoke(session.value.sessionId).pipe(
+      revokeOthersLock.withPermits(1),
+      Effect.mapError((cause) => new ServerAuthSessionRevocationError({ cause })),
+    );
   });
 
   const issueMcpClientSession: EnvironmentAuth["Service"]["issueMcpClientSession"] = (input) => {
@@ -1328,6 +1358,42 @@ export const make = Effect.gen(function* () {
         : issueUnlessOthersRevokedSince(input.approvedAtRevocationCount, issue)
     ).pipe(Effect.withSpan("EnvironmentAuth.issueMcpClientSession"));
   };
+
+  const issueFleetSession: EnvironmentAuth["Service"]["issueFleetSession"] = Effect.fn(
+    "EnvironmentAuth.issueFleetSession",
+  )(function* ({ kind, enrollmentId, client }) {
+    if (!ManagedLimits.allowsRemoteClients(managedPolicy)) {
+      return yield* ManagedLimits.refuseRemoteClients(
+        managedPolicy,
+        "so this computer does not let its fleet in",
+      );
+    }
+    const denied = yield* fleetDenials.list.pipe(
+      Effect.mapError((cause) => new ServerAuthSessionTokenIssueError({ cause })),
+    );
+    if (denied.has(enrollmentId)) return null;
+    return yield* sessions
+      .issue({
+        method: "bearer-access-token",
+        fleetEnrollmentId: enrollmentId,
+        ...(kind === "app"
+          ? {
+              subject: `${FLEET_APP_SESSION_SUBJECT_PREFIX}${enrollmentId}`,
+              scopes: AuthStandardClientScopes,
+              client,
+            }
+          : {
+              subject: MCP_CLIENT_SUBJECT,
+              scopes: mcpClientScopes("full-access"),
+              ttl: MCP_CLIENT_SESSION_TTL,
+              runtimeModeCeiling: "full-access" as const,
+              peerLink: true,
+              client: { ...client, deviceType: "bot" as const },
+            }),
+      })
+      .pipe(Effect.mapError((cause) => new ServerAuthSessionTokenIssueError({ cause })));
+    // Under the lock "revoke all others" holds, so a session is either seen by it or refused here.
+  }, revokeOthersLock.withPermits(1));
 
   const authenticateBrowserSession: EnvironmentAuth["Service"]["authenticateBrowserSession"] = (
     request,
@@ -1399,6 +1465,7 @@ export const make = Effect.gen(function* () {
     revokeMcpClientToken,
     otherSessionRevocationCount: Ref.get(otherSessionRevocations),
     issueMcpClientSession,
+    issueFleetSession,
     consumeMcpApprovalCode,
     authenticateBrowserSession,
   });
@@ -1416,6 +1483,8 @@ const mcpApprovalLevel = (subject: string): AuthMcpClientAccess | undefined => {
 
 /** Codes that let a client elsewhere pair: plain pairing links, agent approval codes, and peer links. */
 const linkPairedSubject = (subject: string) =>
+  subject.startsWith(FLEET_APP_SESSION_SUBJECT_PREFIX) ||
+  subject.startsWith(FLEET_COMPUTER_SUBJECT_PREFIX) ||
   isPairingLinkSubject(subject) ||
   subject.startsWith(MCP_APPROVAL_SUBJECT_PREFIX) ||
   subject.startsWith(PEER_LINK_PAIRING_SUBJECT_PREFIX);
@@ -1460,6 +1529,7 @@ const revokePairedClientsThePolicyDisallows = Effect.fn(
 export const layer = Layer.effect(EnvironmentAuth, make).pipe(
   Layer.provideMerge(PairingGrantStore.layer),
   Layer.provideMerge(SessionStore.layer),
+  Layer.provideMerge(FleetAccessDenials.layer),
   Layer.provideMerge(EnvironmentAuthPolicy.layer),
 );
 

@@ -31,7 +31,7 @@ Non-rendering logic (derivation, sorting, filtering, parsing, formatting, gating
 
 ## Agent reach
 
-A capability a user triggers is a service method that an MCP tool (`apps/server/src/mcp/toolkits`) and scheduled tasks can reach, not logic only the WebSocket handler calls. A new field on a user command also reaches the matching MCP tool's input. Client-only preferences and playback need no tool; anything that triggers a command or changes shared state does.
+A capability a user triggers is a service method that an MCP tool (`apps/server/src/mcp/toolkits`) and scheduled tasks can reach, not logic only the WebSocket handler calls. A new field on a user command also reaches the matching MCP tool's input. Client-only preferences and playback need no tool; anything that triggers a command or changes shared state does. The one exception is [fleet membership](./19_fleet.md#access), which only people change.
 
 ## The Surfaces section
 

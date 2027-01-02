@@ -271,6 +271,7 @@ const migrationEntries = [
   [198, "FoldInlineToolImages", () => import("./Migrations/198_FoldInlineToolImages.ts")],
   [199, "RunInstanceExecutionOrder", () => import("./Migrations/199_RunInstanceExecutionOrder.ts")],
   [200, "FewerTurnItemIndexes", () => import("./Migrations/200_FewerTurnItemIndexes.ts")],
+  [201, "Fleet", () => import("./Migrations/201_Fleet.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

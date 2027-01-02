@@ -1,3 +1,4 @@
+import type { PairingFleetOutcome } from "@supaterm/client-runtime/connection";
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { buildPairingAppLink } from "@supaterm/shared/remote";
 import { CameraView } from "expo-camera";
@@ -8,7 +9,11 @@ import { ConnectionsNewRouteScreen } from "./ConnectionsNewRouteScreen";
 import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import type { DevAutoConnectAttempt } from "./devAutoConnect";
 
-type PairingOutcome = { readonly ok: boolean; readonly error: string | null };
+type PairingOutcome = {
+  readonly ok: boolean;
+  readonly error: string | null;
+  readonly fleet?: PairingFleetOutcome;
+};
 const PAIRED: PairingOutcome = { ok: true, error: null };
 
 const state = vi.hoisted(() => ({
@@ -97,6 +102,7 @@ vi.mock("../../components/ui/RowActions", async () => {
       createElement("Pressable", { accessibilityLabel: props.label, onPress: props.onPress }),
   };
 });
+vi.mock("./PairedFleetScreen", () => ({ PairedFleetScreen: "PairedFleetScreen" }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: "SymbolView" }));
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: (atom: unknown) =>
@@ -247,6 +253,19 @@ describe("QR pairing", () => {
       payload: { name: "Home" },
     });
     expect(state.goBack).not.toHaveBeenCalled();
+  });
+
+  it("says what a fleet invitation did before it leaves", async () => {
+    const fleet = { _tag: "single-computer", reason: "computer-too-old" } as const;
+    state.onConnectPress.mockResolvedValue({ ...PAIRED, fleet });
+    await mount();
+    await act(() => scanner()({ data: pairingUrl }));
+    expect(state.goBack).not.toHaveBeenCalled();
+
+    const result = renderer!.root.findByType("PairedFleetScreen" as never).props;
+    expect(result.outcome).toEqual(fleet);
+    await act(() => result.onDone());
+    expect(state.goBack).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a failed route pairing open and accepts a fresh scan", async () => {

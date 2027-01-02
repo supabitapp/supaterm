@@ -12,6 +12,7 @@ import {
 } from "@supaterm/client-runtime/environment-access";
 import { AuthAccessReadScope, AuthAccessWriteScope } from "@supaterm/contracts/auth";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type { FleetInvitation } from "@supaterm/contracts/fleet";
 import type { RelayConnectionInfo } from "@supaterm/contracts/relay";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -71,12 +72,14 @@ export function useEnvironmentAccess(environmentId: EnvironmentId) {
 /**
  * One pairing URL per address another device could use, the Encrypted Relay first; empty when none
  * is known. `preparedRelay` is what the environment answered when it was asked to bring its relay up; without
- * an answer, the relay address this phone saved is shared.
+ * an answer, the relay address this phone saved is shared. A `fleet` invitation made with words
+ * brings its own relay link.
  */
 export function usePairingShareOptions(
   environmentId: EnvironmentId,
   credential: string | null,
   preparedRelay: RelayConnectionInfo | null,
+  fleet?: FleetInvitation,
 ): ReadonlyArray<PairingShareOption> {
   const gt = useGT();
   const messages = useMessages();
@@ -92,14 +95,21 @@ export function usePairingShareOptions(
       : null);
   const routes = resolvePairingLinkRoutes(
     connectedPairingEndpoints({ entry, directEndpoints, prepared }, messages),
-    { environmentId, routes: (directEndpoints ?? []).map(({ httpBaseUrl }) => httpBaseUrl) },
+    {
+      environmentId,
+      routes: (directEndpoints ?? []).map(({ httpBaseUrl }) => httpBaseUrl),
+      ...(fleet === undefined ? {} : { fleet: { kind: fleet.kind, fleetId: fleet.fleetId } }),
+    },
     relay ?? undefined,
     presentation?.serverConfig?.settings,
   );
+  const offeredUrl = fleet?.relay?.pairingUrl;
   const relayShare =
-    relay === null
-      ? null
-      : resolvePairingShareValue(credential, relay.relayEndpoint, routes.pairingHints);
+    offeredUrl !== undefined
+      ? ({ kind: "relay", value: offeredUrl, qrShareable: true } as const)
+      : relay === null
+        ? null
+        : resolvePairingShareValue(credential, relay.relayEndpoint, routes.pairingHints);
   return [
     ...(relayShare?.kind === "relay"
       ? [

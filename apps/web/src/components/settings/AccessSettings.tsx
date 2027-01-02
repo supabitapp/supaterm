@@ -13,10 +13,8 @@ import {
   connectedPairingEndpoints,
   createRelayPairingEndpoint,
   delegatableScopes,
-  type DeviceInvitation,
   endpointDefaultPreferenceKey,
   environmentAccessLists,
-  invitationDetails,
   isTailscaleHttpsEndpoint,
   previewTunnelTarget,
   resolvePairingLinkRoutes,
@@ -57,6 +55,7 @@ import {
 } from "./PublicRelaySettings";
 import { SettingsDisclosure } from "./SettingsDisclosure";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
+import { type CreatedInvitation, createdInvitationDetails } from "./createdInvitation";
 import { PairingLinkCreatedDialog } from "./PairingLinkCreatedDialog";
 import {
   applyWslEnableSelection,
@@ -388,13 +387,13 @@ function AccessSettingsContent({
   const [desktopAccessManagementMutationError, setDesktopAccessManagementMutationError] = useState<
     string | null
   >(null);
-  const [invitations, setInvitations] = useState<ReadonlyMap<string, DeviceInvitation>>(
+  const [invitations, setInvitations] = useState<ReadonlyMap<string, CreatedInvitation>>(
     () => new Map(),
   );
   const [invitationId, setInvitationId] = useState<string | null>(null);
   const invitation = invitationId === null ? undefined : invitations.get(invitationId);
   const pairingLinkTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const handleCreated = (created: DeviceInvitation) => {
+  const handleCreated = (created: CreatedInvitation) => {
     setInvitations((current) => new Map(current).set(created.id, created));
     setInvitationId(created.id);
   };
@@ -491,6 +490,13 @@ function AccessSettingsContent({
       : null;
   const visibleDesktopPairingLinks = accessLists?.pairingLinks ?? [];
   const desktopClientSessions = accessLists?.clientSessions ?? [];
+  const fleetSessionIds = new Set(
+    authAccessChanges.data?.type === "snapshot"
+      ? authAccessChanges.data.payload.clientSessions.flatMap(({ sessionId, fleetEnrollmentId }) =>
+          fleetEnrollmentId === undefined ? [] : [sessionId],
+        )
+      : [],
+  );
   const isLocalBackendNetworkAccessible = desktopBridge
     ? desktopServerExposureState?.mode === "network-accessible"
     : isServerNetworkAccessible({
@@ -798,7 +804,7 @@ function AccessSettingsContent({
     : null;
   const createdPairing =
     invitation &&
-    invitationDetails(invitation, authAccessChanges, ({ credential, relay }) => {
+    createdInvitationDetails(invitation, authAccessChanges, ({ credential, relay }) => {
       const routes = resolvePairingLinkRoutes(
         pairingEndpoints,
         pairingHints,
@@ -810,7 +816,10 @@ function AccessSettingsContent({
         endpoint?.httpBaseUrl ??
         desktopServerExposureState?.endpointUrl ??
         (isPrimaryAccess ? resolveShareableOrigin(window.location.href) : null);
-      return resolvePairingShareValue(credential, endpointUrl, routes.pairingHints);
+      return resolvePairingShareValue(credential, endpointUrl, {
+        ...routes.pairingHints,
+        fleet: invitation.fleet,
+      });
     });
   const handleSetDefaultAdvertisedEndpoint = (endpoint: AdvertisedEndpoint) => {
     setDefaultAdvertisedEndpointKey(endpointDefaultPreferenceKey(endpoint));
@@ -1164,6 +1173,7 @@ function AccessSettingsContent({
         invitations={invitations}
         onShowInvitation={setInvitationId}
         clientSessions={desktopClientSessions}
+        fleetSessionIds={fleetSessionIds}
         revokingPairingLinkId={revokingDesktopPairingLinkId}
         revokingClientSessionId={revokingDesktopClientSessionId}
         onRevokePairingLink={handleRevokeDesktopPairingLink}

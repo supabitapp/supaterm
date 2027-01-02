@@ -33,6 +33,7 @@ import {
   useEnvironmentConnected,
   useEnvironmentLabel,
 } from "./environments";
+import { readTurnsOnWhenOpened, useTurnsOnWhenOpened } from "./fleet";
 import {
   peerLinkEnvironment,
   useLinkedThreadLabel,
@@ -52,8 +53,12 @@ export function useLinkedThreadOpen(
   const saved = useEnvironmentLabel(environmentId) !== null;
   const connected = useEnvironmentConnected(environmentId);
   const asks = environmentId !== null && environmentId !== viaEnvironmentId && !connected;
-  const linkedLabel = useLinkedThreadLabel(asks ? viaEnvironmentId : null, environmentId);
-  if (environmentId === null) return "direct";
+  const turnsOn = useTurnsOnWhenOpened(environmentId);
+  const linkedLabel = useLinkedThreadLabel(
+    asks && !turnsOn ? viaEnvironmentId : null,
+    environmentId,
+  );
+  if (environmentId === null || turnsOn) return "direct";
   const resolved = resolveLinkedThreadOpen({
     environmentId,
     viaEnvironmentId,
@@ -125,7 +130,8 @@ export async function readLinkedThreadOpen(
 ): Promise<LinkedThreadOpen> {
   if (environmentId === viaEnvironmentId) return "direct";
   const own = readEnvironment(environmentId);
-  if (own?.connection.phase === "connected") return "direct";
+  if (own?.connection.phase === "connected" || readTurnsOnWhenOpened(environmentId))
+    return "direct";
   // Unanswered, the read-only view says why.
   if (own === null && readEnvironment(viaEnvironmentId)?.connection.phase !== "connected") {
     return "linked";

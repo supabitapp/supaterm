@@ -13,6 +13,7 @@ import { connectPairingUrl, reachesEnvironment } from "../connection/onboarding"
 import { linkedEnvironmentPrefillAtom } from "../features/connection/linkedEnvironmentPrefill";
 import { buildPairingUrl } from "@supaterm/shared/remote";
 import { useEnvironments } from "./environments";
+import { turnOnFleetComputerCommand } from "./fleet";
 import {
   peerLinkEnvironment,
   useLinkedEnvironments,
@@ -85,8 +86,14 @@ export function useConnectLinkedEnvironment(target: LinkedThreadTarget) {
   const reaches = useAtomCommand(reachesEnvironment, quiet);
   const pair = useAtomCommand(connectPairingUrl, quiet);
   const [state, setState] = useState<LinkedEnvironmentConnectState>({ phase: "idle" });
+  const turnOn = useAtomCommand(turnOnFleetComputerCommand, quiet);
   const connect = async () => {
     setState({ phase: "connecting" });
+    const turnedOn = await turnOn(target.environmentId);
+    if (turnedOn._tag === "Success" && turnedOn.value) {
+      setState({ phase: "idle" });
+      return { type: "connected" } as const;
+    }
     const outcome = await connectLinkedEnvironment({
       label: target.label,
       requestPairing: async () => {

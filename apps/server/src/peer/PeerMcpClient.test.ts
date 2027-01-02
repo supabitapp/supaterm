@@ -69,6 +69,7 @@ const layerFixedPeerLink = (
     PeerLinks.PeerLinks.of({
       link: () => Effect.die("unused"),
       linkUnlessLinked: () => Effect.die("unused"),
+      refused: () => Effect.succeed(false),
       list: Effect.succeed([]),
       changes: Stream.empty,
       summary: () => Effect.succeedNone,

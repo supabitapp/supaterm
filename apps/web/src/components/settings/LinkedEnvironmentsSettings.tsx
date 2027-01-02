@@ -301,7 +301,7 @@ export function AutomaticMovesSetting({
   const canChange = useAtomValue(command.permissionAtom(source.environmentId));
   const update = useAtomCommand(command);
   const [saving, setSaving] = useState(false);
-  if (!canChange || !canConfigureAutomaticMoves(link)) return null;
+  if (!canChange || link.fleet || !canConfigureAutomaticMoves(link)) return null;
   const change = async (enabled: boolean) => {
     setSaving(true);
     const result = await update({
@@ -365,7 +365,9 @@ function LinkedEnvironmentRow({
         {target}
       </span>
       <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground @2xl/links:col-span-2 @2xl/links:col-start-3 @2xl/links:grid @2xl/links:grid-cols-subgrid">
-        <span>{messages(accessConfig[link.access].label)}</span>
+        <span>
+          {link.fleet ? gt`Through the fleet` : messages(accessConfig[link.access].label)}
+        </span>
         <span
           className={cn(
             "grid grid-cols-[auto_1fr] items-center gap-1.5",
@@ -379,7 +381,7 @@ function LinkedEnvironmentRow({
       <div className="col-start-3 row-span-2 row-start-1 flex justify-center @2xl/links:col-start-5 @2xl/links:row-span-1">
         <AutomaticMovesSetting inGrid source={source} link={link} target={target} />
       </div>
-      {canUnlink ? (
+      {canUnlink && !link.fleet ? (
         <div className="col-start-4 row-span-2 row-start-1 justify-self-end @2xl/links:col-start-6 @2xl/links:row-span-1">
           <SharedTooltipTrigger
             label={forgetLabel}

@@ -57,6 +57,7 @@ function loadRouters() {
 vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({
   useSelectWorkspaceDetail: () => state.selectDetail,
 }));
+vi.mock("../connection/FleetComputersToTurnOn", () => ({ FleetComputersToTurnOn: () => null }));
 vi.mock("../../components/ui/ListActionRow", () => ({ ListActionRow: "ListActionRow" }));
 vi.mock("../../components/ui/ListChoiceRow", () => ({ ListChoiceRow: "ListChoiceRow" }));
 vi.mock("../../components/ui/ListRow", () => ({ ListRow: "ListRow" }));

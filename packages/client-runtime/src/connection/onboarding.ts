@@ -1,5 +1,6 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { DesktopSshEnvironmentTarget } from "@supaterm/contracts/ipc";
+import type { FleetId } from "@supaterm/contracts/fleet";
 import type { IrohRelayUrls } from "@supaterm/contracts/relay";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import * as Context from "effect/Context";
@@ -42,6 +43,8 @@ import {
   connectionRoutes,
   credentialAllowsAddress,
   credentialConnectionId,
+  fleetConnectionId,
+  isFleetRoute,
   isLearned,
   pairingFallbackRoutes,
   routeEntry,
@@ -51,6 +54,8 @@ import {
   typedAddressRoute,
 } from "./routes.ts";
 import { leaseRelayOrigin } from "../relay/gateway.ts";
+import { FleetClient, type FleetEnrollment, type FleetFallbackReason } from "../fleet/client.ts";
+import { computerInvitationError } from "../fleet/requests.ts";
 import { reachPairingServer } from "./pairing.ts";
 import { msg } from "gt-i18n";
 import { detailFromError, translatableDetail } from "../errors/translatable.ts";
@@ -61,6 +66,20 @@ export interface PairingConnectionInput {
   readonly pairingCode?: string;
   /** When set, the pairing must resolve to an existing environment route. */
   readonly expectedEnvironmentId?: EnvironmentId;
+}
+
+/**
+ * What a fleet invitation did. `single-computer` means the app joined no fleet and reaches only
+ * the computer that made the invitation.
+ */
+export type PairingFleetOutcome =
+  | { readonly _tag: "joined"; readonly fleetId: FleetId }
+  | { readonly _tag: "single-computer"; readonly reason: FleetFallbackReason };
+
+export interface PairingOutcome {
+  readonly environmentId: EnvironmentId;
+  /** Absent for a link or code that had nothing to do with a fleet. */
+  readonly fleet?: PairingFleetOutcome;
 }
 
 export interface EnvironmentReachabilityInput {
@@ -83,6 +102,14 @@ export interface BearerConnectionUpdateInput {
 export class ConnectionOnboarding extends Context.Service<
   ConnectionOnboarding,
   {
+    /** Pairs with a link or code, and joins the fleet when it is a fleet's app invitation. */
+    readonly pair: (
+      input: PairingConnectionInput,
+    ) => Effect.Effect<
+      PairingOutcome,
+      ConnectionAttemptError | Persistence.ConnectionPersistenceError
+    >;
+    /** `pair`, for callers that only open the environment it reached. */
     readonly registerPairing: (
       input: PairingConnectionInput,
     ) => Effect.Effect<
@@ -138,15 +165,13 @@ function pairingConnectionId(
     : connectionRouteId(paired.target);
 }
 
-export const preparePairingRegistration = Effect.fn(
-  "clientRuntime.connection.onboarding.preparePairingRegistration",
-)(
+const reachPairingTarget = Effect.fn("clientRuntime.connection.onboarding.reachPairingTarget")(
   function* (
     input: PairingConnectionInput,
     entries: ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>,
   ) {
     const target = yield* resolvePairingTarget(input);
-    const presentation = yield* ClientCapabilities.ClientPresentation;
+    if (target.fleet?.kind === "computer") return yield* computerInvitationError();
     if (
       input.expectedEnvironmentId !== undefined &&
       target.environmentId !== undefined &&
@@ -165,6 +190,21 @@ export const preparePairingRegistration = Effect.fn(
       fallback: pairingFallbackRoutes(entries, target.httpBaseUrl, expected),
       routes: target.routes ?? [],
     });
+    return { target, reached };
+  },
+  Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+);
+
+export const preparePairingRegistration = Effect.fn(
+  "clientRuntime.connection.onboarding.preparePairingRegistration",
+)(
+  function* (
+    input: PairingConnectionInput,
+    entries: ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>,
+    alreadyReached?: Effect.Success<ReturnType<typeof reachPairingTarget>>,
+  ) {
+    const presentation = yield* ClientCapabilities.ClientPresentation;
+    const { target, reached } = alreadyReached ?? (yield* reachPairingTarget(input, entries));
     const { descriptor } = reached;
     const registrationHttpBaseUrl =
       reached.source === "hint" ? reached.httpBaseUrl : target.httpBaseUrl;
@@ -266,13 +306,111 @@ const refreshReachedRouteCredential = Effect.fn(
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
 );
 
-const registerPairingConnection = Effect.fn(
-  "clientRuntime.connection.onboarding.registerPairingConnection",
-)(function* (input: PairingConnectionInput) {
+/**
+ * Saves the computer that let this app into its fleet, switched on. One the user already paired
+ * by hand keeps its own access, and takes the new session only where its host refuses the old one.
+ */
+const saveInviter = Effect.fn("clientRuntime.connection.onboarding.saveInviter")(function* (
+  enrollment: FleetEnrollment,
+  { target, reached }: Effect.Success<ReturnType<typeof reachPairingTarget>>,
+) {
+  const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+  const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
+  const { environmentId, enrollmentId } = enrollment.host;
+  const { descriptor, httpBaseUrl } = reached;
+  const credential =
+    enrollment.token === undefined
+      ? undefined
+      : new BearerConnectionCredential({ token: enrollment.token });
+  const saved = (yield* SubscriptionRef.get(registry.entries)).get(environmentId);
+  const manual =
+    saved === undefined ? undefined : connectionRoutes(saved).find((route) => !isFleetRoute(route));
+  if (saved !== undefined && manual !== undefined) {
+    const route = routesAt(saved, httpBaseUrl).find(
+      ({ target }) => target._tag === "BearerConnectionTarget",
+    );
+    const profile = route === undefined ? undefined : Option.getOrUndefined(route.profile);
+    if (credential !== undefined && profile?._tag === "BearerConnectionProfile") {
+      const connectionId = profile.connectionId;
+      yield* refreshReachedRouteCredential(
+        new BearerConnectionRegistration({
+          target: new BearerConnectionTarget({
+            environmentId,
+            label: saved.target.label,
+            connectionId: fleetConnectionId(enrollmentId),
+          }),
+          profile: new BearerConnectionProfile({ ...profile, connectionId }),
+          credential,
+        }),
+        httpBaseUrl,
+      );
+    }
+  } else {
+    const connectionId = fleetConnectionId(enrollmentId);
+    if (credential !== undefined) yield* credentials.put(connectionId, credential);
+    const irohRelayUrls =
+      advertisedIrohRelayUrls(httpBaseUrl, descriptor) ??
+      (httpBaseUrl === target.httpBaseUrl ? target.irohRelayUrls : undefined);
+    yield* registry.placeFleetComputer({
+      environmentId,
+      fleetId: enrollment.fleetId,
+      enrollmentId,
+      pairedInClear: enrollment.pairedInClear,
+      pairedAt: { httpBaseUrl, label: descriptor.label, irohRelayUrls },
+    });
+  }
+  yield* registry.setCompatibility(environmentId, null);
+  yield* registry
+    .setEnabled(environmentId, true)
+    .pipe(Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.void }));
+  yield* registry.retryNow(environmentId);
+});
+
+const pairConnection = Effect.fn("clientRuntime.connection.onboarding.pairConnection")(function* (
+  input: PairingConnectionInput,
+) {
+  const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+  const entries = yield* SubscriptionRef.get(registry.entries);
+  const target = yield* reachPairingTarget(input, entries);
+  const { credential, fleet } = target.target;
+  const fleets = Option.getOrUndefined(yield* Effect.serviceOption(FleetClient));
+  const use =
+    fleets === undefined
+      ? ({ _tag: "Ordinary" } as const)
+      : yield* fleets.readInvitation(target.reached, {
+          credential,
+          fleetId: fleet?.fleetId,
+          typed: (input.pairingUrl?.trim() ?? "") === "",
+        });
+  let fallback = use._tag === "Ordinary" ? use.fallback : undefined;
+  if (fleets !== undefined && use._tag === "Fleet") {
+    const compatibilityError = orchestrationProtocolCompatibilityError(target.reached.descriptor);
+    if (compatibilityError !== null && compatibilityError.serverUpdateRequired !== true) {
+      return yield* compatibilityError;
+    }
+    const enrollment = yield* fleets.enroll(target.reached, { credential, fleetId: use.fleetId });
+    if (enrollment !== null) {
+      yield* saveInviter(enrollment, target);
+      return {
+        environmentId: enrollment.host.environmentId,
+        fleet: { _tag: "joined", fleetId: use.fleetId },
+      } satisfies PairingOutcome;
+    }
+    fallback = "app-key-unavailable";
+  }
+  const environmentId = yield* registerSingleComputer(input, entries, target);
+  return {
+    environmentId,
+    ...(fallback === undefined ? {} : { fleet: { _tag: "single-computer", reason: fallback } }),
+  } satisfies PairingOutcome;
+});
+
+const registerSingleComputer = Effect.fn(
+  "clientRuntime.connection.onboarding.registerSingleComputer",
+)(function* (...prepare: Parameters<typeof preparePairingRegistration>) {
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
   const { registration, reachedHttpBaseUrl, knownAddressOnly } = yield* preparePairingRegistration(
-    input,
-    yield* SubscriptionRef.get(registry.entries),
+    ...prepare,
   );
   yield* refreshReachedRouteCredential(registration, reachedHttpBaseUrl);
   if (!(yield* registry.register(registration, { knownAddressOnly }))) {
@@ -480,18 +618,26 @@ export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const ssh = yield* ClientCapabilities.SshEnvironmentGateway;
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
+  const fleets = yield* Effect.serviceOption(FleetClient);
+
+  const pair: ConnectionOnboarding["Service"]["pair"] = Effect.fnUntraced(
+    function* (input) {
+      return yield* pairConnection(input);
+    },
+    Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
+    Effect.provideService(ClientCapabilities.ClientPresentation, presentation),
+    Effect.provideService(HttpClient.HttpClient, httpClient),
+    Effect.provideService(ConnectionCredentialStore.ConnectionCredentialStore, credentials),
+    (effect) =>
+      Option.isSome(fleets) ? Effect.provideService(effect, FleetClient, fleets.value) : effect,
+  );
 
   // Provisioning retains the delegated onboarding operation spans.
   return ConnectionOnboarding.of({
-    registerPairing: Effect.fnUntraced(
-      function* (input) {
-        return yield* registerPairingConnection(input);
-      },
-      Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
-      Effect.provideService(ClientCapabilities.ClientPresentation, presentation),
-      Effect.provideService(HttpClient.HttpClient, httpClient),
-      Effect.provideService(ConnectionCredentialStore.ConnectionCredentialStore, credentials),
-    ),
+    pair,
+    registerPairing: Effect.fnUntraced(function* (input) {
+      return (yield* pair(input)).environmentId;
+    }),
     registerSsh: Effect.fnUntraced(
       function* (input) {
         return yield* registerSshConnection(input);

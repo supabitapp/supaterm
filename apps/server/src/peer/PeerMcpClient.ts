@@ -1,7 +1,7 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { OrchestrationV2LinkedSender } from "@supaterm/contracts/orchestrationV2";
 import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
-import type { PeerLinkError } from "@supaterm/contracts/peerLink";
+import { PeerLink, type PeerLinkError } from "@supaterm/contracts/peerLink";
 import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -161,6 +161,20 @@ class PeerSessionNotStarted extends Schema.TaggedError<PeerSessionNotStarted>()(
   { cause: Schema.Defect() },
 ) {}
 
+/** The peer did not take the link's token, so the call never ran there. */
+class PeerTokenRefused extends Schema.TaggedError<PeerTokenRefused>()("PeerTokenRefused", {
+  link: PeerLink,
+}) {}
+
+const tokenRefused = ({ label, fleet }: PeerLink) =>
+  new OrchestratorMcpFailure({
+    code: "capability_denied",
+    message:
+      fleet === true
+        ? `${label} ended this environment's fleet session, so the call did not run there. Retry once to start a new session; if it fails again, tell the user.`
+        : "The linked environment no longer accepts this link. It may have been revoked there; link it again.",
+  });
+
 class PeerGatewayError extends Schema.TaggedError<PeerGatewayError>()("PeerGatewayError", {
   status: Schema.Number,
   toolRequestSent: Schema.Boolean,
@@ -177,7 +191,9 @@ export const fromLinkError = (error: PeerLinkError) =>
         code:
           error.reason === "unknown_link"
             ? "invalid_request"
-            : error.reason === "expired" || error.reason === "incompatible"
+            : error.reason === "expired" ||
+                error.reason === "incompatible" ||
+                error.reason === "pairing_rejected"
               ? "capability_denied"
               : "orchestration_error",
         message: error.message,
@@ -264,13 +280,11 @@ const make = Effect.gen(function* () {
       if (initialized.status >= 500) {
         return yield* new PeerGatewayError({ status: initialized.status, toolRequestSent: false });
       }
+      if (initialized.status === 401) return yield* new PeerTokenRefused({ link });
       if (initialized.status !== 200 || sessionId === undefined) {
         return yield* new OrchestratorMcpFailure({
-          code: initialized.status === 401 ? "capability_denied" : "orchestration_error",
-          message:
-            initialized.status === 401
-              ? "The linked environment no longer accepts this link. It may have been revoked there; link it again."
-              : `The linked environment refused to start an MCP session (HTTP ${initialized.status}).`,
+          code: "orchestration_error",
+          message: `The linked environment refused to start an MCP session (HTTP ${initialized.status}).`,
         });
       }
       yield* recordLinkExpiry(link, initialized.headers);
@@ -378,13 +392,7 @@ const make = Effect.gen(function* () {
         yield* Ref.update(sessions, (current) => new Map(current).set(sessionKey, renewed));
         response = yield* callOnce(renewed);
       }
-      if (response.status === 401) {
-        return yield* new OrchestratorMcpFailure({
-          code: "capability_denied",
-          message:
-            "The linked environment no longer accepts this link. It may have been revoked there; link it again.",
-        });
-      }
+      if (response.status === 401) return yield* new PeerTokenRefused({ link: resolved.link });
       if (response.status === 403) return yield* linkedEnvironmentsOffThere;
       if (response.status >= 500) {
         return yield* new PeerGatewayError({ status: response.status, toolRequestSent: true });
@@ -458,6 +466,16 @@ const make = Effect.gen(function* () {
               onSome: (link) => links.recordOutcome(link, { error }),
             });
           return effect.pipe(
+            Effect.catchTags({
+              PeerTokenRefused: ({ link }) =>
+                links.refused(link).pipe(
+                  Effect.flatMap((replaceable) =>
+                    // Work bound to the session that ended is not sent again under another.
+                    replaceable && input.linkedAt === undefined ? effect : tokenRefused(link),
+                  ),
+                ),
+            }),
+            Effect.catchTags({ PeerTokenRefused: ({ link }) => tokenRefused(link) }),
             Effect.tapError((error) =>
               error._tag === "HttpClientError" ||
               error._tag === "PeerSessionNotStarted" ||

@@ -146,9 +146,13 @@ export function LinkedEnvironmentsList(props: {
   const open = (link: PeerLinkSummary, status: string) =>
     Dialog.alert(
       linkLabel(link),
-      [`${linkAccessLabel(link.access, m)} · ${status}`, ...peerLinkAddresses(link)].join("\n"),
       [
-        ...(canLink
+        ...(link.fleet === true ? [gt`Through the fleet`] : []),
+        `${linkAccessLabel(link.access, m)} · ${status}`,
+        ...peerLinkAddresses(link),
+      ].join("\n"),
+      [
+        ...(canLink && link.fleet !== true
           ? [
               {
                 text: gt`Link again`,
@@ -156,7 +160,7 @@ export function LinkedEnvironmentsList(props: {
               },
             ]
           : []),
-        ...(canUnlink
+        ...(canUnlink && link.fleet !== true
           ? [
               {
                 text: gt`Forget`,
@@ -233,12 +237,14 @@ export function LinkedEnvironmentsList(props: {
         const { link } = item;
         const health = peerLinkHealth(link, now);
         const status = peerLinkHealthText(health, m);
+        const through = link.fleet === true ? gt`Through the fleet` : null;
+        const offline = gt({ context: "connection status" })`Offline`;
         const summary =
           health.kind === "unreachable"
-            ? { description: gt({ context: "connection status" })`Offline` }
-            : health.kind === "reachable" && health.expiresInDays === null
-              ? { description: status }
-              : { problem: status };
+            ? { description: [through, offline].filter(Boolean).join(" · ") }
+            : health.kind === "reachable" && (through !== null || health.expiresInDays === null)
+              ? { description: through ?? status }
+              : { description: through ?? undefined, problem: status };
         const busy = busyLinks.has(link.environmentId);
         const automatic = link.automaticThreadMoves === true;
         const label = linkLabel(link);

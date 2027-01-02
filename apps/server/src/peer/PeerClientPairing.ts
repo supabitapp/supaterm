@@ -173,7 +173,8 @@ const make = Effect.gen(function* () {
     input: { readonly environmentId: PeerLinkClientPairingInput["environmentId"] },
     sessionId: AuthSessionId,
     payload: (clientLabel: string) => PeerLinkClientPairingRequest,
-  ) {
+    renew = true,
+  ): Effect.fn.Return<PeerLinkClientPairingResult, PeerLinkError> {
     if (links.disabled !== undefined) {
       return yield* new PeerLinkError({ reason: "disabled", message: links.disabled });
     }
@@ -238,6 +239,11 @@ const make = Effect.gen(function* () {
         Effect.catchTags({
           HttpClientError: () => Effect.succeed(unsupported("unreachable", peer.link.label)),
           TimeoutError: () => Effect.succeed(unsupported("unreachable", peer.link.label)),
+          EnvironmentAuthInvalidError: Effect.fnUntraced(function* (error) {
+            return renew && (yield* links.refused(peer.link))
+              ? yield* ask(input, sessionId, payload, false)
+              : yield* error;
+          }),
         }),
         Effect.orElseSucceed(() => unsupported("refused", peer.link.label)),
       );

@@ -13,6 +13,7 @@ import {
   ServerAuthSessionMethod,
 } from "@supaterm/contracts/auth";
 import { AuthSessionId } from "@supaterm/contracts/baseSchemas";
+import { FleetEnrollmentId } from "@supaterm/contracts/fleet";
 
 import {
   type AuthSessionRepositoryError,
@@ -41,6 +42,8 @@ export const AuthSessionRecord = Schema.Struct({
   expiresAt: Schema.DateTimeUtcFromString,
   lastConnectedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   revokedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
+  /** The fleet enrollment that stands behind the session. It ends when that one does. */
+  fleetEnrollmentId: Schema.NullOr(FleetEnrollmentId),
 });
 export type AuthSessionRecord = typeof AuthSessionRecord.Type;
 
@@ -52,6 +55,7 @@ export const CreateAuthSessionInput = Schema.Struct({
   client: AuthSessionClientMetadataRecord,
   issuedAt: Schema.DateTimeUtcFromString,
   expiresAt: Schema.DateTimeUtcFromString,
+  fleetEnrollmentId: Schema.optionalKey(FleetEnrollmentId),
 });
 export type CreateAuthSessionInput = typeof CreateAuthSessionInput.Type;
 
@@ -101,6 +105,11 @@ export const SetAuthSessionLastConnectedAtInput = Schema.Struct({
 });
 export type SetAuthSessionLastConnectedAtInput = typeof SetAuthSessionLastConnectedAtInput.Type;
 
+const FleetAuthSession = Schema.Struct({
+  sessionId: AuthSessionId,
+  fleetEnrollmentId: FleetEnrollmentId,
+});
+
 export class AuthSessionRepository extends Context.Service<
   AuthSessionRepository,
   {
@@ -129,6 +138,11 @@ export class AuthSessionRepository extends Context.Service<
     readonly revokeAllExcept: (
       input: RevokeOtherAuthSessionsInput,
     ) => Effect.Effect<ReadonlyArray<AuthSessionId>, AuthSessionRepositoryError>;
+    /** Every unrevoked session that came from a fleet enrollment, expired ones included. */
+    readonly listFleet: Effect.Effect<
+      ReadonlyArray<typeof FleetAuthSession.Type>,
+      AuthSessionRepositoryError
+    >;
     readonly setLastConnectedAt: (
       input: SetAuthSessionLastConnectedAtInput,
     ) => Effect.Effect<void, AuthSessionRepositoryError>;
@@ -150,6 +164,7 @@ const AuthSessionDbRow = Schema.Struct({
   expiresAt: Schema.DateTimeUtcFromString,
   lastConnectedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   revokedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
+  fleetEnrollmentId: Schema.NullOr(FleetEnrollmentId),
 });
 
 const AuthSessionRawDbRow = Schema.Struct({
@@ -167,6 +182,7 @@ const AuthSessionRawDbRow = Schema.Struct({
   expiresAt: Schema.Unknown,
   lastConnectedAt: Schema.Unknown,
   revokedAt: Schema.Unknown,
+  fleetEnrollmentId: Schema.Unknown,
 });
 
 const decodeAuthSessionDbRow = Schema.decodeUnknownEffect(AuthSessionDbRow);
@@ -189,6 +205,7 @@ function toAuthSessionRecord(row: typeof AuthSessionDbRow.Type): AuthSessionReco
     expiresAt: row.expiresAt,
     lastConnectedAt: row.lastConnectedAt,
     revokedAt: row.revokedAt,
+    fleetEnrollmentId: row.fleetEnrollmentId,
   };
 }
 
@@ -229,7 +246,8 @@ export const make = Effect.gen(function* () {
           client_browser,
           issued_at,
           expires_at,
-          revoked_at
+          revoked_at,
+          fleet_enrollment_id
         )
         VALUES (
           ${input.sessionId},
@@ -244,7 +262,8 @@ export const make = Effect.gen(function* () {
           ${input.client.browser},
           ${input.issuedAt},
           ${input.expiresAt},
-          NULL
+          NULL,
+          ${input.fleetEnrollmentId ?? null}
         )
         ${ignoreExisting ? sql`ON CONFLICT(session_id) DO NOTHING` : sql``}
       `,
@@ -271,7 +290,8 @@ export const make = Effect.gen(function* () {
           issued_at AS "issuedAt",
           expires_at AS "expiresAt",
           last_connected_at AS "lastConnectedAt",
-          revoked_at AS "revokedAt"
+          revoked_at AS "revokedAt",
+          fleet_enrollment_id AS "fleetEnrollmentId"
         FROM auth_sessions
         WHERE session_id = ${sessionId}
       `,
@@ -315,7 +335,8 @@ export const make = Effect.gen(function* () {
           issued_at AS "issuedAt",
           expires_at AS "expiresAt",
           last_connected_at AS "lastConnectedAt",
-          revoked_at AS "revokedAt"
+          revoked_at AS "revokedAt",
+          fleet_enrollment_id AS "fleetEnrollmentId"
         FROM auth_sessions
         WHERE revoked_at IS NULL
           AND (expires_at > ${now} OR ${sql.in("session_id", connectedSessionIds)})
@@ -372,6 +393,17 @@ export const make = Effect.gen(function* () {
         WHERE session_id <> ${currentSessionId}
           AND revoked_at IS NULL
         RETURNING session_id AS "sessionId"
+      `,
+  });
+
+  const listFleetSessionRows = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: FleetAuthSession,
+    execute: () =>
+      sql`
+        SELECT session_id AS "sessionId", fleet_enrollment_id AS "fleetEnrollmentId"
+        FROM auth_sessions
+        WHERE fleet_enrollment_id IS NOT NULL AND revoked_at IS NULL
       `,
   });
 
@@ -529,6 +561,15 @@ export const make = Effect.gen(function* () {
     revoke,
     extend,
     revokeAllExcept,
+    listFleet: listFleetSessionRows().pipe(
+      NodeSqliteClient.readOnly,
+      Effect.mapError(
+        toPersistenceSqlOrDecodeError(
+          "AuthSessionRepository.listFleet:query",
+          "AuthSessionRepository.listFleet:decodeRows",
+        ),
+      ),
+    ),
     setLastConnectedAt,
   } satisfies AuthSessionRepository["Service"];
 });

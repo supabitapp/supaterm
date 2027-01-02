@@ -77,6 +77,8 @@ export const ConnectionFailureCause = Schema.Literals([
   "missing_credential",
   "different_install",
   "server_error",
+  /** A fleet computer's records do not let this app in yet. New records can. */
+  "fleet_pending",
 ]);
 export type ConnectionFailureCause = typeof ConnectionFailureCause.Type;
 

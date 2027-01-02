@@ -15,7 +15,10 @@ const state = vi.hoisted(() => ({
   navigate: vi.fn(async (): Promise<void> => undefined),
   openScratchProject: vi.fn(async () => null),
   confirm: vi.fn(async (_message: string) => true),
-  connectPairing: vi.fn(async (_input: { pairingUrl: string }) => ({ _tag: "Success" })),
+  connectPairing: vi.fn(async (_input: { pairingUrl: string }) => ({
+    _tag: "Success",
+    value: { environmentId: "paired" },
+  })),
   localEnvironmentDisabled: false,
 }));
 

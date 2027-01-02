@@ -12,9 +12,11 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { isPinnedSectionBoundary } from "../../hooks/useEnvironmentPin";
+import { fleetExitText, isFleetEntry } from "@supaterm/client-runtime/state/fleet";
 import { SettingsEmptyRow, SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
 import { useSearchableSetting } from "./settingsSearch";
+import { FleetSection } from "./FleetSettings";
 import { LinkedEnvironmentsSections } from "./LinkedEnvironmentsSettings";
 import { LoadBalancingSettings } from "./LoadBalancingSettings";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -174,8 +176,12 @@ export function EnvironmentsSettings() {
   };
 
   const handleRemoveSavedBackend = async (environment: EnvironmentPresentation) => {
+    const label = relayLabels.get(environment.environmentId) ?? environment.label;
+    const fleet = fleetExitText("remove-from-device", label, m);
     const confirmed = await requestConfirmDialog(
-      gt`Remove ${{ environment: relayLabels.get(environment.environmentId) ?? environment.label }} from this device?
+      isFleetEntry(environment.entry)
+        ? `${fleet.title}\n${fleet.description}`
+        : gt`Remove ${{ environment: label }} from this device?
 This forgets its pairing, credentials, and cached threads here. Switch it off instead to keep it saved.`,
       { variant: "destructive" },
     );
@@ -283,6 +289,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           </>
         )}
       </SettingsSection>
+      <FleetSection />
       {environmentsView === "list" ? <LinkedEnvironmentsSections /> : null}
       <LoadBalancingSettings environments={loadBalancingEnvironments} />
       {window.desktopBridge ? (

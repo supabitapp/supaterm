@@ -24,6 +24,11 @@ export const MCP_APPROVAL_SUBJECT_PREFIX = "mcp-approval:";
 export const PEER_LINK_PAIRING_SUBJECT_PREFIX = `${MCP_APPROVAL_SUBJECT_PREFIX}peer-link:`;
 export const PAIRING_LINK_SUBJECT_PREFIX = "pairing-link:";
 
+/** A computer's invitation to a fleet. Nothing but a fleet enrollment may spend one. */
+export const FLEET_COMPUTER_SUBJECT_PREFIX = "fleet-computer:";
+/** An app's invitation to a fleet. An app that knows no fleets pairs with this computer alone. */
+export const FLEET_APP_SUBJECT_PREFIX = `${PAIRING_LINK_SUBJECT_PREFIX}fleet-app:`;
+
 export const isPairingLinkSubject = (subject: string) =>
   subject === "one-time-token" || subject.startsWith(PAIRING_LINK_SUBJECT_PREFIX);
 
@@ -186,7 +191,10 @@ export const make = Effect.gen(function* () {
           AND consumed_at IS NULL
           AND expires_at > ${now}
           AND (
-            subject NOT LIKE ${`${MCP_APPROVAL_SUBJECT_PREFIX}%`}
+            (
+              subject NOT LIKE ${`${MCP_APPROVAL_SUBJECT_PREFIX}%`}
+              AND subject NOT LIKE ${`${FLEET_COMPUTER_SUBJECT_PREFIX}%`}
+            )
             OR subject = ${allowedSubject ?? null}
           )
           AND (${requestedScopes === undefined ? 1 : 0} OR EXISTS (

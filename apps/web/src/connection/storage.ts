@@ -624,6 +624,28 @@ function makeCatalogBackend(database: DatabaseHandle): ConnectionCatalogBackend 
   };
 }
 
+/**
+ * Values kept beside the browser's saved credentials, each under its own key. The database opens
+ * at the first read or edit. An edit that returns what it was given writes nothing.
+ */
+export const makeCatalogStoreEntries = Effect.fn("web.connectionStorage.makeCatalogStoreEntries")(
+  function* () {
+    const { handle } = yield* Effect.acquireRelease(makeDatabaseHandle(), (owned) => owned.close);
+    return (key: "app-key" | "fleet") => ({
+      read: readDatabaseValue(handle, CATALOG_STORE_NAME, key),
+      modify: (edit: (stored: unknown) => string | null) =>
+        withDatabase(handle, (opened) =>
+          modifyDatabaseValueOnConnection(opened, CATALOG_STORE_NAME, key, (stored, store) => {
+            const next = edit(stored);
+            if (next === null) store.delete(key);
+            else if (next !== stored) store.put(next, key);
+            return next;
+          }),
+        ),
+    });
+  },
+);
+
 export const makeCatalogStore = (backend: ConnectionCatalogBackend) =>
   makeConnectionCatalogStore(backend, {
     reloadBeforeUpdate: true,

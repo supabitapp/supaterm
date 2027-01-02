@@ -8,6 +8,7 @@ import {
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
 import { parseUrl, readPlainHttpUrl } from "@supaterm/shared/url";
+import { FleetEnrollmentId } from "@supaterm/contracts/fleet";
 import type { DesktopSshEnvironmentTarget } from "@supaterm/contracts/ipc";
 import {
   MAX_IROH_DIRECT_ADDRS,
@@ -21,11 +22,13 @@ import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress, isRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import {
   BearerConnectionProfile,
   type ConnectionCatalogEntry,
   type ConnectionRoute,
+  type FleetRouteDetails,
 } from "./catalog.ts";
 import {
   BearerConnectionTarget,
@@ -198,7 +201,7 @@ function onlyEnvironmentAt(
   return others.length === 0 ? owner : undefined;
 }
 
-const isTailnetAddress = (hostname: string) =>
+export const isTailnetAddress = (hostname: string) =>
   isTailnetHost(hostname) || isSharedAddressSpaceHost(hostname);
 
 function labelledTailscale(route: ConnectionRoute): boolean {
@@ -628,6 +631,7 @@ function plainHttpAllowed(
 ): boolean {
   const paired = credentialRoute(routes, credentialId);
   if (paired === undefined) return false;
+  if (isFleetRoute(paired)) return tailnet || fleetRouteDetails(routes)?.pairedInClear === true;
   const kind = connectionRouteKind(paired);
   if (kind === "relay") return false;
   return (
@@ -653,7 +657,9 @@ export function sendsTokenInClear(
   if (!profile.httpBaseUrl.startsWith("http:")) return false;
   const routeId = connectionRouteId(route.target);
   const credentialId = credentialConnectionId(routeId);
-  if (credentialId === routeId) return false;
+  if (isFleetRoute(route)) {
+    if (connectionRouteKind(route) === "loopback") return false;
+  } else if (credentialId === routeId) return false;
   const tailnet = tailscale ?? (labelledTailscale(route) && isTailnetUrl(profile.httpBaseUrl));
   return !plainHttpAllowed(routes, credentialId, tailnet);
 }
@@ -721,7 +727,7 @@ function withNetwork(route: ConnectionRoute, tailscale: boolean): ConnectionRout
   };
 }
 
-function learnedConnectionId(
+export function learnedConnectionId(
   environmentId: string,
   origin: string,
   sharedCredential: string,
@@ -736,6 +742,36 @@ export function credentialConnectionId(connectionId: string): string {
     : connectionId;
 }
 
+const FLEET_CONNECTION_PREFIX = "fleet:";
+
+/** The route a fleet computer's session is kept under. Its other addresses are learned from it. */
+export const fleetConnectionId = (enrollmentId: FleetEnrollmentId): string =>
+  `${FLEET_CONNECTION_PREFIX}${enrollmentId}`;
+
+const isEnrollmentId = Schema.is(FleetEnrollmentId);
+
+/** The computer whose fleet session a route uses, or undefined for a route the user paired. */
+export function fleetEnrollmentOf(connectionId: string): FleetEnrollmentId | undefined {
+  const credentialId = credentialConnectionId(connectionId);
+  const enrollmentId = credentialId.slice(FLEET_CONNECTION_PREFIX.length);
+  return credentialId.startsWith(FLEET_CONNECTION_PREFIX) && isEnrollmentId(enrollmentId)
+    ? enrollmentId
+    : undefined;
+}
+
+export const isFleetRoute = (route: ConnectionRoute): boolean =>
+  fleetEnrollmentOf(connectionRouteId(route.target)) !== undefined;
+
+export function fleetRouteDetails(
+  routes: ReadonlyArray<ConnectionRoute>,
+): FleetRouteDetails | undefined {
+  for (const route of routes) {
+    const profile = Option.getOrNull(route.profile);
+    if (profile?._tag === "BearerConnectionProfile" && profile.fleet) return profile.fleet;
+  }
+  return undefined;
+}
+
 export function isLearned(route: ConnectionRoute): boolean {
   const profile = Option.getOrNull(route.profile);
   return profile?._tag === "BearerConnectionProfile" && profile.learned === true;
@@ -746,6 +782,7 @@ export const typedAddressRoute = (entry: ConnectionCatalogEntry): ConnectionRout
     (route) =>
       route.target._tag === "BearerConnectionTarget" &&
       !isLearned(route) &&
+      !isFleetRoute(route) &&
       connectionRouteKind(route) !== "relay",
   );
 

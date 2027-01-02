@@ -60,6 +60,7 @@ import { type DesktopWslState, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@supaterm/co
 import type { Project } from "@supaterm/contracts/project";
 import { resolveEnvironmentMachineKind } from "@supaterm/contracts/server";
 import { SourceControlProviderKind } from "@supaterm/contracts/sourceControl";
+import { turnsOnWhenOpened } from "@supaterm/client-runtime/state/fleet";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import {
   deriveLogicalProjectKeyFromSettings,
@@ -174,9 +175,11 @@ import { reportProjectFailure, useProjectPin } from "../hooks/useProjectGroupUpd
 import {
   readEnvironmentProviders,
   useEnvironmentProviders,
+  readEnvironment,
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "../state/environments";
+import { connectFleetComputer } from "../state/fleet";
 import {
   useThreadHasSubagents,
   useProjects,
@@ -956,7 +959,11 @@ function OpenCommandPaletteDialog(props: {
   };
   const addProjectEnvironmentOptions = (() => {
     const options = environments
-      .filter((environment) => canCreateProjectInEnvironment(environment.connection.phase))
+      .filter(
+        (environment) =>
+          canCreateProjectInEnvironment(environment.connection.phase) ||
+          turnsOnWhenOpened(environment.entry),
+      )
       .map((environment): AddProjectEnvironmentOption => {
         const isPrimary = environment.entry.target._tag === "PrimaryConnectionTarget";
         return {
@@ -973,7 +980,10 @@ function OpenCommandPaletteDialog(props: {
           pinned: environment.pinned,
           machine: resolveEnvironmentMachineKind(environment.serverConfig),
           isConnected: canCreateProjectInEnvironment(environment.connection.phase),
-          status: connectionStatusText(environment.connection, messages),
+          turnsOn: turnsOnWhenOpened(environment.entry),
+          status: turnsOnWhenOpened(environment.entry)
+            ? gt`Ready to turn on`
+            : connectionStatusText(environment.connection, messages),
         };
       });
 
@@ -1545,7 +1555,7 @@ function OpenCommandPaletteDialog(props: {
   };
 
   const startAddProjectSourceSelection = (environmentId: EnvironmentId): void => {
-    const environment = environments.find((candidate) => candidate.environmentId === environmentId);
+    const environment = readEnvironment(environmentId);
     if (!canCreateProjectInEnvironment(environment?.connection.phase)) {
       toastManager.add(
         stackedThreadToast({
@@ -1572,6 +1582,8 @@ function OpenCommandPaletteDialog(props: {
     });
   };
 
+  const startAddProjectSourceSelectionStable = useStableCallback(startAddProjectSourceSelection);
+
   const buildEnvironmentItem = (
     option: AddProjectEnvironmentOption,
     value: string,
@@ -1586,7 +1598,7 @@ function OpenCommandPaletteDialog(props: {
         ? gt`This device`
         : option.environmentId
       : option.status,
-    disabled: !option.isConnected,
+    disabled: !option.isConnected && !option.turnsOn,
     icon: <EnvironmentMachineIcon kind={option.machine} className={ITEM_ICON_CLASS} />,
     pin: {
       name: option.label,
@@ -1595,6 +1607,17 @@ function OpenCommandPaletteDialog(props: {
     },
     keepOpen: true,
     run: async () => {
+      if (option.turnsOn) {
+        const progress = toastManager.add({
+          type: "loading",
+          title: gt`Connecting to ${{ computer: option.label }}…`,
+          timeout: 0,
+        });
+        await connectFleetComputer(option.environmentId);
+        // `run` reads what the palette last rendered, which has to include the new connection.
+        await new Promise(requestAnimationFrame);
+        toastManager.close(progress);
+      }
       run(option.environmentId);
     },
   });
@@ -1607,7 +1630,7 @@ function OpenCommandPaletteDialog(props: {
     buildEnvironmentItem(
       option,
       `action:add-project:environment:${option.environmentId}`,
-      startAddProjectSourceSelection,
+      startAddProjectSourceSelectionStable,
     ),
   );
   const newProjectEnvironmentOptions = orderedAddProjectEnvironmentOptions.filter(

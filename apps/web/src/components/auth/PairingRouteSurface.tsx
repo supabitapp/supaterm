@@ -4,13 +4,17 @@ import type { AuthSessionState } from "@supaterm/contracts/auth";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
+import type { PairingFleetOutcome } from "@supaterm/client-runtime/connection";
+import { fleetConsentText } from "@supaterm/client-runtime/state/fleet";
 import { connectPairing } from "../../connection/onboarding";
 import {
   peekPairingTokenFromUrl,
   stripPairingTokenFromUrl,
   submitServerAuthCredential,
 } from "../../environments/primary";
+import { rememberFleetPairing } from "../../fleetPairing";
 import { readHostedPairingRequest } from "../../hostedPairing";
+import { PairingFleetText } from "../PairingFleetText";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import { QrCode } from "@supaterm/shared/qrCode";
 import { Button, InlineButton } from "../ui/button";
@@ -67,6 +71,7 @@ export function PairingRouteSurface({
       setErrorMessage(submitError);
       return;
     }
+    if (pairingUrl !== undefined) rememberFleetPairing(pairingUrl);
 
     startTransition(() => {
       onAuthenticated();
@@ -156,6 +161,15 @@ export function HostedPairingRouteSurface() {
     reportFailure: false,
   });
   const [request] = useState(readHostedPairingRequest);
+  const [joinsFleet] = useState(() => {
+    if (!request) return false;
+    try {
+      const { fleet } = resolveRemotePairingTarget({ pairingUrl: request.pairingUrl });
+      return fleet?.kind === "app";
+    } catch {
+      return false;
+    }
+  });
   // The origin shows the scheme along with the host.
   const [origin] = useState(() => {
     if (!request) return null;
@@ -190,6 +204,7 @@ export function HostedPairingRouteSurface() {
         : m(msg("This pairing link is missing its backend host or token.")),
   );
   const [canRetry, setCanRetry] = useState(false);
+  const [fleet, setFleet] = useState<PairingFleetOutcome>();
   // Nothing is sent to the link's host until the user confirms.
   // The token stays in the URL until then: the root route picks this page from it.
   const tokenSubmittedRef = useRef(false);
@@ -222,6 +237,7 @@ export function HostedPairingRouteSurface() {
     });
     if (result._tag === "Success") {
       setStatus("paired");
+      setFleet(result.value.fleet);
       setMessage(
         gt`${{ environment: request.label || "The environment" }} is saved in this browser.`,
       );
@@ -261,6 +277,15 @@ export function HostedPairingRouteSurface() {
           </T>
         </div>
       ) : null}
+
+      {joinsFleet && status === "confirm" ? (
+        <p className="mt-4 text-sm text-pretty">{fleetConsentText("app", m)}</p>
+      ) : null}
+      {fleet === undefined ? null : (
+        <p className="mt-4 text-sm text-pretty text-muted-foreground" role="status">
+          <PairingFleetText outcome={fleet} />
+        </p>
+      )}
 
       {request && status === "confirm" ? (
         <div className="mt-4 flex items-center gap-4">

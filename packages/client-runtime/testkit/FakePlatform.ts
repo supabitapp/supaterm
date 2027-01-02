@@ -7,6 +7,7 @@ import type {
   OrchestrationV2ThreadDetailSnapshot,
 } from "@supaterm/contracts/orchestrationV2";
 import type { ServerConfig } from "@supaterm/contracts/server";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -103,6 +104,7 @@ export interface InMemoryStorage {
   beforeLoadQuery?:
     | ((environmentId: EnvironmentId, key: string) => Effect.Effect<void>)
     | undefined;
+  afterSaveShell?: (environmentId: EnvironmentId) => void;
   beforeSaveShell?:
     | ((
         environmentId: EnvironmentId,
@@ -340,6 +342,7 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
                 ...snapshot,
                 ...(origin === undefined ? {} : { origin }),
               });
+              storage.afterSaveShell?.(environmentId);
             },
           ),
           loadThread: Effect.fn("InMemoryCacheStore.loadThread")(
@@ -495,6 +498,7 @@ export interface FakePlatform {
     | ClientCapabilities.PrimaryEnvironmentAuth
     | ClientCapabilities.ClientPresentation
     | ClientCapabilities.SshEnvironmentGateway
+    | SecureRandom.SecureRandom
     | Persistence.ConnectionTargetStore
     | Persistence.ConnectionRegistrationStore
     | Persistence.EnvironmentCacheStore
@@ -568,6 +572,7 @@ export const makeFakePlatform = Effect.fn("ClientTestkit.makeFakePlatform")(func
   const makeLayer: FakePlatform["makeLayer"] = () =>
     Layer.mergeAll(
       storage.makeLayer(),
+      SecureRandom.layerWebCrypto,
       Connectivity.layer({
         status: SubscriptionRef.get(networkRef),
         changes: Stream.fromPubSub(connectivityEvents).pipe(

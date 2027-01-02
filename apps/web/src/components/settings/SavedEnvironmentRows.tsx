@@ -19,6 +19,7 @@ import {
   connectionStatusTitle,
   environmentMcpUrl,
 } from "@supaterm/client-runtime/connection";
+import { isFleetEntry, turnsOnWhenOpened } from "@supaterm/client-runtime/state/fleet";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { cn } from "../../lib/utils";
 import { SettingsRow } from "./settingsLayout";
@@ -42,6 +43,7 @@ import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/men
 import { SettingsSwitch } from "./SettingsSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Badge } from "../ui/badge";
 import { Button, InlineButton } from "../ui/button";
 import {
   resolveServerConfigVersionMismatch,
@@ -75,6 +77,7 @@ export function savedBackendStatus(environment: EnvironmentPresentation): {
   readonly text: string | Msg;
   readonly tone: "muted" | "error";
 } {
+  if (turnsOnWhenOpened(environment.entry)) return { text: msg("Ready to turn on"), tone: "muted" };
   if (!environment.entry.enabled && environment.connection.phase !== "unsupported")
     return { text: msg({ context: "environment switched off" })`Off`, tone: "muted" };
   const { connection } = environment;
@@ -243,26 +246,33 @@ export function SavedBackendListRow({
       kind={machineKind}
       label={displayLabel}
       stackOnNarrow
-      dimmed={!enabled}
+      dimmed={!enabled && !turnsOnWhenOpened(environment.entry)}
       status={
-        <Popover handle={statusPopover}>
-          <PopoverTrigger render={<InlineButton tone="muted" />}>
-            <span
-              className={cn(
-                "text-xs font-normal",
-                !resumingServerUpdate && status.tone === "error" && "text-destructive",
-              )}
-            >
-              {resumingServerUpdate ? gt`Restarting` : messages(status.text)}
-            </span>
-          </PopoverTrigger>
-          <PopoverPopup side="bottom" align="start">
-            <div className="max-w-80 text-xs wrap-anywhere">
-              {path ? <RelayPath {...path} details /> : transport}
-              <p className="text-muted-foreground whitespace-pre-wrap">{statusTooltip}</p>
-            </div>
-          </PopoverPopup>
-        </Popover>
+        <>
+          {isFleetEntry(environment.entry) ? (
+            <Badge variant="outline" size="sm">
+              <T context="mark on a computer that is reached through the user's fleet">Fleet</T>
+            </Badge>
+          ) : null}
+          <Popover handle={statusPopover}>
+            <PopoverTrigger render={<InlineButton tone="muted" />}>
+              <span
+                className={cn(
+                  "text-xs font-normal",
+                  !resumingServerUpdate && status.tone === "error" && "text-destructive",
+                )}
+              >
+                {resumingServerUpdate ? gt`Restarting` : messages(status.text)}
+              </span>
+            </PopoverTrigger>
+            <PopoverPopup side="bottom" align="start">
+              <div className="max-w-80 text-xs wrap-anywhere">
+                {path ? <RelayPath {...path} details /> : transport}
+                <p className="text-muted-foreground whitespace-pre-wrap">{statusTooltip}</p>
+              </div>
+            </PopoverPopup>
+          </Popover>
+        </>
       }
       subtitle={
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">

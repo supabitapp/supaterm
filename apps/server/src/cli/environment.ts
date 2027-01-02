@@ -299,7 +299,9 @@ const environmentLinkCommand = Command.make("link", {
 );
 
 const environmentListCommand = Command.make("list", { ...authLocationFlags, json: jsonFlag }).pipe(
-  Command.withDescription("List linked environments and check which ones answer."),
+  Command.withDescription(
+    "Check environments linked by hand. Use supaterm fleet list for fleet members.",
+  ),
   Command.withHandler((flags) =>
     runWithPeerLinks(
       flags,

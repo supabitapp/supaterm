@@ -222,6 +222,12 @@ const CLEARED_TABLES: ReadonlyArray<string> = [
   "auth_sessions",
   "auth_pairing_links",
   "peer_environment_links",
+  "fleet_memberships",
+  "fleet_items",
+  "fleet_waiting_items",
+  "fleet_redemptions",
+  "fleet_access_denials",
+  "fleet_peer_grants",
 ];
 
 const TRIGGER_MAINTAINED_TABLES = new Set([

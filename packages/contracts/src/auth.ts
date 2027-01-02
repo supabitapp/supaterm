@@ -305,6 +305,8 @@ export const AuthClientSession = Schema.Struct({
   lastConnectedAt: Schema.NullOr(Schema.DateTimeUtc),
   connected: Schema.Boolean,
   current: Schema.Boolean,
+  /** The fleet enrollment (`FleetEnrollmentId`) this session came from. */
+  fleetEnrollmentId: Schema.optionalKey(Schema.String),
 });
 export type AuthClientSession = typeof AuthClientSession.Type;
 

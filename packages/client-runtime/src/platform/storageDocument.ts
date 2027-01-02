@@ -13,7 +13,7 @@ import {
   PersistedConnectionTarget,
   SshConnectionTarget,
 } from "../connection/model.ts";
-import { connectionRouteId } from "../connection/routes.ts";
+import { connectionRouteId, fleetEnrollmentOf } from "../connection/routes.ts";
 
 export const StoredConnectionCredential = Schema.Struct({
   connectionId: Schema.String,
@@ -135,6 +135,16 @@ export function setRoutesInCatalog(
       saved.profiles,
     ),
     targets: [...others.slice(0, insertAt), ...routes, ...others.slice(insertAt)],
+    // Decided here because another tab may have saved it, and its user's choice, in the meantime.
+    ...(firstIndex === -1 &&
+    routes.some((target) => fleetEnrollmentOf(connectionRouteId(target)) !== undefined)
+      ? {
+          disabledEnvironmentIds: [
+            ...saved.disabledEnvironmentIds.filter((id) => id !== environmentId),
+            environmentId,
+          ],
+        }
+      : {}),
     ...(lastConnectedRoutes === undefined ? {} : { lastConnectedRoutes }),
   };
   return preferredRouteId === undefined

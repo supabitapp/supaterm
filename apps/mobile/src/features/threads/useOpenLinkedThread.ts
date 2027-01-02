@@ -1,8 +1,9 @@
 import { StackActions, useNavigation, useRoute, type Route } from "@react-navigation/native";
 import { use } from "react";
-import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentId, type ThreadId } from "@supaterm/contracts/baseSchemas";
 
 import { linkedThreadStep } from "../../lib/android-workspace-navigation";
+import { turnOnFleetComputer } from "../../state/fleet";
 import { linkedThreadRouteParams } from "./linkedThreadRoute";
 import {
   ThreadInspectorNavigationContext,
@@ -16,6 +17,7 @@ export function useOpenLinkedThread() {
   const openInspector = useOpenThreadInspector();
   const openInInspector = use(ThreadInspectorNavigationContext);
   return (target: { readonly environmentId: string; readonly threadId: string }) => {
+    turnOnFleetComputer(EnvironmentId.make(target.environmentId));
     if (openInInspector) {
       openInInspector({ type: "thread", ...target });
       return;

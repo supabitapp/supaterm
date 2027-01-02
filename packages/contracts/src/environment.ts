@@ -177,6 +177,10 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   peerLinks: Schema.optionalKey(Schema.Boolean),
   /** Server streams `peerLinks.subscribeChanges`. */
   peerLinkChanges: Schema.optionalKey(Schema.Boolean),
+  /** Computers can join this one's fleet, and its agents can work on the fleet's computers. */
+  fleetComputers: Schema.optionalKey(Schema.Boolean),
+  /** An app pairs once with a fleet and reaches every computer in it. */
+  fleetApps: Schema.optionalKey(Schema.Boolean),
   /** Thread shells carry `handoffBlocked`. Older servers hide held runs from the shell and never
       send it, so its absence there does not mean a move would be accepted. */
   threadHandoffBlocked: Schema.optionalKey(Schema.Boolean),

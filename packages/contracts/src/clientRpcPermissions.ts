@@ -12,6 +12,7 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
+  AuthStandardClientScopes,
   AuthTerminalOperateScope,
   type AuthEnvironmentScope,
   mcpClientScopes,
@@ -119,12 +120,36 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.peerLinksAnswerRequest]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksPairClient]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksPairLink]: AuthAccessWriteScope,
+  // A fleet lists and reaches every computer in it, so a limited client never learns of one.
+  [WS_METHODS.fleetSubscribe]: AuthAccessWriteScope,
+  [WS_METHODS.fleetExchange]: AuthAccessWriteScope,
+  [WS_METHODS.fleetCreate]: AuthAccessWriteScope,
+  [WS_METHODS.fleetInvite]: AuthAccessWriteScope,
+  [WS_METHODS.fleetPreviewInvitation]: AuthAccessWriteScope,
+  [WS_METHODS.fleetJoin]: AuthAccessWriteScope,
+  [WS_METHODS.fleetLeave]: AuthAccessWriteScope,
+  [WS_METHODS.fleetForget]: AuthAccessWriteScope,
+  [WS_METHODS.fleetRemove]: AuthAccessWriteScope,
+  [WS_METHODS.fleetAllow]: AuthAccessWriteScope,
   [WS_METHODS.threadHandoffStart]: AuthOrchestrationOperateScope,
   [WS_METHODS.threadHandoffCancel]: AuthOrchestrationOperateScope,
   [WS_METHODS.threadHandoffAdopt]: AuthOrchestrationOperateScope,
   [WS_METHODS.captainsMoveLinkedThread]: AuthOrchestrationOperateScope,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
+
+const FLEET_METHODS: ReadonlySet<string> = new Set([
+  WS_METHODS.fleetSubscribe,
+  WS_METHODS.fleetExchange,
+  WS_METHODS.fleetCreate,
+  WS_METHODS.fleetInvite,
+  WS_METHODS.fleetPreviewInvitation,
+  WS_METHODS.fleetJoin,
+  WS_METHODS.fleetLeave,
+  WS_METHODS.fleetForget,
+  WS_METHODS.fleetRemove,
+  WS_METHODS.fleetAllow,
+]);
 
 const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThreadInput);
 const isQuestionTimerCommand = Schema.is(
@@ -168,6 +193,8 @@ export function clientRpcRequiredScopes(
   // As pairing here, a code minted through a link never grants what the client lacks here.
   if (method === WS_METHODS.peerLinksPairLink && input !== undefined)
     return [AuthAccessWriteScope, ...mcpClientScopes(decodeLinkPairing(input).access)];
+  // Membership hands out full access here, and the fleet's list leads to full access elsewhere.
+  if (FLEET_METHODS.has(method)) return AuthStandardClientScopes;
   // A link hands out what it lets its guest do: reading the thread, or also driving it.
   if (method === WS_METHODS.guestShareCreate)
     return input !== undefined && decodeGuestShareCreate(input).access === "send"

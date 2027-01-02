@@ -43,6 +43,7 @@ import * as SidePulseEjectGuard from "./sidePulse/SidePulseEjectGuard.ts";
 import * as DesktopAppActivation from "./app/DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./app/DesktopAppIdentity.ts";
 import * as DesktopConnectionCatalogStore from "./app/DesktopConnectionCatalogStore.ts";
+import * as DesktopFleetKey from "./app/DesktopFleetKey.ts";
 import * as DesktopThreadNotifications from "./app/DesktopThreadNotifications.ts";
 import * as DesktopWebLinks from "./app/DesktopWebLinks.ts";
 import * as DesktopDeepLinks from "./app/DesktopDeepLinks.ts";
@@ -164,7 +165,9 @@ const layerDesktopFoundation = Layer.mergeAll(
   DesktopShutdown.layer,
   DesktopAppSettings.layer,
   DesktopClientSettings.layer,
-  DesktopConnectionCatalogStore.layer.pipe(Layer.provide(MacSharedKey.layer)),
+  Layer.merge(DesktopConnectionCatalogStore.layer, DesktopFleetKey.layer).pipe(
+    Layer.provide(MacSharedKey.layer),
+  ),
   DesktopAssets.layer,
   DesktopPrimaryPaste.layer,
   DesktopClockFormat.layer,

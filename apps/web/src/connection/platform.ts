@@ -62,6 +62,7 @@ import {
   readDesktopBootstrapsResult,
   type DesktopBootstrapsRead,
 } from "./desktopLocal";
+import * as AppIdentityStorage from "./appIdentity";
 import * as ConnectionStorage from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 import { clientPresentationMetadata } from "./clientMetadata";
@@ -957,6 +958,7 @@ const layerStoredPlatformConnectionSource = layerPlatformConnectionSource.pipe(
 );
 
 type ConnectionPlatformLayerSource =
+  | typeof AppIdentityStorage.layer
   | typeof layerConnectivity
   | typeof layerWakeups
   | typeof layerCapabilities
@@ -968,6 +970,7 @@ export const layer: Layer.Layer<
   Layer.Error<ConnectionPlatformLayerSource>,
   Layer.Services<ConnectionPlatformLayerSource>
 > = Layer.mergeAll(
+  AppIdentityStorage.layer,
   layerConnectivity,
   layerWakeups,
   layerCapabilities,

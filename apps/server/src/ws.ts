@@ -148,6 +148,8 @@ import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
+import * as FleetCommands from "./fleet/FleetCommands.ts";
+import { fleetVisibility } from "./fleet/fleetVisibility.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as ShellSyncGeneration from "./orchestration-v2/ShellSyncGeneration.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
@@ -3498,6 +3500,8 @@ export const layerWsRpc = (
         const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
         const serverSettings = yield* ServerSettings.ServerSettingsService;
         const peerLinks = yield* PeerLinks.PeerLinks;
+        const fleet = yield* FleetCommands.FleetCommands;
+        const visible = fleetVisibility(currentSession.scopes, peerLinks);
         const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
         const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
         const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
@@ -4380,6 +4384,11 @@ export const layerWsRpc = (
           [WS_METHODS.threadHandoffOptions]: ({ threadId }) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(
               Effect.andThen(threadHandoff.options(threadId)),
+              Effect.flatMap(({ options, scratch }) =>
+                visible
+                  .environments(options)
+                  .pipe(Effect.map((shown) => ({ options: shown, scratch }))),
+              ),
             ),
           [WS_METHODS.threadHandoffStart]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
@@ -4400,28 +4409,45 @@ export const layerWsRpc = (
               Effect.as({}),
             ),
           [WS_METHODS.peerLinksList]: (_input) =>
-            peerLinks.list.pipe(Effect.map((links) => ({ links }))),
+            peerLinks.list.pipe(Effect.map((links) => ({ links: visible.links(links) }))),
           [WS_METHODS.peerLinksNames]: (_input) =>
-            peerLinks.names.pipe(Effect.map((links) => ({ links }))),
+            peerLinks.names.pipe(Effect.map((links) => ({ links: visible.links(links) }))),
           [WS_METHODS.peerLinksSubscribeChanges]: (_input) =>
             peerLinks.changes.pipe(Stream.map(() => ({}))),
           [WS_METHODS.peerLinksLink]: (input) => peerLinks.link(input),
           [WS_METHODS.peerLinksSetAutomaticMoves]: (input) =>
             peerLinks.setAutomaticMoves(input).pipe(Effect.as({})),
           [WS_METHODS.peerLinksUnlink]: ({ environmentId }) => peerLinks.unlink(environmentId),
-          [WS_METHODS.peerLinksSubscribeThread]: (input) => peerThreadRelay.subscribe(input),
+          [WS_METHODS.peerLinksSubscribeThread]: (input) =>
+            Stream.unwrap(
+              visible
+                .requireReadable(input.environmentId)
+                .pipe(Effect.as(peerThreadRelay.subscribe(input))),
+            ),
           [WS_METHODS.peerLinksThreadHistoryPage]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+              Effect.andThen(visible.requireReadable(input.environmentId)),
               Effect.andThen(peerThreadRelay.historyPage(input)),
             ),
           [WS_METHODS.peerLinksThreadItem]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+              Effect.andThen(visible.requireReadable(input.environmentId)),
               Effect.andThen(peerThreadRelay.item(input)),
             ),
           [WS_METHODS.peerLinksPairClient]: (input) =>
             peerClientPairing.request(input, currentSession),
           [WS_METHODS.peerLinksPairLink]: (input) =>
             peerClientPairing.requestForLink(input, currentSession),
+          [WS_METHODS.fleetSubscribe]: () => fleet.snapshots,
+          [WS_METHODS.fleetExchange]: (input) => fleet.exchange(input),
+          [WS_METHODS.fleetCreate]: () => fleet.create,
+          [WS_METHODS.fleetInvite]: (input) => fleet.invite(input, currentSessionId),
+          [WS_METHODS.fleetPreviewInvitation]: ({ invitation }) => fleet.preview(invitation),
+          [WS_METHODS.fleetJoin]: ({ invitation }) => fleet.join(invitation),
+          [WS_METHODS.fleetLeave]: () => fleet.leave,
+          [WS_METHODS.fleetForget]: () => fleet.forget,
+          [WS_METHODS.fleetRemove]: ({ enrollmentId }) => fleet.remove(enrollmentId),
+          [WS_METHODS.fleetAllow]: ({ enrollmentId }) => fleet.allow(enrollmentId),
           [WS_METHODS.peerLinksAnswerRequest]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(peerLinkRequests.answer(input)),
@@ -5179,6 +5205,7 @@ export const layer = Layer.unwrap(
     const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
     const peerLinks = yield* PeerLinks.PeerLinks;
+    const fleet = yield* FleetCommands.FleetCommands;
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
@@ -5232,10 +5259,15 @@ export const layer = Layer.unwrap(
                   reviewGuides,
                 ),
               ),
-              Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
-              Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
-              Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
-              Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
+              Layer.provide(
+                Layer.mergeAll(
+                  Layer.succeed(PeerLinks.PeerLinks, peerLinks),
+                  Layer.succeed(FleetCommands.FleetCommands, fleet),
+                  Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests),
+                  Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay),
+                  Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing),
+                ),
+              ),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
               Layer.provide(Layer.succeed(CaptainClaims.CaptainClaims, captainClaims)),
               Layer.provide(SourceControlDiscovery.layer),

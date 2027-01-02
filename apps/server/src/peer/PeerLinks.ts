@@ -38,6 +38,7 @@ import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -54,6 +55,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as RelayCompanion from "../relay/RelayCompanion.ts";
+import { FleetPeers } from "./FleetPeers.ts";
 import * as PeerNameLookup from "./PeerNameLookup.ts";
 
 const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
@@ -114,6 +116,10 @@ export const LINK_CLIENT_NAME_PREFIX = "Supaterm · ";
 
 /** One owner holds every link's relay tunnel, so a tunnel outlives the client that asked for the link. */
 const RELAY_LEASE_OWNER = "peer-links";
+/** Held apart, so a computer leaving the fleet never closes the tunnel of a link made by hand. */
+const FLEET_RELAY_LEASE_OWNER = "fleet-peers";
+
+type Tunnels = Pick<RelayCompanion.RelayCompanionSession, "open">;
 
 /**
  * Links from this environment to others. Linking signs this environment in to
@@ -131,7 +137,7 @@ export class PeerLinks extends Context.Service<
       input: PeerLinkCreateInput,
     ) => Effect.Effect<{ readonly link: PeerLink; readonly alreadyLinked: boolean }, PeerLinkError>;
     readonly list: Effect.Effect<ReadonlyArray<PeerLinkSummary>, PeerLinkError>;
-    /** Emits after a link is made or forgotten through this server. */
+    /** Emits after a link is made or forgotten through this server, or the fleet's computers change. */
     readonly changes: Stream.Stream<void>;
     /** One link as `list` shows it, asking only that peer. */
     readonly summary: (
@@ -158,6 +164,11 @@ export class PeerLinks extends Context.Service<
       environmentId: EnvironmentId,
       options?: { readonly linkedAt?: string },
     ) => Effect.Effect<ResolvedPeerLink, PeerLinkError>;
+    /**
+     * The peer turned `link`'s token away. True when the link is the fleet's: its session is then
+     * dropped, and resolving again starts another.
+     */
+    readonly refused: (link: PeerLink) => Effect.Effect<boolean, PeerLinkError>;
     /**
      * Records the outcome of a call, so listing shows whether the peer answered last time. Only
      * `link` takes it: a call made before the link was made again says nothing about the new one.
@@ -215,7 +226,7 @@ const failStorage = (cause: unknown) =>
  * link's token travel to it, so plain http is accepted only where the network already encrypts:
  * this machine, or a Tailscale address. A relay address is reached only through its tunnel.
  */
-const peerOrigin = Effect.fn("PeerLinks.peerOrigin")(function* (url: string) {
+export const peerOrigin = Effect.fn("PeerLinks.peerOrigin")(function* (url: string) {
   const relay = relayAddressOf(url);
   if (relay !== null) return relay;
   const parsed = URL.parse(url);
@@ -270,6 +281,13 @@ export class LinkedPeerSilent extends PeerLinkError.extend<LinkedPeerSilent>("Li
 }
 export const isLinkedPeerSilent = Schema.is(LinkedPeerSilent);
 
+/** Work sent under an earlier session with a peer, which the current one does not know. */
+export const linkMadeAgain = (label: string) =>
+  new PeerLinkError({
+    reason: "unknown_link",
+    message: `The link to ${label} was made again since this was first sent, so it is not sent under the new link.`,
+  });
+
 /** Why `origin` did not answer as Supaterm, short enough for a toast. Never echoes a body. */
 const probeFailure = (
   origin: string,
@@ -315,6 +333,7 @@ const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const isOwnLoopback = yield* LoopbackHost;
   const relay = yield* RelayCompanion.RelayCompanion;
+  const fleet = yield* FleetPeers;
   const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
   // Existing links through the relay stay stored; they are unreachable while the policy holds.
   const relayRefused = ManagedLimits.allowsRelay(managedPolicy)
@@ -368,22 +387,36 @@ const make = Effect.gen(function* () {
       Effect.provideService(HttpClient.HttpClient, peerHttpClient),
     );
 
+  const linkTunnels: Tunnels = {
+    open: (address, options) => relay.open(address, RELAY_LEASE_OWNER, options),
+  };
+  const fleetRelays = new Set<string>();
+  const fleetTunnels: Tunnels = {
+    open: (address, options) =>
+      Effect.suspend(() => {
+        fleetRelays.add(address);
+        return relay.open(address, FLEET_RELAY_LEASE_OWNER, options);
+      }),
+  };
+
   /** Where requests to `address` go: itself, or this server's tunnel to a relay address. */
-  const reach = (address: string, irohRelayUrls: IrohRelayUrls | undefined) => {
+  const reach = (
+    address: string,
+    irohRelayUrls: IrohRelayUrls | undefined,
+    tunnels = linkTunnels,
+  ) => {
     if (!isRelayAddress(address)) return Effect.succeed(address);
     if (relayRefused !== undefined) return Effect.fail(relayRefused);
-    return relay
-      .open(address, RELAY_LEASE_OWNER, irohRelayUrls && { iroh: { relayUrls: irohRelayUrls } })
-      .pipe(
-        Effect.mapError(
-          (cause) =>
-            new PeerLinkError({
-              reason: "unreachable",
-              message: `${address} did not answer through the relay.`,
-              cause,
-            }),
-        ),
-      );
+    return tunnels.open(address, irohRelayUrls && { iroh: { relayUrls: irohRelayUrls } }).pipe(
+      Effect.mapError(
+        (cause) =>
+          new PeerLinkError({
+            reason: "unreachable",
+            message: `${address} did not answer through the relay.`,
+            cause,
+          }),
+      ),
+    );
   };
 
   /** The environment answering at `address`, or why nothing there answers as Supaterm. */
@@ -391,9 +424,10 @@ const make = Effect.gen(function* () {
     address: string,
     irohRelayUrls: IrohRelayUrls | undefined,
     retryDelay = Duration.seconds(1),
+    tunnels = linkTunnels,
   ) => {
     const timeout = probeTimeout(address);
-    return reach(address, irohRelayUrls).pipe(
+    return reach(address, irohRelayUrls, tunnels).pipe(
       Effect.flatMap(clientFor),
       Effect.flatMap((client) => client.metadata.descriptor()),
       // A brief network drop must not list a live peer as down; the timeout still bounds both tries.
@@ -416,8 +450,9 @@ const make = Effect.gen(function* () {
     environmentId: EnvironmentId,
     irohRelayUrls: IrohRelayUrls | undefined,
     retryDelay?: Duration.Duration,
+    tunnels?: Tunnels,
   ) {
-    const found = yield* probe(url, irohRelayUrls, retryDelay).pipe(Effect.option);
+    const found = yield* probe(url, irohRelayUrls, retryDelay, tunnels).pipe(Effect.option);
     return Option.filter(found, (peer) => peer.environmentId === environmentId);
   });
 
@@ -817,8 +852,8 @@ const make = Effect.gen(function* () {
 
   /** A peer's label follows its machine name, so the link takes the one its own address answers with. */
   const withLabel = (link: PeerLink, label: string) =>
-    label === link.label
-      ? Effect.succeed(link)
+    label === link.label || link.fleet === true
+      ? Effect.succeed({ ...link, label })
       : sql`
           UPDATE peer_environment_links SET label = ${label}
           WHERE environment_id = ${link.environmentId}
@@ -827,27 +862,55 @@ const make = Effect.gen(function* () {
   const statusOf = Effect.fn("PeerLinks.statusOf")(function* (
     link: PeerLink,
     now: DateTime.Utc,
-  ): Effect.fn.Return<PeerLinkSummary> {
-    const expired = DateTime.isLessThanOrEqualTo(link.expiresAt, now);
+  ): Effect.fn.Return<PeerLinkSummary, never, Scope.Scope> {
     if (disabled !== undefined) {
-      return { ...link, status: expired ? "expired" : "unreachable", lastError: disabled };
+      const status = expired(link, now) ? "expired" : "unreachable";
+      return { ...link, status, lastError: disabled };
     }
-    if (expired) return { ...link, status: "expired" };
+    if (expired(link, now)) return { ...link, status: "expired" };
     // A race over no addresses never settles.
     if (link.urls.length === 0) return { ...link, status: "unreachable" };
+    // Looking at the fleet keeps no tunnel open to a computer nothing here works on.
+    const tunnels = link.fleet === true ? yield* relay.session : linkTunnels;
     const answered = yield* Effect.raceAll(
       link.urls.map((url) =>
-        answersAs(url, link.environmentId, link.irohRelayUrls, LIST_PROBE_RETRY_DELAY).pipe(
-          Effect.flatMap(Effect.fromOption),
-        ),
+        answersAs(
+          url,
+          link.environmentId,
+          link.irohRelayUrls,
+          LIST_PROBE_RETRY_DELAY,
+          tunnels,
+        ).pipe(Effect.flatMap(Effect.fromOption)),
       ),
     ).pipe(Effect.timeoutOption(LIST_PROBE_TIMEOUT), Effect.orElseSucceed(Option.none));
     if (Option.isNone(answered)) return { ...link, status: "unreachable" };
     return { ...(yield* withLabel(link, answered.value.label)), status: "reachable" };
+  }, Effect.scoped);
+
+  const expired = (link: PeerLink, now: DateTime.Utc) =>
+    DateTime.isLessThanOrEqualTo(link.expiresAt, now);
+
+  /** Every peer once. An unexpired link made by hand stands before the fleet, with its own access. */
+  const allLinks = Effect.gen(function* () {
+    const made = yield* Effect.forEach(yield* readRows, toLink);
+    const shared = yield* fleet.links;
+    const now = yield* DateTime.now;
+    const sharedIds = new Set(shared.map((link) => link.environmentId));
+    const kept = made.filter((link) => !expired(link, now) || !sharedIds.has(link.environmentId));
+    const keptIds = new Set(kept.map((link) => link.environmentId));
+    const links: ReadonlyArray<PeerLink> = [
+      ...kept,
+      ...shared.filter((link) => !keptIds.has(link.environmentId)),
+    ];
+    return links;
   });
+  const fleetLink = (environmentId: EnvironmentId) =>
+    fleet.links.pipe(
+      Effect.map((shared) => shared.find((link) => link.environmentId === environmentId)),
+    );
 
   const list: PeerLinks["Service"]["list"] = Effect.gen(function* () {
-    const links = yield* Effect.forEach(yield* readRows, toLink);
+    const links = yield* allLinks;
     const now = yield* DateTime.now;
     return yield* Effect.forEach(links, (link) => statusOf(link, now), {
       concurrency: "unbounded",
@@ -855,24 +918,31 @@ const make = Effect.gen(function* () {
   });
 
   const names: PeerLinks["Service"]["names"] = Effect.gen(function* () {
-    const links = yield* Effect.forEach(yield* readRows, toLink);
+    const links = yield* allLinks;
     const now = yield* DateTime.now;
     return links.flatMap((link) =>
-      DateTime.isGreaterThan(link.expiresAt, now)
-        ? [{ environmentId: link.environmentId, label: link.label }]
-        : [],
+      expired(link, now)
+        ? []
+        : [
+            {
+              environmentId: link.environmentId,
+              label: link.label,
+              ...(link.fleet === true ? { fleet: true as const } : {}),
+            },
+          ],
     );
   });
 
-  const get: PeerLinks["Service"]["get"] = (environmentId) =>
-    readRow(environmentId).pipe(
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Effect.succeedNone,
-          onSome: (row) => Effect.asSome(toLink(row)),
-        }),
-      ),
-    );
+  const madeLink = Effect.fnUntraced(function* (environmentId: EnvironmentId) {
+    const row = yield* readRow(environmentId);
+    return Option.isSome(row) ? yield* toLink(row.value) : undefined;
+  });
+
+  const get: PeerLinks["Service"]["get"] = Effect.fn("PeerLinks.get")(function* (environmentId) {
+    const made = yield* madeLink(environmentId);
+    if (made !== undefined && !expired(made, yield* DateTime.now)) return Option.some(made);
+    return Option.fromUndefinedOr((yield* fleetLink(environmentId)) ?? made);
+  });
 
   const summary: PeerLinks["Service"]["summary"] = Effect.fn("PeerLinks.summary")(
     function* (environmentId) {
@@ -929,6 +999,15 @@ const make = Effect.gen(function* () {
         RETURNING secret_name, urls_json, iroh_relay_urls_json
       `.pipe(Effect.catch(failStorage));
       if (deleted.length > 0) yield* PubSub.publish(changes, undefined);
+      else {
+        const shared = yield* fleetLink(environmentId);
+        if (shared !== undefined) {
+          return yield* new PeerLinkError({
+            reason: "unknown_link",
+            message: `${shared.label} is in this environment's fleet, so there is no link to forget. Take it out of the fleet in Settings, or link it by hand with less access.`,
+          });
+        }
+      }
       let endedThere = false;
       for (const row of deleted) {
         // Unreadable only skips the revocation; the secret is still removed below.
@@ -956,6 +1035,80 @@ const make = Effect.gen(function* () {
     },
   );
 
+  /**
+   * The token goes only to an address that still answers as this peer, so one that now answers as
+   * another machine never receives it. The addresses race, so a silent one never delays one that
+   * answers.
+   */
+  const answering = Effect.fn("PeerLinks.answering")(function* (link: PeerLink, tunnels: Tunnels) {
+    const answered =
+      link.urls.length === 0
+        ? Option.none()
+        : yield* Effect.raceAll(
+            link.urls.map((url) =>
+              answersAs(url, link.environmentId, link.irohRelayUrls, undefined, tunnels).pipe(
+                Effect.flatMap(Effect.fromOption),
+                Effect.map((peer) => ({ address: url, peer })),
+              ),
+            ),
+          ).pipe(Effect.option);
+    if (Option.isNone(answered)) return yield* LinkedPeerSilent.at(link);
+    const { address, peer } = answered.value;
+    // A link made before the peer had to fence linked work, or a peer moved
+    // back to such a version, would carry work past those limits.
+    if (!linkLimitsHold(peer)) {
+      return yield* new PeerLinkError({
+        reason: "incompatible",
+        message: `${link.label} runs a Supaterm version that cannot keep a linked agent's limits. Update it, then link again.`,
+      });
+    }
+    return {
+      address,
+      label: peer.label,
+      url: yield* reach(address, link.irohRelayUrls, tunnels),
+      capabilities: peer.capabilities,
+    };
+  });
+
+  /** Closes the fleet's tunnels to addresses that no active computer has any more. */
+  const releaseFleetRelays = Effect.gen(function* () {
+    if (fleetRelays.size === 0) return;
+    const current = new Set((yield* fleet.links).flatMap((link) => link.urls));
+    for (const address of [...fleetRelays].filter((opened) => !current.has(opened))) {
+      fleetRelays.delete(address);
+      yield* relay.close(address, FLEET_RELAY_LEASE_OWNER);
+    }
+  }).pipe(Effect.ignore({ log: true }));
+  yield* fleet.changes.pipe(
+    Stream.runForEach(() =>
+      releaseFleetRelays.pipe(Effect.andThen(PubSub.publish(changes, undefined))),
+    ),
+    Effect.forkScoped({ startImmediately: true }),
+  );
+
+  /** As `resolve`, for a computer no link made by hand leads to. */
+  const resolveInFleet = Effect.fn("PeerLinks.resolveInFleet")(function* (
+    environmentId: EnvironmentId,
+    linkedAt: string | undefined,
+  ) {
+    const link = yield* fleetLink(environmentId);
+    if (link?.urls.length === 0) {
+      return yield* new PeerLinkError({
+        reason: "unreachable",
+        message: `${link.label} has no address this environment can use. Turn on Encrypted Relay there, or use its HTTPS or Tailscale address.`,
+      });
+    }
+    const answered = link === undefined ? undefined : yield* answering(link, fleetTunnels);
+    // Asked last, so a computer removed while it was being reached is refused.
+    const granted = yield* fleet.grant(environmentId, linkedAt);
+    if (answered === undefined || Option.isNone(granted)) return Option.none();
+    return Option.some({
+      ...answered,
+      link: yield* withLabel(granted.value.link, answered.label),
+      token: granted.value.token,
+    });
+  }, Effect.ensuring(releaseFleetRelays));
+
   const resolve: PeerLinks["Service"]["resolve"] = Effect.fn("PeerLinks.resolve")(
     function* (environmentId, options) {
       if (disabled !== undefined) {
@@ -966,20 +1119,26 @@ const make = Effect.gen(function* () {
         message: `This environment is not linked to ${environmentId}. supaterm_environment_links lists the linked ones.`,
       });
       let row = yield* readRow(environmentId);
-      if (Option.isNone(row)) return yield* notLinked;
-      let link = yield* toLink(row.value);
+      const made = Option.isSome(row) ? yield* toLink(row.value) : undefined;
+      if (
+        made === undefined ||
+        (expired(made, yield* DateTime.now) &&
+          options?.linkedAt !== DateTime.formatIso(made.linkedAt))
+      ) {
+        const shared = yield* resolveInFleet(environmentId, options?.linkedAt);
+        if (Option.isSome(shared)) return shared.value;
+      }
+      if (Option.isNone(row) || made === undefined) return yield* notLinked;
+      let link = made;
       let stored: Option.Option<Uint8Array> = Option.none();
       for (let attempt = 0; attempt < 2; attempt += 1) {
         if (
           options?.linkedAt !== undefined &&
           DateTime.formatIso(link.linkedAt) !== options.linkedAt
         ) {
-          return yield* new PeerLinkError({
-            reason: "unknown_link",
-            message: `The link to ${link.label} was made again since this was first sent, so it is not sent under the new link.`,
-          });
+          return yield* linkMadeAgain(link.label);
         }
-        if (DateTime.isLessThanOrEqualTo(link.expiresAt, yield* DateTime.now)) {
+        if (expired(link, yield* DateTime.now)) {
           return yield* new PeerLinkError({
             reason: "expired",
             message: `The link to ${link.label} expired. Link it again with a new pairing code from ${link.label}.`,
@@ -1007,38 +1166,11 @@ const make = Effect.gen(function* () {
           message: `The link to ${link.label} lost its credential. Link it again.`,
         });
       }
-      // The token goes only to an address that still answers as this peer,
-      // so one that now answers as another machine never receives it. The
-      // addresses race, so a silent one never delays one that answers.
-      const answered =
-        link.urls.length === 0
-          ? Option.none()
-          : yield* Effect.raceAll(
-              link.urls.map((url) =>
-                answersAs(url, environmentId, link.irohRelayUrls).pipe(
-                  Effect.flatMap(Effect.fromOption),
-                  Effect.map((peer) => ({ address: url, peer })),
-                ),
-              ),
-            ).pipe(Effect.option);
-      if (Option.isNone(answered)) {
-        return yield* LinkedPeerSilent.at(link);
-      }
-      const { address, peer } = answered.value;
-      // A link made before the peer had to fence linked work, or a peer moved
-      // back to such a version, would carry work past those limits.
-      if (!linkLimitsHold(peer)) {
-        return yield* new PeerLinkError({
-          reason: "incompatible",
-          message: `${link.label} runs a Supaterm version that cannot keep a linked agent's limits. Update it, then link again.`,
-        });
-      }
+      const answered = yield* answering(link, linkTunnels);
       return {
-        link: yield* withLabel(link, peer.label),
-        address,
-        url: yield* reach(address, link.irohRelayUrls),
+        ...answered,
+        link: yield* withLabel(link, answered.label),
         token: new TextDecoder().decode(stored.value),
-        capabilities: peer.capabilities,
       };
     },
   );
@@ -1059,8 +1191,8 @@ const make = Effect.gen(function* () {
                 AND linked_at = ${DateTime.formatIso(link.linkedAt)}
             `,
       ),
-      Effect.asVoid,
       Effect.ignoreCause({ log: true }),
+      Effect.andThen(fleet.recordOutcome(link, outcome)),
     );
 
   const recordExpiry: PeerLinks["Service"]["recordExpiry"] = (link, expiresAt) =>
@@ -1069,7 +1201,10 @@ const make = Effect.gen(function* () {
       WHERE environment_id = ${link.environmentId}
         AND linked_at = ${DateTime.formatIso(link.linkedAt)}
         AND expires_at < ${DateTime.formatIso(expiresAt)}
-    `.pipe(Effect.asVoid, Effect.ignoreCause({ log: true }));
+    `.pipe(Effect.ignoreCause({ log: true }), Effect.andThen(fleet.recordExpiry(link, expiresAt)));
+
+  const refused: PeerLinks["Service"]["refused"] = (link) =>
+    link.fleet === true ? fleet.discard(link).pipe(Effect.as(true)) : Effect.succeed(false);
 
   const setAutomaticMoves: PeerLinks["Service"]["setAutomaticMoves"] = Effect.fn(
     "PeerLinks.setAutomaticMoves",
@@ -1082,6 +1217,13 @@ const make = Effect.gen(function* () {
         RETURNING environment_id
       `.pipe(Effect.catch(failStorage));
     if (updated.length === 0) {
+      const current = Option.getOrUndefined(yield* get(environmentId));
+      if (current?.fleet === true) {
+        return yield* new PeerLinkError({
+          reason: "unknown_link",
+          message: `${current.label} is in this environment's fleet. Threads move there only when someone confirms the move, unless you link it by hand.`,
+        });
+      }
       return yield* new PeerLinkError({
         reason: "unknown_link",
         message: "This full-access link has changed or expired. Refresh the linked environments.",
@@ -1104,6 +1246,7 @@ const make = Effect.gen(function* () {
     get,
     unlink,
     resolve,
+    refused,
     recordOutcome,
     recordExpiry,
   });

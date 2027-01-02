@@ -22,7 +22,7 @@ function setup() {
   state.connectPairing.mockReset().mockImplementation(
     () =>
       new Promise((resolve) => {
-        settle = () => resolve(AsyncResult.success(pairedId));
+        settle = () => resolve(AsyncResult.success({ environmentId: pairedId }));
       }),
   );
   return { settle: () => act(async () => settle()) };

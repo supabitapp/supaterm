@@ -28,6 +28,18 @@ import {
   McpAppUpdateModelContextInput,
 } from "./mcpApps.ts";
 import {
+  FleetError,
+  FleetExchangeRequest,
+  FleetExchangeResponse,
+  FleetInvitation,
+  FleetInvitationPreview,
+  FleetInviteInput,
+  FleetJoinInput,
+  FleetLeaveResult,
+  FleetMemberInput,
+  FleetSnapshot,
+} from "./fleet.ts";
+import {
   CaptainLinkedThreadError,
   CaptainLinkedThreadInput,
   CaptainLinkedThreadResult,
@@ -704,6 +716,16 @@ export const WS_METHODS = {
   peerLinksThreadItem: "peerLinks.threadItem",
   peerLinksPairClient: "peerLinks.pairClient",
   peerLinksPairLink: "peerLinks.pairLink",
+  fleetSubscribe: "fleet.subscribe",
+  fleetExchange: "fleet.exchange",
+  fleetCreate: "fleet.create",
+  fleetInvite: "fleet.invite",
+  fleetPreviewInvitation: "fleet.previewInvitation",
+  fleetJoin: "fleet.join",
+  fleetLeave: "fleet.leave",
+  fleetForget: "fleet.forget",
+  fleetRemove: "fleet.remove",
+  fleetAllow: "fleet.allow",
   serverUpdateSettings: "server.updateSettings",
   serverDiscoverSourceControl: "server.discoverSourceControl",
   serverListSecretProviderConfigChoices: "server.listSecretProviderConfigChoices",
@@ -1287,6 +1309,69 @@ const WsPeerLinksPairLinkRpc = Rpc.make(WS_METHODS.peerLinksPairLink, {
   payload: PeerLinkLinkPairingInput,
   success: PeerLinkClientPairingResult,
   error: Schema.Union([PeerLinkError, EnvironmentAuthorizationError]),
+});
+
+const fleetError = Schema.Union([FleetError, EnvironmentAuthorizationError]);
+
+const WsFleetSubscribeRpc = Rpc.make(WS_METHODS.fleetSubscribe, {
+  payload: Schema.Struct({}),
+  success: FleetSnapshot,
+  error: fleetError,
+  stream: true,
+});
+
+const WsFleetExchangeRpc = Rpc.make(WS_METHODS.fleetExchange, {
+  payload: FleetExchangeRequest,
+  success: FleetExchangeResponse,
+  error: fleetError,
+});
+
+const WsFleetCreateRpc = Rpc.make(WS_METHODS.fleetCreate, {
+  payload: Schema.Struct({}),
+  success: FleetSnapshot,
+  error: fleetError,
+});
+
+const WsFleetInviteRpc = Rpc.make(WS_METHODS.fleetInvite, {
+  payload: FleetInviteInput,
+  success: FleetInvitation,
+  error: fleetError,
+});
+
+const WsFleetPreviewInvitationRpc = Rpc.make(WS_METHODS.fleetPreviewInvitation, {
+  payload: FleetJoinInput,
+  success: FleetInvitationPreview,
+  error: fleetError,
+});
+
+const WsFleetJoinRpc = Rpc.make(WS_METHODS.fleetJoin, {
+  payload: FleetJoinInput,
+  success: FleetSnapshot,
+  error: fleetError,
+});
+
+const WsFleetLeaveRpc = Rpc.make(WS_METHODS.fleetLeave, {
+  payload: Schema.Struct({}),
+  success: FleetLeaveResult,
+  error: fleetError,
+});
+
+const WsFleetForgetRpc = Rpc.make(WS_METHODS.fleetForget, {
+  payload: Schema.Struct({}),
+  success: FleetSnapshot,
+  error: fleetError,
+});
+
+const WsFleetRemoveRpc = Rpc.make(WS_METHODS.fleetRemove, {
+  payload: FleetMemberInput,
+  success: FleetSnapshot,
+  error: fleetError,
+});
+
+const WsFleetAllowRpc = Rpc.make(WS_METHODS.fleetAllow, {
+  payload: FleetMemberInput,
+  success: FleetSnapshot,
+  error: fleetError,
 });
 
 const WsPeerLinksAnswerRequestRpc = Rpc.make(WS_METHODS.peerLinksAnswerRequest, {
@@ -2923,6 +3008,16 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksThreadItemRpc,
   WsPeerLinksPairClientRpc,
   WsPeerLinksPairLinkRpc,
+  WsFleetSubscribeRpc,
+  WsFleetExchangeRpc,
+  WsFleetCreateRpc,
+  WsFleetInviteRpc,
+  WsFleetPreviewInvitationRpc,
+  WsFleetJoinRpc,
+  WsFleetLeaveRpc,
+  WsFleetForgetRpc,
+  WsFleetRemoveRpc,
+  WsFleetAllowRpc,
   WsServerDiscoverSourceControlRpc,
   WsServerListSecretProviderConfigChoicesRpc,
   WsServerCheckSecretSourceRpc,
