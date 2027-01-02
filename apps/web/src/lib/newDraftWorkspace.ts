@@ -24,7 +24,11 @@ import type { Project } from "~/types";
 import { resolveNewDraftStartFromOrigin } from "./chatThreadActions";
 import { draftHasUnsentWork } from "./draftHasUnsentWork";
 import { seedDraftModelSelection } from "./seedDraftModelSelection";
-import { peekSupatermProjectFile, readSupatermProjectFile } from "./supatermProjectFileDefaults";
+import {
+  peekSupatermProjectFile,
+  readSupatermProjectFile,
+  readSupatermProjectFileForDelivery,
+} from "./supatermProjectFileDefaults";
 
 export interface NewDraftWorkspace {
   readonly envMode: DraftThreadEnvMode;
@@ -109,6 +113,25 @@ export async function resolveNewDraftWorkspace(
           projectFileSource.workspaceRoot,
         ),
   );
+}
+
+/** The workspace for a queued message that was sent before its project's default was known. */
+export async function resolveProvisionalWorkspace(
+  projectRef: ScopedProjectRef,
+  serverConfig: DraftServerConfig,
+): Promise<NewDraftWorkspace & { readonly tracksFolders: boolean }> {
+  const { projectFileSource, workspaceFor } = draftWorkspaceSource(projectRef, serverConfig);
+  const projectFile =
+    projectFileSource === null
+      ? null
+      : await readSupatermProjectFileForDelivery(
+          projectFileSource.environmentId,
+          projectFileSource.workspaceRoot,
+        );
+  return {
+    ...workspaceFor(projectFile),
+    tracksFolders: (readProject(projectRef)?.trackedFolders?.length ?? 0) > 0,
+  };
 }
 
 async function destinationWorkspace(
@@ -291,6 +314,15 @@ export function readPendingWorkspaceDefault(
   if (pending === undefined || pending.awaitsConnection?.()) return null;
   const draft = useComposerDraftStore.getState().getDraftSession(draftId);
   return acceptsWorkspaceDefault(draft, pending) ? pending.settled : null;
+}
+
+/** Whether a send that did not wait for the connection carries a workspace nobody chose. */
+export function hasProvisionalWorkspace(draftId: DraftId): boolean {
+  const pending = pendingWorkspaceDefaults.get(draftId);
+  return (
+    pending?.awaitsConnection !== undefined &&
+    acceptsWorkspaceDefault(useComposerDraftStore.getState().getDraftSession(draftId), pending)
+  );
 }
 
 /**

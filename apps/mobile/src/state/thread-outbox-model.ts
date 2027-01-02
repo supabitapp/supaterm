@@ -53,6 +53,8 @@ import type { DraftComposerAttachment } from "../lib/composerImages";
 const THREAD_OUTBOX_SCHEMA_VERSION = 5;
 // Builds that read only up to version 5 would replace this text with the transcript.
 const VOICE_WITH_TEXT_SCHEMA_VERSION = 6;
+// Builds that read only up to version 6 would start the captain as an ordinary thread.
+const CAPTAIN_SCHEMA_VERSION = 7;
 
 const QueuedThreadCreationSchema = Schema.Struct({
   projectId: ProjectId,
@@ -86,6 +88,7 @@ const QueuedThreadMessageSchema = Schema.Struct({
     4,
     THREAD_OUTBOX_SCHEMA_VERSION,
     VOICE_WITH_TEXT_SCHEMA_VERSION,
+    CAPTAIN_SCHEMA_VERSION,
   ]),
   environmentId: EnvironmentId,
   threadId: ThreadId,
@@ -214,8 +217,11 @@ export function modelSelectionsEqual(left: ModelSelectionType, right: ModelSelec
 
 export function encodeQueuedThreadMessage(message: QueuedThreadMessage): unknown {
   return encodeStoredQueuedThreadMessage({
-    schemaVersion:
-      message.voice && message.text ? VOICE_WITH_TEXT_SCHEMA_VERSION : THREAD_OUTBOX_SCHEMA_VERSION,
+    schemaVersion: message.creation?.captain
+      ? CAPTAIN_SCHEMA_VERSION
+      : message.voice && message.text
+        ? VOICE_WITH_TEXT_SCHEMA_VERSION
+        : THREAD_OUTBOX_SCHEMA_VERSION,
     ...message,
   });
 }

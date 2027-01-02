@@ -283,6 +283,30 @@ const live = <E>(
 ) => it.live(name, () => Effect.scoped(test).pipe(Effect.provide(NodeHttpServer.layerTest)));
 
 live(
+  "marking a captain Done leaves a thread it took over there to the user",
+  Effect.gen(function* () {
+    const { here, there } = yield* setup();
+    yield* there.setRun(loginId, "running");
+    yield* move(here, "take");
+    yield* there.setRun(loginId, "completed");
+    yield* here.remote.start();
+    yield* until(here, captainId, tasks(here), ([task]) => task?.result != null);
+    yield* here.threads.closeThread({
+      action: "mark-done",
+      threadId: captainId,
+      commandId: CommandId.make("command:captain-done"),
+      byOwnAgent: false,
+    });
+    assert.strictEqual((yield* here.read(captainId)).doneOverride, "done");
+    // What the other machine is told comes from this record, written in the same commit.
+    const [task] = yield* tasks(here);
+    assert.isDefined(task?.remoteChild?.claimId);
+    assert.isUndefined(task?.remoteChild?.doneOwed);
+    assert.notStrictEqual((yield* there.read(loginId)).doneOverride, "done");
+  }),
+);
+
+live(
   "a captain takes over an idle thread on another machine and gives it back",
   Effect.gen(function* () {
     const { here, there } = yield* setup();

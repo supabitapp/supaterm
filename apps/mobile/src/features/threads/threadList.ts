@@ -51,6 +51,7 @@ import {
   sortWorkingThreadsBySend,
 } from "@supaterm/client-runtime/state/thread-inbox";
 import {
+  countsInNeedsYou,
   hasUnseenCompletion,
   resolveThreadRowShownStatus,
   threadsAttention,
@@ -1510,7 +1511,7 @@ function buildThreadListShelfLayout(
     groupHeadings,
     pinnedRowCount,
     pinnedCount: pinned.length,
-    activeCount: active.filter((thread) => !isWorking(thread)).length,
+    activeCount: active.filter((thread) => countsInNeedsYou(thread, isWorking)).length,
     listedActiveCount: active.length,
     hiddenDoneCount: Math.max(0, doneTotal - pagedDone.length),
     listedDoneThreads: listedDone,

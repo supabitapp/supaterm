@@ -1206,6 +1206,8 @@ export const ServerConfig = Schema.Struct({
    */
   shellThreadFamilies: Schema.optionalKey(Schema.Boolean),
   threadLinkMetadata: Schema.optionalKey(Schema.Boolean),
+  /** The server answers `getCaptainDeletion`. Older servers have no captains. */
+  captainDeletion: Schema.optionalKey(Schema.Boolean),
   /**
    * The shell can leave older done threads out of snapshots (`omitOlderDone`), and
    * `getOlderDoneThreads` serves them. Only servers that also advertise `shellThreadFamilies`.

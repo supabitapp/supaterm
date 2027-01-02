@@ -10,7 +10,11 @@ import {
   type ThreadOutboxEntry,
 } from "./threadOutboxDelivery";
 import { isDirectUploadConnection } from "@supaterm/client-runtime/connection";
-import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@supaterm/client-runtime/environment";
 import type { StartThreadTurnInput } from "@supaterm/client-runtime/operations";
 import { EnvironmentThreads } from "@supaterm/client-runtime/state/threads";
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -29,6 +33,7 @@ import { AttachmentCreateUploadUrlInput } from "@supaterm/contracts/assets";
 import { CommandId, type EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { ChatAttachment } from "@supaterm/contracts/chatAttachment";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
+import type { ServerConfig } from "@supaterm/contracts/server";
 import { remapComposerContextAttachments } from "@supaterm/shared/composerContextReferences";
 import { resolveDefaultWorktreeBaseBranch } from "@supaterm/shared/git";
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
@@ -254,6 +259,50 @@ const startComposerTurn: typeof directThreadEnvironment.startTurn = {
   },
 };
 
+/** Gives a message sent before its project's default was known the workspace it would start with now. */
+async function applyWorkspaceDefault(
+  { provisionalWorkspace, pendingWorktree: _, ...payload }: OutboxTurn,
+  config: ServerConfig,
+): Promise<OutboxTurn> {
+  const createThread = payload.input.bootstrap?.createThread;
+  if (!provisionalWorkspace || !createThread) return payload;
+  const { environmentId } = payload;
+  const withBootstrap = (bootstrap: NonNullable<OutboxTurn["input"]["bootstrap"]>): OutboxTurn => ({
+    ...payload,
+    input: { ...payload.input, bootstrap },
+  });
+  // A static import would be circular: it reads threads, which read this outbox.
+  const { resolveProvisionalWorkspace } = await import("../lib/newDraftWorkspace");
+  const workspace = await resolveProvisionalWorkspace(
+    scopeProjectRef(environmentId, createThread.projectId),
+    config,
+  );
+  if (workspace.envMode !== "worktree") return withBootstrap({ createThread });
+  const { plainProjectBaseBranch, ...folders } = provisionalWorkspace;
+  const worktree = { ...folders, ...(workspace.startFromOrigin ? { startFromOrigin: true } : {}) };
+  if (createThread.branch)
+    return withBootstrap({
+      createThread,
+      prepareWorktree: { ...worktree, baseBranch: createThread.branch },
+      runSetupScript: true,
+    });
+  if (!workspace.tracksFolders) {
+    // A worktree needs a repository, so the composer sends from a plain folder in place too.
+    const { isRepo } = await command(fetchVcsRefs, {
+      environmentId,
+      input: { cwd: provisionalWorkspace.projectCwd, limit: 1 },
+    });
+    if (!isRepo) return withBootstrap({ createThread });
+  }
+  return {
+    ...withBootstrap({ createThread }),
+    pendingWorktree: {
+      ...worktree,
+      ...(plainProjectBaseBranch ? { plainProjectBaseBranch } : {}),
+    },
+  };
+}
+
 export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
   storage: browserThreadOutboxStorage,
   registry: appAtomRegistry,
@@ -286,6 +335,11 @@ export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
     if (payload.voice) {
       const transcribed = await transcribeQueuedVoiceTurn(payload, queuedVoiceTranscriber);
       payload = { ...transcribed, localAttachments: [...transcribed.localAttachments] };
+      await savePayload(payload);
+    }
+    if (payload.provisionalWorkspace) {
+      const resolved = await applyWorkspaceDefault(payload, config);
+      payload = { ...resolved, localAttachments: [...resolved.localAttachments] };
       await savePayload(payload);
     }
     if (payload.pendingWorktree) {
@@ -423,6 +477,7 @@ function prepareThreadOutboxTurn(target: {
   readonly input: StartThreadTurnInput;
   readonly localAttachments?: ReadonlyArray<typeof OutboxAttachment.Type>;
   readonly pendingWorktree?: OutboxTurn["pendingWorktree"];
+  readonly provisionalWorkspace?: OutboxTurn["provisionalWorkspace"];
   readonly branch?: string;
   readonly draftId?: DraftId;
   readonly triagePrompt?: string;
@@ -438,6 +493,7 @@ function prepareThreadOutboxTurn(target: {
     ...(target.triagePrompt ? { triagePrompt: target.triagePrompt } : {}),
     ...(target.voice ? { voice: target.voice } : {}),
     ...(target.pendingWorktree ? { pendingWorktree: target.pendingWorktree } : {}),
+    ...(target.provisionalWorkspace ? { provisionalWorkspace: target.provisionalWorkspace } : {}),
     ...(target.branch === undefined ? {} : { branch: target.branch }),
     ...(target.draftId === undefined ? {} : { draftId: target.draftId }),
     ...(target.linkPullRequestUrl === undefined

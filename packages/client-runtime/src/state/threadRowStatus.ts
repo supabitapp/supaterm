@@ -186,3 +186,14 @@ export function threadsAttention(
   const statuses = threadsShownStatuses(threads);
   return THREAD_ATTENTION.filter((kind) => statuses.has(kind));
 }
+
+/**
+ * Whether a thread listed in Needs you adds to its number. A captain is listed there while it and
+ * its threads work, so it counts only once one of them wants the user.
+ */
+export const countsInNeedsYou = <
+  Thread extends ThreadRowStatusInput & CompletionInput & { readonly captain?: unknown },
+>(
+  thread: Thread,
+  isWorking: (thread: Thread) => boolean,
+): boolean => (thread.captain ? threadsAttention([thread]).length > 0 : !isWorking(thread));

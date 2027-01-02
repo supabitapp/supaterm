@@ -1,18 +1,16 @@
-import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { createCaptainDeletionNote } from "@supaterm/client-runtime/state/threads";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readSideChats, readThreadShell } from "../state/entities";
-import { environmentThreadShells, threadFamilies } from "../state/threads";
+import { orchestrationEnvironment } from "../state/orchestration";
 import { readArchivedThreadShell } from "./archivedThreadsState";
 import { mSource, msg, plural, part, type M } from "gt-react";
 
 /** What removing these captains takes along, for a confirmation. Null when that is nothing. */
 export const captainDeletionNote = createCaptainDeletionNote({
   registry: appAtomRegistry,
-  families: threadFamilies,
-  descendantSubagentsAtom: environmentThreadShells.descendantSubagentsAtom,
+  captainDeletion: orchestrationEnvironment.captainDeletion,
 });
 
 /**
@@ -46,14 +44,14 @@ export async function threadDeleteConfirmation(
           : m(
               msg`${plural({ sideChats }, { one: part`Delete thread "${{ title: input.title }}" and ${{ sideChats }} side chat?`, other: part`Delete thread "${{ title: input.title }}" and ${{ sideChats }} side chats?` })}`,
             );
-  const deleted = new Set(input.threadRefs.map(scopedThreadKey));
   const captainNote = await captainDeletionNote(
-    input.threadRefs.filter(
-      (ref) => (readThreadShell(ref) ?? readArchivedThreadShell(ref))?.captain != null,
-    ),
+    {
+      threads: input.threadRefs,
+      captains: input.threadRefs.filter(
+        (ref) => (readThreadShell(ref) ?? readArchivedThreadShell(ref))?.captain != null,
+      ).length,
+    },
     m,
-    (thread, { environmentId }) =>
-      deleted.has(scopedThreadKey({ environmentId, threadId: thread.id })),
   );
   return [
     question,

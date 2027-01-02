@@ -95,6 +95,28 @@ describe("stored thread outbox compatibility", () => {
       },
     });
     expect(decodeStored(saved).payload.input.bootstrap?.createThread).toEqual(createThread);
+    // An older tab would send the prompt to an ordinary thread.
+    const decodeOlderBuild = Schema.decodeUnknownSync(
+      Schema.Struct({ ...StoredOutboxEntry.fields, schemaVersion: Schema.Literals([1, 2, 4, 5]) }),
+    );
+    expect(() => decodeOlderBuild(saved)).toThrow();
+  });
+
+  it("keeps a provisional workspace away from tabs that would send it as it is", () => {
+    const { pendingWorktree: _, ...payload } = queuedWorktree().payload;
+    const provisionalWorkspace = { projectCwd: "/project" };
+    const saved = encodeStoredOutboxEntry({
+      ...queuedWorktree(),
+      payload: { ...payload, provisionalWorkspace },
+    });
+    expect(decodeStored(saved).payload.provisionalWorkspace).toEqual(provisionalWorkspace);
+    const decodeOlderBuild = Schema.decodeUnknownSync(
+      Schema.Struct({
+        ...StoredOutboxEntry.fields,
+        schemaVersion: Schema.Literals([1, 2, 4, 5, 6]),
+      }),
+    );
+    expect(() => decodeOlderBuild(saved)).toThrow();
   });
 
   it("prevents older tabs from reading a worktree request without its workspace intent", () => {

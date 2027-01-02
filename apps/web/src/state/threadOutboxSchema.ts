@@ -122,6 +122,14 @@ export const OutboxTurn = Schema.Struct({
       repositories: Schema.optionalKey(Schema.Array(Schema.Struct({ path: Schema.String }))),
     }),
   ),
+  /** Sent before the project's workspace default was known; delivery decides between checkouts. */
+  provisionalWorkspace: Schema.optionalKey(
+    Schema.Struct({
+      projectCwd: Schema.String,
+      plainProjectBaseBranch: Schema.optionalKey(Schema.String),
+      repositories: Schema.optionalKey(Schema.Array(Schema.Struct({ path: Schema.String }))),
+    }),
+  ),
   branch: Schema.optionalKey(Schema.String),
   triagePrompt: Schema.optionalKey(Schema.String),
   draftId: Schema.optionalKey(Schema.String),
@@ -131,7 +139,7 @@ export const OutboxTurn = Schema.Struct({
 export type OutboxTurn = typeof OutboxTurn.Type;
 
 export const StoredOutboxEntry = Schema.Struct({
-  schemaVersion: Schema.Literals([1, 2, 4, 5]),
+  schemaVersion: Schema.Literals([1, 2, 4, 5, 6, 7]),
   id: Schema.String,
   scope: Schema.String,
   createdAt: Schema.String,
@@ -148,11 +156,20 @@ export const StoredOutboxEntry = Schema.Struct({
 });
 
 // Older builds skip a version they cannot read. They would send a voice message as an empty prompt
-// (4), or replace the text sent with it (5).
+// (4), replace the text sent with it (5), start a captain as an ordinary thread (6), or work in the
+// main checkout of a project that asks for worktrees (7).
 export function encodeStoredOutboxEntry(
   entry: Omit<typeof StoredOutboxEntry.Type, "schemaVersion">,
 ) {
-  const { voice, input } = entry.payload;
-  const schemaVersion = voice === undefined ? 2 : input.message.text ? 5 : 4;
+  const { voice, input, provisionalWorkspace } = entry.payload;
+  const schemaVersion = provisionalWorkspace
+    ? 7
+    : input.bootstrap?.createThread?.captain
+      ? 6
+      : voice === undefined
+        ? 2
+        : input.message.text
+          ? 5
+          : 4;
   return { schemaVersion, ...entry } as const;
 }

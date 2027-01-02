@@ -30,8 +30,9 @@ const state = vi.hoisted(() => ({
     input: { threadId: string; orderKey?: string; snoozedUntil?: string; reason?: string };
   }[],
   /** The threads each captain runs, and whether all of them could be read. */
-  workers: {} as Record<string, string[]>,
-  workersRead: true,
+  /** What the server counts; null when it does not answer. */
+  captainDeletion: null as { captains: number; threads: number } | null,
+  captainDeletionInputs: [] as unknown[],
   dialogs: [] as { message: string; onConfirm: () => void; onCancel?: () => void }[],
   alerts: [] as {
     title: string;
@@ -107,33 +108,23 @@ vi.mock("../../state/atom-registry", async () => {
               ? new Set(state.holdingEnvironmentIds)
               : atom === "thread-shells"
                 ? state.shells
-                : atom.startsWith("workers:")
-                  ? (state.workers[atom.slice("workers:".length)] ?? []).map((id) => ({
-                      id,
-                      source: {},
-                      lineage: {},
-                    }))
-                  : atom === "thread-family"
-                    ? state.workersRead
-                      ? AsyncResult.success({})
-                      : AsyncResult.initial(true)
-                    : atom === "side-chats"
-                      ? []
-                      : atom === "queued-thread-keys" || atom === "pending-sync"
-                        ? new Set<string>()
-                        : new Map(
-                            (atom === "startup-list-settings"
-                              ? [...state.configUnread]
-                              : [...state.scopes.keys()].filter((id) => !state.configUnread.has(id))
-                            ).map((environmentId) => [
-                              environmentId,
-                              {
-                                environment: {
-                                  capabilities: {},
-                                },
-                              },
-                            ]),
-                          ),
+                : atom === "side-chats"
+                  ? []
+                  : atom === "queued-thread-keys" || atom === "pending-sync"
+                    ? new Set<string>()
+                    : new Map(
+                        (atom === "startup-list-settings"
+                          ? [...state.configUnread]
+                          : [...state.scopes.keys()].filter((id) => !state.configUnread.has(id))
+                        ).map((environmentId) => [
+                          environmentId,
+                          {
+                            environment: {
+                              capabilities: {},
+                            },
+                          },
+                        ]),
+                      ),
   };
   // Real atoms such as composerDraftsAtom go to a real registry; strings are stubbed state.
   return {
@@ -169,20 +160,26 @@ vi.mock("../../state/thread-order", () => ({
     };
   },
 }));
+vi.mock("../../state/orchestration", async () => {
+  const Effect = await import("effect/Effect");
+  return {
+    orchestrationEnvironment: {
+      captainDeletion: {
+        label: "captain-deletion",
+        run: (_registry: unknown, { input }: { input: unknown }) => {
+          state.captainDeletionInputs.push(input);
+          return state.captainDeletion === null
+            ? Effect.fail("offline")
+            : Effect.succeed(state.captainDeletion);
+        },
+      },
+    },
+  };
+});
 vi.mock("../../state/threads", () => ({
   environmentThreadShells: {
     threadShellsAtom: "thread-shells",
     sideChatsAtom: () => "side-chats",
-    descendantSubagentsAtom: ({ threadId }: { threadId: string }) => `workers:${threadId}`,
-  },
-  threadFamilies: {
-    familyAtom: () => "thread-family",
-    readWithFamily: async (
-      _registry: unknown,
-      _environment: string,
-      _id: string,
-      read: () => unknown,
-    ) => read(),
   },
   showLatestThreadRows: () => {
     state.holdingEnvironmentIds = state.heldReplay;
@@ -287,8 +284,8 @@ beforeEach(() => {
   state.configUnread = new Set();
   state.requests = [];
   state.shells = [];
-  state.workers = {};
-  state.workersRead = true;
+  state.captainDeletion = null;
+  state.captainDeletionInputs = [];
   state.dialogs = [];
   state.alerts = [];
   state.afterRequest = undefined;
@@ -372,29 +369,32 @@ describe("deleting a captain", () => {
   };
 
   it("says how many threads go with it", async () => {
-    state.workers = { captain: ["a", "b"] };
+    state.captainDeletion = { captains: 1, threads: 2 };
     useThreadListActions().confirmDeleteThread(captain);
     expect(await message()).toContain("2 threads that this captain runs are deleted with it.");
   });
 
   it("does not guess when its threads could not be read", async () => {
-    state.workersRead = false;
     useThreadListActions().confirmDeleteThread(captain);
     expect(await message()).toContain("Every thread that this captain runs is deleted with it.");
   });
 
-  it("does not count a selected thread twice", async () => {
-    state.workers = { captain: ["a", "thread"] };
+  it("names every selected thread, so the server counts none of them twice", async () => {
+    state.captainDeletion = { captains: 1, threads: 1 };
     useThreadListActions().confirmDeleteThreads([captain, makeThread()]);
     const shown = await message();
     expect(shown).toContain("These 2 threads will be permanently deleted");
     expect(shown).toContain("1 thread that this captain runs is deleted with it.");
+    expect(state.captainDeletionInputs).toEqual([
+      { threadIds: ["captain", "thread"], projectIds: [] },
+    ]);
   });
 
   it("asks at once for a thread that is no captain", () => {
     useThreadListActions().confirmDeleteThread(makeThread());
     expect(state.dialogs).toHaveLength(1);
     expect(state.dialogs[0]!.message).not.toContain("captain");
+    expect(state.captainDeletionInputs).toEqual([]);
   });
 });
 

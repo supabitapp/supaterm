@@ -2489,6 +2489,7 @@ export const layerServerConfigWsRpc = (connection: {
           shellSyncGeneration: shellSyncGeneration.id,
           shellThreadFamilies: true,
           threadLinkMetadata: true,
+          captainDeletion: true,
           shellOlderDone: true,
           threadResumeCompletionMarker: true,
           threadSnapshotPagination: true,
@@ -3802,6 +3803,16 @@ export const layerWsRpc = (
                 (cause) =>
                   new OrchestrationV2GetShellSnapshotError({
                     message: "Failed to load thread link metadata",
+                    cause,
+                  }),
+              ),
+            ),
+          [ORCHESTRATION_V2_WS_METHODS.getCaptainDeletion]: (input) =>
+            threadManagement.getCaptainDeletion(input).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new OrchestrationV2GetShellSnapshotError({
+                    message: "Failed to count the threads of captains",
                     cause,
                   }),
               ),

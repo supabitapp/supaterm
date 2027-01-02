@@ -2172,6 +2172,11 @@ describe("Working section", () => {
     const layout = build({ threads: [late, captain("captain")] });
     expect(ids(layout)).toEqual(["captain", "finished-late"]);
     expect([layout.activeCount, layout.workingCount]).toEqual([1, 0]);
+    // The number counts a captain once one of its threads wants the user.
+    const idle = captain("idle", { runtime: null });
+    const asking = captain("asking", { hasPendingApprovals: true });
+    expect(build({ threads: [late, idle] }).activeCount).toBe(1);
+    expect(build({ threads: [late, idle, asking] }).activeCount).toBe(2);
     const grouped = build({
       threads: [late, captain("captain", { group }), { ...threads[0]!, group }],
     });

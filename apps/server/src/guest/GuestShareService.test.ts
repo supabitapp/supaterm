@@ -1142,6 +1142,97 @@ it.effect("gives the guest of a captain what its chat shows, never its other thr
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("leads the guest of a captain past hidden work to what its chat shows", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares, token } = yield* shareThread;
+    const runId = yield* ownerRun;
+    const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+    const now = yield* DateTime.now;
+    const event = { threadId, providerInstanceId: instanceId, occurredAt: now };
+    const turnItem = (id: string, ordinal: number, payload: object) => ({
+      ...event,
+      id: EventId.make(`event:${id}`),
+      type: "turn-item.updated" as const,
+      driver: ProviderDriverKind.make("codex"),
+      payload: {
+        id: TurnItemId.make(id),
+        threadId,
+        runId,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal,
+        title: null,
+        status: "completed" as const,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+        ...payload,
+      } as OrchestrationV2TurnItem,
+    });
+    yield* (yield* EventSink.EventSinkV2).write({
+      events: [
+        {
+          ...event,
+          id: EventId.make("event:captain-on"),
+          type: "thread.metadata-updated" as const,
+          payload: { ...thread, captain: { promotedAt: DateTime.formatIso(now) } },
+        },
+        turnItem("item:question", 1, {
+          type: "user_message",
+          messageId: MessageId.make("message:question"),
+          text: "Is it released?",
+          createdBy: "user",
+          creationSource: "web",
+          inputIntent: "turn_start",
+          attachments: [],
+        }),
+        turnItem("item:answer", 2, {
+          type: "dynamic_tool",
+          toolName: "mcp__supaterm__message_user",
+          input: { message: "It is out" },
+          output: { sentMessage: "It is out" },
+        }),
+        ...Array.from({ length: 600 }, (_, index) =>
+          turnItem(`item:hidden-${index}`, index + 3, {
+            type: "dynamic_tool",
+            toolName: "mcp__supaterm__supaterm_thread_read",
+            input: {},
+            output: {},
+          }),
+        ),
+      ],
+    });
+
+    const [, opening] = Array.from(
+      yield* Stream.runCollect(Stream.take(yield* guestShares.stream(token), 2)),
+    );
+    if (opening?.type !== "thread" || opening.item.kind !== "snapshot") {
+      return assert.fail("Expected the thread snapshot second.");
+    }
+    assert.isTrue(opening.item.hasMoreHistory);
+    let cursor = opening.item.historyCursor ?? null;
+    const shown: Array<string> = [];
+    const received: Array<string> = [JSON.stringify(opening)];
+    while (cursor !== null) {
+      received.push(Buffer.from(cursor, "base64url").toString("utf8"));
+      const page: OrchestrationV2ThreadHistoryPage = yield* guestShares.history(token, cursor);
+      shown.unshift(...page.items.map((row) => row.sourceItemId));
+      received.push(JSON.stringify(page));
+      assert.equal(page.hasMoreHistory, page.nextCursor !== null);
+      cursor = page.nextCursor;
+    }
+    assert.deepEqual(shown.slice(-2), ["item:question", "item:answer"]);
+    assert.notInclude(received.join("\n"), "item:hidden");
+    assert.equal(
+      (yield* Effect.flip(guestShares.history(token, "not-a-cursor"))).reason,
+      "unavailable",
+    );
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("pages the guest back through turns older than the stream's snapshot", () =>
   Effect.gen(function* () {
     const { guestShares, token } = yield* shareThread;

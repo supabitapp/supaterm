@@ -1,60 +1,76 @@
-import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
-import type {
-  OrchestrationV2ThreadFamily,
-  OrchestrationV2ThreadShell,
-} from "@supaterm/contracts/orchestrationV2";
+import { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { OrchestrationV2CaptainDeletion } from "@supaterm/contracts/orchestrationV2";
 import { mSource } from "gt-i18n";
-import * as Cause from "effect/Cause";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
-import * as Atom from "effect/reactivity/Atom";
+import * as Effect from "effect/Effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it } from "vite-plus/test";
 
 import { createCaptainDeletionNote } from "./captainDeletion.ts";
 
-const environmentId = EnvironmentId.make("desk");
-const captain = (id: string) => ({ environmentId, threadId: ThreadId.make(id) });
-const worker = (id: string, creationSource = "mcp") =>
-  ({
-    id: ThreadId.make(id),
-    creationSource,
-    lineage: { relationshipToParent: "subagent" },
-  }) as unknown as OrchestrationV2ThreadShell;
+const desk = EnvironmentId.make("desk");
+const box = EnvironmentId.make("box");
+const thread = (environmentId: EnvironmentId, id: string) => ({
+  environmentId,
+  threadId: ThreadId.make(id),
+});
+const project = (environmentId: EnvironmentId) => ({
+  environmentId,
+  projectId: ProjectId.make("app"),
+});
 
-it("says how many threads go with the captains that are deleted", async () => {
-  const workers: Record<string, ReadonlyArray<OrchestrationV2ThreadShell>> = {
-    release: [worker("notes"), worker("tag"), worker("native", "provider")],
-    nested: [worker("tag")],
-    idle: [],
-    unread: [worker("notes")],
-  };
-  const settled = AsyncResult.success<OrchestrationV2ThreadFamily, string>({
-    snapshotSequence: 1,
-    threads: [],
-  });
-  const unread = AsyncResult.failure<OrchestrationV2ThreadFamily, string>(Cause.fail("offline"));
+/** A note whose machines answer with `answers`; one without an answer is offline. */
+function setup(answers: Record<string, OrchestrationV2CaptainDeletion>) {
+  const asked: Array<unknown> = [];
   const note = createCaptainDeletionNote({
     registry: AtomRegistry.make(),
-    families: {
-      familyAtom: (_environmentId, threadId) => Atom.make(threadId === "unread" ? unread : settled),
-      readWithFamily: async (_registry, _environmentId, _threadId, read) => read(),
+    captainDeletion: {
+      label: "captain-deletion",
+      run: (_registry, request) => {
+        asked.push(request);
+        const answer = answers[request.environmentId];
+        return answer === undefined ? Effect.fail("offline") : Effect.succeed(answer);
+      },
     },
-    descendantSubagentsAtom: ({ threadId }) => Atom.make(workers[threadId] ?? []),
   });
+  return { note, asked };
+}
 
-  expect(await note([captain("release")], mSource)).toBe(
+it("says how many threads the server deletes with these captains", async () => {
+  const one = setup({ desk: { captains: 1, threads: 2 } });
+  const threads = [thread(desk, "release"), thread(desk, "notes")];
+  expect(await one.note({ threads, captains: 1 }, mSource)).toBe(
     "2 threads that this captain runs are deleted with it.",
   );
-  // A thread that two of them lead to counts once, and one the question names already never does.
-  expect(await note([captain("release"), captain("nested")], mSource)).toBe(
-    "2 threads that these captains run are deleted with them.",
+  // The server leaves out the threads that the question names already.
+  expect(one.asked).toEqual([
+    { environmentId: desk, input: { threadIds: ["release", "notes"], projectIds: [] } },
+  ]);
+
+  const both = setup({ desk: { captains: 1, threads: 1 }, box: { captains: 1, threads: 2 } });
+  const captains = [thread(desk, "release"), thread(box, "docs")];
+  expect(await both.note({ threads: captains, captains: 2 }, mSource)).toBe(
+    "3 threads that these captains run are deleted with them.",
   );
-  expect(await note([captain("release")], mSource, (thread) => thread.id === "tag")).toBe(
+  const idle = setup({ desk: { captains: 1, threads: 0 } });
+  expect(await idle.note({ threads, captains: 1 }, mSource)).toBeNull();
+});
+
+it("asks about a project whose captains this client does not know", async () => {
+  const { note, asked } = setup({ desk: { captains: 1, threads: 1 } });
+  expect(await note({ projects: [project(desk)] }, mSource)).toBe(
     "1 thread that this captain runs is deleted with it.",
   );
-  expect(await note([captain("idle")], mSource)).toBeNull();
-  // Without the whole family the number would be too low.
-  expect(await note([captain("unread")], mSource)).toBe(
+  expect(asked).toEqual([{ environmentId: desk, input: { threadIds: [], projectIds: ["app"] } }]);
+});
+
+it("gives no number when a machine does not answer, and asks nothing without a captain", async () => {
+  const { note, asked } = setup({});
+  expect(await note({ threads: [thread(desk, "fix")], captains: 0 }, mSource)).toBeNull();
+  expect(asked).toEqual([]);
+  expect(await note({ threads: [thread(desk, "release")], captains: 1 }, mSource)).toBe(
     "Every thread that this captain runs is deleted with it.",
+  );
+  expect(await note({ projects: [project(desk)] }, mSource)).toBe(
+    "Every thread that these captains run is deleted with them.",
   );
 });

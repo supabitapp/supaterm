@@ -5011,6 +5011,7 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   getArtifactThumbnail: "orchestration.getArtifactThumbnail",
   getThreadFamily: "orchestration.getThreadFamily",
   getThreadTitles: "orchestration.getThreadTitles",
+  getCaptainDeletion: "orchestration.getCaptainDeletion",
   getThreadLinkMetadata: "orchestration.getThreadLinkMetadata",
   getWorktreeThreadIds: "orchestration.getWorktreeThreadIds",
   getOlderDoneThreads: "orchestration.getOlderDoneThreads",
@@ -5282,6 +5283,24 @@ export const OrchestrationV2GetThreadTitlesInput = Schema.Struct({
 
 /** Titles of the requested threads that exist, archived ones included. Deleted and unknown ids are absent. */
 export const OrchestrationV2ThreadTitles = Schema.Record(ThreadId, Schema.String);
+
+/** What a delete confirmation asks about: these threads and every thread in these projects. */
+export const OrchestrationV2GetCaptainDeletionInput = Schema.Struct({
+  threadIds: Schema.Array(ThreadId),
+  projectIds: Schema.Array(ProjectId),
+});
+export type OrchestrationV2GetCaptainDeletionInput =
+  typeof OrchestrationV2GetCaptainDeletionInput.Type;
+
+/**
+ * The captains among them, archived ones included, and how many threads that they run are deleted
+ * with them, in any project. `threads` leaves out the requested `threadIds`.
+ */
+export const OrchestrationV2CaptainDeletion = Schema.Struct({
+  captains: NonNegativeInt,
+  threads: NonNegativeInt,
+});
+export type OrchestrationV2CaptainDeletion = typeof OrchestrationV2CaptainDeletion.Type;
 
 export const OrchestrationV2ThreadLinkMetadata = Schema.Struct({
   title: Schema.String,

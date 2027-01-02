@@ -4,7 +4,6 @@ import { mapAtomCommandResult, settlePromise } from "@supaterm/client-runtime/st
 import { shellSnapshotSequence } from "@supaterm/client-runtime/state/shell";
 import { useGT, useMessages } from "gt-react";
 
-import type { EnvironmentId, ProjectId } from "@supaterm/contracts/baseSchemas";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { captainDeletionNote } from "../lib/threadDeleteConfirmation";
 import { releaseProjectDraftUploads } from "../lib/composerDraftUploads";
@@ -61,16 +60,11 @@ export function useRemoveProjectMembers() {
         },
         resolveMessage,
       );
-    const isRemoved = (environmentId: EnvironmentId, projectId: ProjectId) =>
-      members.some((member) => member.environmentId === environmentId && member.id === projectId);
     const confirmed = await settlePromise(async () => {
-      // A captain's threads can be in other projects, and go with it all the same.
+      // The question counts listed threads, and a captain's threads are not in the list.
       const captainNote = await captainDeletionNote(
-        projectThreads
-          .filter((thread) => thread.captain != null)
-          .map((thread) => scopeThreadRef(thread.environmentId, thread.id)),
+        { projects: members.map((member) => scopeProjectRef(member.environmentId, member.id)) },
         resolveMessage,
-        (worker, captain) => isRemoved(captain.environmentId, worker.projectId),
       );
       return api.dialogs.confirm(
         [confirmationMessage, ...(captainNote === null ? [] : [captainNote])].join("\n"),

@@ -1,71 +1,87 @@
-import type { ScopedThreadRef } from "@supaterm/contracts/environment";
-import {
-  isProviderNativeSubagentThread,
-  type OrchestrationV2ThreadShell,
+import type { EnvironmentId, ProjectId, ThreadId } from "@supaterm/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@supaterm/contracts/environment";
+import type {
+  OrchestrationV2CaptainDeletion,
+  OrchestrationV2GetCaptainDeletionInput,
 } from "@supaterm/contracts/orchestrationV2";
-import type * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { msg, part, plural, type M } from "gt-i18n";
 
-import { threadKey } from "./entities.ts";
-import { threadFamilyRead, type createThreadFamilyAtoms } from "./threadFamilies.ts";
+import { runAtomCommand, type AtomCommand } from "./runtime.ts";
 
-type IsCounted = (thread: OrchestrationV2ThreadShell, captain: ScopedThreadRef) => boolean;
+/** Every thread a confirmation deletes and how many captains are among them, or its projects. */
+type CaptainDeletionTarget =
+  | { readonly threads: ReadonlyArray<ScopedThreadRef>; readonly captains: number }
+  | { readonly projects: ReadonlyArray<ScopedProjectRef> };
 
 /**
  * What a delete confirmation adds for the captains it deletes: how many threads go with them. Those
- * are the threads they run on their own machine. Null when nothing goes with them. `counted` names
- * the threads that the confirmation counts already.
+ * are the threads they run on their own machine, and the server counts them, as clients hold no
+ * archived thread and not every Done one. Null when nothing goes with them.
  */
-export function createCaptainDeletionNote(input: {
+export function createCaptainDeletionNote<E>(input: {
   readonly registry: AtomRegistry.AtomRegistry;
-  readonly families: Pick<
-    ReturnType<typeof createThreadFamilyAtoms>,
-    "familyAtom" | "readWithFamily"
+  readonly captainDeletion: AtomCommand<
+    {
+      readonly environmentId: EnvironmentId;
+      readonly input: OrchestrationV2GetCaptainDeletionInput;
+    },
+    OrchestrationV2CaptainDeletion,
+    E
   >;
-  readonly descendantSubagentsAtom: (
-    captain: ScopedThreadRef,
-  ) => Atom.Atom<ReadonlyArray<OrchestrationV2ThreadShell>>;
 }) {
-  const { registry, families, descendantSubagentsAtom } = input;
-
-  /** Null when the threads could not be read. */
-  const countThreads = async (captains: ReadonlyArray<ScopedThreadRef>, counted?: IsCounted) => {
-    const workers = new Set<string>();
-    const read = await Promise.all(
-      captains.map((captain) => {
-        const { environmentId, threadId } = captain;
-        // The list leaves out threads that finished, so this asks for all of them.
-        return families.readWithFamily(registry, environmentId, threadId, () => {
-          for (const thread of registry.get(descendantSubagentsAtom(captain))) {
-            if (!isProviderNativeSubagentThread(thread) && !counted?.(thread, captain)) {
-              workers.add(threadKey({ environmentId, threadId: thread.id }));
-            }
-          }
-          return (
-            threadFamilyRead(registry.get(families.familyAtom(environmentId, threadId))) ===
-            "settled"
-          );
-        });
-      }),
+  /** Null when a machine did not answer. */
+  const read = async (
+    target: CaptainDeletionTarget,
+  ): Promise<OrchestrationV2CaptainDeletion | null> => {
+    const byEnvironment = new Map<
+      EnvironmentId,
+      { readonly threadIds: Array<ThreadId>; readonly projectIds: Array<ProjectId> }
+    >();
+    const inputFor = (environmentId: EnvironmentId) => {
+      const found = byEnvironment.get(environmentId) ?? { threadIds: [], projectIds: [] };
+      byEnvironment.set(environmentId, found);
+      return found;
+    };
+    if ("projects" in target) {
+      for (const { environmentId, projectId } of target.projects)
+        inputFor(environmentId).projectIds.push(projectId);
+    } else {
+      for (const { environmentId, threadId } of target.threads)
+        inputFor(environmentId).threadIds.push(threadId);
+    }
+    const results = await Promise.all(
+      [...byEnvironment].map(([environmentId, ids]) =>
+        runAtomCommand(
+          input.registry,
+          input.captainDeletion,
+          { environmentId, input: ids },
+          { reportFailure: false },
+        ),
+      ),
     );
-    return read.every(Boolean) ? workers.size : null;
+    let captains = 0;
+    let threads = 0;
+    for (const result of results) {
+      if (!AsyncResult.isSuccess(result)) return null;
+      captains += result.value.captains;
+      threads += result.value.threads;
+    }
+    return { captains, threads };
   };
 
-  return async (
-    captains: ReadonlyArray<ScopedThreadRef>,
-    resolve: M,
-    counted?: IsCounted,
-  ): Promise<string | null> => {
-    if (captains.length === 0) return null;
-    const count = await countThreads(captains, counted);
-    if (count === 0) return null;
-    if (count === null) {
-      return captains.length === 1
+  return async (target: CaptainDeletionTarget, resolve: M): Promise<string | null> => {
+    if (!("projects" in target) && target.captains === 0) return null;
+    const deletion = await read(target);
+    if (deletion === null) {
+      return !("projects" in target) && target.captains === 1
         ? resolve(msg("Every thread that this captain runs is deleted with it."))
         : resolve(msg("Every thread that these captains run is deleted with them."));
     }
-    return captains.length === 1
+    const count = deletion.threads;
+    if (count === 0) return null;
+    return deletion.captains === 1
       ? resolve(
           msg`${plural(
             { count },

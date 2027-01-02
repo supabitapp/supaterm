@@ -66,6 +66,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
 import {
   buildBoundedThreadProjection,
+  computeLatestLocalTurnOrdinal,
   THREAD_HISTORY_PAGE_POLICY,
   THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
 } from "../orchestration-v2/threadHistoryPaging.ts";
@@ -87,6 +88,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { makeGuestActions } from "./guestActions.ts";
 import { GuestRelay, type GuestRelayReach } from "./GuestRelay.ts";
+import { makeGuestCursors } from "./guestCursor.ts";
 import {
   guestEvent,
   guestHistoryPage,
@@ -274,6 +276,7 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const documents = yield* DocumentText.DocumentText;
   const signer = yield* PayloadSigner.make(SIGNING_SECRET_NAME);
+  const cursors = makeGuestCursors(signer);
   /** A truncated HMAC keeps links short. 128 bits is still far beyond guessing range. */
   const signature = (shareId: string) =>
     signer.sign(`guest-link:${shareId}`).pipe(
@@ -640,11 +643,23 @@ const make = Effect.gen(function* () {
     const untilExpiry = Effect.sleep(
       Math.max(0, Date.parse(share.expiresAt) - DateTime.toEpochMillis(yield* DateTime.now)),
     );
-    const bounded = buildBoundedThreadProjection({
+    // Bounded before the guest's rows are picked, so the cursor stays where the window ends even
+    // when none of its rows are shown.
+    const window = buildBoundedThreadProjection({
       snapshotSequence: snapshot.snapshotSequence,
-      projection: projectThreadProjectionForWire(guestProjection(snapshot.projection, access)),
+      projection: projectThreadProjectionForWire(snapshot.projection),
       pruneOffWindowMessages: true,
     });
+    const projection = guestProjection(window.projection, access);
+    const bounded = {
+      projection,
+      historyCursor:
+        window.historyCursor === null
+          ? null
+          : yield* cursors.seal(share.id, window.historyCursor).pipe(Effect.orDie),
+      hasMoreHistory: window.hasMoreHistory,
+      latestLocalTurnOrdinal: computeLatestLocalTurnOrdinal(projection.turnItems),
+    };
     const openingSnapshot: OrchestrationV2ThreadStreamItem = {
       kind: "snapshot",
       snapshotSequence: snapshot.snapshotSequence,
@@ -750,11 +765,20 @@ const make = Effect.gen(function* () {
 
   const history = Effect.fn("GuestShareService.history")(function* (token: string, cursor: string) {
     const { thread, share } = yield* authorize(token);
+    const position = yield* cursors.open(share.id, cursor).pipe(Effect.orDie);
+    if (Option.isNone(position)) return yield* unavailable;
     const page = yield* orchestrator
-      .getThreadHistoryPage(thread.id, cursor)
+      .getThreadHistoryPage(thread.id, position.value)
       .pipe(Effect.mapError(() => unavailable));
     observe?.("guestHistory", page.items);
-    return compactHistoryPageForWire(guestHistoryPage(page, guestShareAccess(share), thread));
+    const nextCursor =
+      page.nextCursor === null
+        ? null
+        : yield* cursors.seal(share.id, page.nextCursor).pipe(Effect.orDie);
+    return compactHistoryPageForWire({
+      ...guestHistoryPage(page, guestShareAccess(share), thread),
+      nextCursor,
+    });
   });
 
   const commandOutput = Effect.fn("GuestShareService.commandOutput")(function* (

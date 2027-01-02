@@ -94,8 +94,8 @@ import {
   type EnvironmentThreadShell,
 } from "@supaterm/client-runtime/state/models";
 import {
+  countsInNeedsYou,
   hasUnseenCompletion,
-  threadsAttention,
 } from "@supaterm/client-runtime/state/thread-row-status";
 import {
   parseScopedThreadKey,
@@ -952,9 +952,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
           }),
     ),
     draggableThreadKeys,
-    threadsNeedingUser: active.filter((thread) =>
-      thread.captain ? threadsAttention([thread]).length > 0 : !isWorking(thread),
-    ).length,
+    threadsNeedingUser: active.filter((thread) => countsInNeedsYou(thread, isWorking)).length,
     activeThreads: captainsFirst(
       adjacentGroupMembers(
         optimisticDrop?.section !== "active" || optimisticDrop.order === null

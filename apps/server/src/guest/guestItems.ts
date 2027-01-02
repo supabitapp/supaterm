@@ -6,6 +6,7 @@ import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2DomainEvent,
   OrchestrationV2Notification,
+  OrchestrationV2ProjectedTurnItem,
   OrchestrationV2ProviderSession,
   OrchestrationV2Run,
   OrchestrationV2Subagent,
@@ -346,14 +347,18 @@ export function guestEvent(
   }
 }
 
-const guestRows = <Row extends { readonly item: OrchestrationV2TurnItem }>(
-  rows: ReadonlyArray<Row>,
+/** The shown rows, numbered anew so that no gap counts the hidden ones. */
+const guestRows = (
+  rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   access: GuestShareAccess,
   role: CaptainRole,
-): Array<Row> =>
-  rows.flatMap((row) =>
-    isShownToGuest(row.item, access, role) ? [{ ...row, item: guestItem(row.item, access) }] : [],
-  );
+  toItem = (item: OrchestrationV2TurnItem) => guestItem(item, access),
+): Array<OrchestrationV2ProjectedTurnItem> =>
+  rows
+    .values()
+    .filter((row) => isShownToGuest(row.item, access, role))
+    .map((row, position) => ({ ...row, position, item: toItem(row.item) }))
+    .toArray();
 
 const guestMessages = (
   messages: ReadonlyArray<OrchestrationV2ConversationMessage>,
@@ -370,6 +375,13 @@ export function guestProjection(
   access: GuestShareAccess,
 ): OrchestrationV2ThreadProjection {
   const { thread } = projection;
+  // The snapshot's wire form leaves out a turn item that is the same object as its row's.
+  const items = new Map<OrchestrationV2TurnItem, OrchestrationV2TurnItem>();
+  const toItem = (item: OrchestrationV2TurnItem) => {
+    const shown = items.get(item) ?? guestItem(item, access);
+    items.set(item, shown);
+    return shown;
+  };
   return {
     ...projection,
     thread: guestThread(thread),
@@ -381,9 +393,9 @@ export function guestProjection(
     contextHandoffs: thread.captain == null ? projection.contextHandoffs : [],
     checkpointScopes: projection.checkpointScopes.map(guestCheckpointScope),
     turnItems: projection.turnItems.flatMap((item) =>
-      isShownToGuest(item, access, thread) ? [guestItem(item, access)] : [],
+      isShownToGuest(item, access, thread) ? [toItem(item)] : [],
     ),
-    visibleTurnItems: guestRows(projection.visibleTurnItems, access, thread),
+    visibleTurnItems: guestRows(projection.visibleTurnItems, access, thread, toItem),
   };
 }
 
@@ -392,8 +404,11 @@ export function guestHistoryPage(
   access: GuestShareAccess,
   role: CaptainRole,
 ): OrchestrationV2ThreadHistoryPage {
+  const { hasEarlierUserMessage, ...shown } = page;
   return {
-    ...page,
+    ...shown,
+    // It can be about a message that a captain's guest does not see.
+    ...(hasEarlierUserMessage && role.captain == null ? { hasEarlierUserMessage } : {}),
     items: guestRows(page.items, access, role),
     ...(page.messages ? { messages: guestMessages(page.messages, role) } : {}),
     ...(page.subagents ? { subagents: guestSubagents(page.subagents, role) } : {}),

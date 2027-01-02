@@ -35,7 +35,7 @@ import {
   watchComposerSendEdits,
 } from "./preparingComposerImages";
 import { type ComposerSubmissionIntent } from "../../composer-logic";
-import { readPendingWorkspaceDefault } from "../../lib/newDraftWorkspace";
+import { hasProvisionalWorkspace, readPendingWorkspaceDefault } from "../../lib/newDraftWorkspace";
 import { resolveSideChatCommand } from "@supaterm/client-runtime/state/side-chats";
 import { sendSideChatDraftMessage, type SideChatComposerContent } from "./useSideChat";
 import { type MultipleModelTarget, resolveMultipleModelTargets } from "./chatViewSend";
@@ -410,6 +410,8 @@ export function useComposerSend(input: ComposerSendInput) {
     // redirect must not go out for a draft that changed meanwhile.
     let promptAtSend = promptRef.current;
     const voice = recording?.voice;
+    // Read with the workspace this send was rendered with: the default can land while it prepares.
+    const workspaceIsProvisional = draftId !== null && hasProvisionalWorkspace(draftId);
     if (
       recording &&
       (recording.draftId !== draftId ||
@@ -1308,6 +1310,17 @@ export function useComposerSend(input: ComposerSendInput) {
                     : {}),
                 }
               : undefined;
+          const provisionalWorkspace =
+            workspaceIsProvisional &&
+            bootstrap &&
+            multipleModelSelections === null &&
+            !activeProjectIsScratch
+              ? {
+                  projectCwd: activeProject.workspaceRoot,
+                  ...(worktreeRepositories ? { repositories: worktreeRepositories } : {}),
+                  ...(plainProjectBaseBranch ? { plainProjectBaseBranch } : {}),
+                }
+              : undefined;
           return {
             environmentId,
             input: {
@@ -1331,6 +1344,7 @@ export function useComposerSend(input: ComposerSendInput) {
             ...(savedDraft?.triagePrompt ? { triagePrompt: savedDraft.triagePrompt } : {}),
             ...(voice ? { voice } : {}),
             ...(pendingWorktree ? { pendingWorktree } : {}),
+            ...(provisionalWorkspace ? { provisionalWorkspace } : {}),
             ...(localCheckoutBranchMismatch
               ? { branch: localCheckoutBranchMismatch.currentBranch }
               : {}),

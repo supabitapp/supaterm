@@ -283,18 +283,17 @@ function withCaptainDeletionNote(
   m: M,
   confirm: (note: string) => void,
 ): void {
-  const captains = threads.flatMap((thread) =>
-    thread.captain == null ? [] : [scopeThreadRef(thread.environmentId, thread.id)],
-  );
-  if (captains.length === 0) {
+  const captains = threads.filter((thread) => thread.captain != null).length;
+  if (captains === 0) {
     confirm("");
     return;
   }
-  const selected = new Set(
-    threads.map((thread) => scopedThreadKey(thread.environmentId, thread.id)),
-  );
-  void captainDeletionNote(captains, m, (worker, { environmentId }) =>
-    selected.has(scopedThreadKey(environmentId, worker.id)),
+  void captainDeletionNote(
+    {
+      threads: threads.map((thread) => scopeThreadRef(thread.environmentId, thread.id)),
+      captains,
+    },
+    m,
   ).then((note) => confirm(note === null ? "" : `\n\n${note}`));
 }
 

@@ -51,6 +51,8 @@ import {
   isOrchestrationV2RunInterruptible,
   isOrchestrationV2RunInProgress,
   OrchestrationV2RunStatus,
+  type OrchestrationV2CaptainDeletion,
+  type OrchestrationV2GetCaptainDeletionInput,
   type OrchestrationV2ThreadLinkMetadata,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2SearchThreadResult,
@@ -978,9 +980,15 @@ export interface ProjectionStoreV2Shape {
       readonly parentThreadId: ThreadId;
       readonly projectId: ProjectId;
       readonly sideChat: boolean;
+      /** A subagent that the provider runs itself. */
+      readonly native: boolean;
     }>,
     ProjectionStoreV2Error
   >;
+  /** Counts what `listLiveNestedThreads` takes along with each captain that is deleted. */
+  readonly getCaptainDeletion: (
+    input: OrchestrationV2GetCaptainDeletionInput,
+  ) => Effect.Effect<OrchestrationV2CaptainDeletion, ProjectionStoreV2Error>;
   readonly hasPendingDelegatedCompletion: (
     childThreadId: ThreadId,
   ) => Effect.Effect<boolean, ProjectionStoreV2Error>;
@@ -11191,9 +11199,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         readonly parent_thread_id: string;
         readonly project_id: string;
         readonly side_chat: number | null;
+        readonly native: number;
       }>`SELECT
           t.thread_id,
           t.project_id,
+          json_extract(t.payload_json, '$.creationSource') IS 'provider' AS native,
           json_extract(t.payload_json, '$.lineage.sideChat') AS side_chat,
           json_extract(t.payload_json, '$.lineage.parentThreadId') AS parent_thread_id
         FROM orchestration_v2_projection_threads t
@@ -11211,10 +11221,44 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             parentThreadId: ThreadId.make(row.parent_thread_id),
             projectId: ProjectId.make(row.project_id),
             sideChat: row.side_chat === 1,
+            native: row.native === 1,
           })),
         ),
         Effect.mapError(controlReadError(threadId)),
       );
+    const getCaptainDeletion = Effect.fn("ProjectionStore.getCaptainDeletion")(function* ({
+      threadIds,
+      projectIds,
+    }: OrchestrationV2GetCaptainDeletionInput) {
+      const captains = yield* sql<{ readonly thread_id: string }>`
+        SELECT thread_id FROM orchestration_v2_projection_threads
+        WHERE deleted_at IS NULL
+          AND (thread_id IN (SELECT value FROM json_each(${encodeIdList(threadIds)}))
+            OR project_id IN (SELECT value FROM json_each(${encodeIdList(projectIds)})))
+          AND CASE WHEN json_valid(payload_json)
+            THEN json_type(payload_json, '$.captain') = 'object' END`.pipe(
+        Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))),
+        Effect.mapError(shellSnapshotReadError),
+      );
+      const requested = new Set<ThreadId>(threadIds);
+      const visited = new Set<ThreadId>(captains);
+      const workers = new Set<ThreadId>();
+      for (const captain of captains) {
+        const nested = yield* listLiveNestedThreads(captain);
+        const queue = [captain];
+        for (const parentId of queue) {
+          for (const child of nested) {
+            // A captain's side chats are the user's own, as for any other thread.
+            if (child.parentThreadId !== parentId || child.sideChat) continue;
+            if (visited.has(child.threadId)) continue;
+            visited.add(child.threadId);
+            queue.push(child.threadId);
+            if (!child.native && !requested.has(child.threadId)) workers.add(child.threadId);
+          }
+        }
+      }
+      return { captains: captains.length, threads: workers.size };
+    });
     const hasPendingDelegatedCompletion: ProjectionStoreV2Shape["hasPendingDelegatedCompletion"] =
       Effect.fn("ProjectionStore.hasPendingDelegatedCompletion")((childThreadId) =>
         sql`SELECT 1 FROM orchestration_v2_projection_subagents AS task
@@ -16294,6 +16338,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       listIdleAppOwnedChildThreadIds: readOnReader(listIdleAppOwnedChildThreadIds),
       findAppOwnedTaskThreadId: readOnReader(findAppOwnedTaskThreadId),
       listLiveNestedThreads: readOnReader(listLiveNestedThreads),
+      getCaptainDeletion: readOnReader(getCaptainDeletion),
       hasPendingDelegatedCompletion: readOnReader(hasPendingDelegatedCompletion),
       getNextTurnItemOrdinal: readOnReader(getNextTurnItemOrdinal),
       getTurnItem: readOnReader(getTurnItem),

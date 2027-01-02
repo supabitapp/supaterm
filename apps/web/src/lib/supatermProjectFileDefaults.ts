@@ -5,7 +5,12 @@ import {
   type SupatermProjectFile,
 } from "@supaterm/contracts/supatermProjectFile";
 import { parseSupatermProjectFile } from "@supaterm/shared/supatermProjectFile";
-import { executeAtomQuery } from "@supaterm/client-runtime/state/runtime";
+import {
+  executeAtomQuery,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@supaterm/client-runtime/state/runtime";
+import { shouldRetryThreadOutboxDelivery } from "@supaterm/client-runtime/thread-outbox";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
@@ -15,6 +20,7 @@ import {
 } from "~/components/files/projectFilesQueryState";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentPresentations } from "~/state/presentation";
+import { OutboxCommandError } from "~/state/threadOutboxDelivery";
 
 function toSupatermProjectFile(
   environmentId: EnvironmentId,
@@ -75,6 +81,34 @@ export async function readSupatermProjectFile(
     workspaceRoot,
     result._tag === "Success" ? result.value : lastRead,
   );
+}
+
+const DELIVERY_READ_TIMEOUT_MS = 15_000;
+
+/**
+ * The project file for a queued message. A lost connection throws so delivery retries, because a
+ * missing answer would read as a project without defaults.
+ */
+export async function readSupatermProjectFileForDelivery(
+  environmentId: EnvironmentId,
+  workspaceRoot: string,
+): Promise<SupatermProjectFile | null> {
+  const result = await executeAtomQuery(
+    appAtomRegistry,
+    getProjectFileQueryAtom(environmentId, workspaceRoot, SUPATERM_PROJECT_FILE_NAME),
+    {
+      refresh: true,
+      reportDefect: false,
+      reportFailure: false,
+      signal: AbortSignal.timeout(DELIVERY_READ_TIMEOUT_MS),
+    },
+  );
+  if (result._tag === "Success")
+    return toSupatermProjectFile(environmentId, workspaceRoot, result.value);
+  if (isAtomCommandInterrupted(result)) throw new OutboxCommandError({ issue: "interrupted" });
+  const error = squashAtomCommandFailure(result);
+  if (shouldRetryThreadOutboxDelivery(error)) throw error;
+  return null;
 }
 
 /** The project's settled supaterm.json, or `undefined` while none has loaded or a refresh is in flight. */

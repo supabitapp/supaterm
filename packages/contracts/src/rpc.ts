@@ -355,6 +355,8 @@ import {
   OrchestrationV2WorktreeThreadIds,
   OrchestrationV2GetNativeChildWorkInput,
   OrchestrationV2GetNativeChildWorkResult,
+  OrchestrationV2CaptainDeletion,
+  OrchestrationV2GetCaptainDeletionInput,
   OrchestrationV2GetThreadTitlesInput,
   OrchestrationV2ThreadLinkMetadata,
   OrchestrationV2ThreadTitles,
@@ -2484,6 +2486,15 @@ const WsOrchestrationV2GetThreadTitlesRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS
   error: Schema.Union([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError]),
 });
 
+const WsOrchestrationV2GetCaptainDeletionRpc = Rpc.make(
+  ORCHESTRATION_V2_WS_METHODS.getCaptainDeletion,
+  {
+    payload: OrchestrationV2GetCaptainDeletionInput,
+    success: OrchestrationV2CaptainDeletion,
+    error: Schema.Union([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError]),
+  },
+);
+
 const WsOrchestrationV2GetThreadLinkMetadataRpc = Rpc.make(
   ORCHESTRATION_V2_WS_METHODS.getThreadLinkMetadata,
   {
@@ -3111,6 +3122,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2GetArchivedShellSnapshotRpc,
   WsOrchestrationV2GetThreadFamilyRpc,
   WsOrchestrationV2GetThreadTitlesRpc,
+  WsOrchestrationV2GetCaptainDeletionRpc,
   WsOrchestrationV2GetThreadLinkMetadataRpc,
   WsOrchestrationV2GetWorktreeThreadIdsRpc,
   WsOrchestrationV2GetOlderDoneThreadsRpc,

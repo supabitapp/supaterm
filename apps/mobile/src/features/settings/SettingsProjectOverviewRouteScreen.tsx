@@ -400,16 +400,10 @@ function ProjectOverviewContent(props: {
       },
       messages,
     );
-    const isRemoved = (environmentId: string, projectId: string) =>
-      members.some((member) => member.environmentId === environmentId && member.id === projectId);
-    const captains = threads
-      .filter(
-        (thread) => thread.captain != null && isRemoved(thread.environmentId, thread.projectId),
-      )
-      .map(({ environmentId, id }) => ({ environmentId, threadId: id }));
-    // A captain's threads can be in other projects, and go with it all the same.
-    const captainNote = await captainDeletionNote(captains, messages, (worker, captain) =>
-      isRemoved(captain.environmentId, worker.projectId),
+    // The question counts listed threads, and a captain's threads are not in the list.
+    const captainNote = await captainDeletionNote(
+      { projects: members.map(({ environmentId, id }) => ({ environmentId, projectId: id })) },
+      messages,
     );
     Dialog.confirm({
       title: plan.targetKind === "checkout" ? gt`Remove checkout` : gt`Remove project`,

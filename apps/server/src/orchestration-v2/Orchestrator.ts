@@ -28,6 +28,8 @@ import { threadIssueKeysEqual } from "@supaterm/contracts/issue";
 import { managedRuntimeModeCeilingMessage } from "@supaterm/contracts/managedPolicy";
 import type { ModelSelection } from "@supaterm/contracts/modelSelection";
 import {
+  type OrchestrationV2CaptainDeletion,
+  type OrchestrationV2GetCaptainDeletionInput,
   type OrchestrationV2ThreadLinkMetadata,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2SearchThreadResult,
@@ -934,6 +936,10 @@ export interface OrchestratorV2Shape {
   readonly getThreadTitles: (
     threadIds: ReadonlyArray<ThreadId>,
   ) => Effect.Effect<Record<ThreadId, string>, OrchestratorV2Error>;
+  /** The captains that deleting these threads or projects takes, and how many threads go with them. */
+  readonly getCaptainDeletion: (
+    input: OrchestrationV2GetCaptainDeletionInput,
+  ) => Effect.Effect<OrchestrationV2CaptainDeletion, OrchestratorV2Error>;
   readonly getThreadEventSequence: (
     threadId: ThreadId,
   ) => Effect.Effect<number, OrchestratorV2Error>;
@@ -14909,13 +14915,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     >,
     now: DateTime.Utc,
   ) {
-    const tasks = yield* projectionStore
-      .getRemoteDelegatedTasks(command.threadId)
-      .pipe(
-        Effect.mapError(
-          (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
-        ),
-      );
+    const tasks = yield* projectionStore.getRemoteDelegatedTasks(command.threadId).pipe(
+      Effect.mapError(
+        (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
+      ),
+      // A thread the captain took over is still the user's to mark Done, as on this machine.
+      Effect.map((tasks) => tasks.filter((task) => task.remoteChild?.claimId === undefined)),
+    );
     const thereOf = (remote: OrchestrationV2RemoteTaskChild) =>
       `${remote.environmentId}\n${remote.threadId}`;
     const carriers = new Map<string, NodeId>();
@@ -24896,6 +24902,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return projectionStore
         .getThreadLinkMetadata(threadIds)
         .pipe(Effect.mapError(shellProjectionError));
+    }),
+    getCaptainDeletion: Effect.fn("OrchestratorV2.getCaptainDeletion")(function (input) {
+      return projectionStore.getCaptainDeletion(input).pipe(Effect.mapError(shellProjectionError));
     }),
     getThreadTitles: Effect.fn("OrchestratorV2.getThreadTitles")(function (threadIds) {
       return projectionStore.getThreadTitles(threadIds).pipe(Effect.mapError(shellProjectionError));
