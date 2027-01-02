@@ -93,6 +93,10 @@ export interface InMemoryStorage {
     threadRemoves: number;
     vcsRefsClears: number;
   };
+  /** For a store that can name a config without reading it. */
+  serverConfigs?:
+    | Pick<Persistence.EnvironmentCacheStore["Service"], "knownServerConfig" | "keepServerConfigs">
+    | undefined;
   beforeLoadThread?:
     | ((environmentId: EnvironmentId, threadId: ThreadId) => Effect.Effect<void>)
     | undefined;

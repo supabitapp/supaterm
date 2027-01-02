@@ -1,5 +1,5 @@
 import { runEach, runIsolated } from "@supaterm/client-runtime/platform";
-import type { BackgroundActivity } from "@supaterm/client-runtime/rpc";
+import type { Wakeups } from "@supaterm/client-runtime/connection";
 import * as Atom from "effect/reactivity/Atom";
 
 /**
@@ -37,7 +37,7 @@ export function openLaunchPaintGate(): void {
  * wait. Only a change counts: an Android launch starts in the background, until its screen attaches.
  */
 export const openLaunchPaintGateInBackground = (
-  appState: Pick<BackgroundActivity.AppStateSource, "onChange">,
+  appState: Pick<Wakeups.AppStateSource, "onChange">,
 ): (() => void) =>
   appState.onChange((state) => {
     if (state === "background") openLaunchPaintGate();

@@ -132,14 +132,20 @@ export function readHomeShells(
   const shells = new Map<EnvironmentId, HomeShell | null>(withoutShell.map((id) => [id, null]));
   for (const { environmentId, payload, listSettings, configDigest } of rows) {
     try {
-      const [hideTaggedThreads, hiddenThreadTags, threadGroupsEnabled, snoozePresets] =
-        JSON.parse(listSettings);
+      const [
+        hideTaggedThreads,
+        hiddenThreadTags,
+        threadGroupsEnabled,
+        snoozePresets,
+        supportsThreadGroups,
+      ] = JSON.parse(listSettings);
       shells.set(environmentId, {
         snapshot: readHomeShell(payload),
         settings: decodeListSettings({
           hideTaggedThreads: hideTaggedThreads ?? undefined,
           hiddenThreadTags: hiddenThreadTags ?? undefined,
-          threadGroupsEnabled: threadGroupsEnabled ?? undefined,
+          threadGroupsEnabled:
+            supportsThreadGroups === true ? (threadGroupsEnabled ?? undefined) : false,
           snoozePresets: snoozePresets ?? undefined,
         }),
         configDigest: isServerConfigDigest(configDigest) ? configDigest : null,

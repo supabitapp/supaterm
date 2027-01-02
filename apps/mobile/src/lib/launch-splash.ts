@@ -27,6 +27,19 @@ export function useLaunchSplashPhase() {
   return useSyncExternalStore(subscribe, launchSplashPhase);
 }
 
+/** Runs `task` once the native launch splash is gone. */
+export function whenLaunchSplashHidden(task: () => void): void {
+  if (phase === "hidden") {
+    task();
+    return;
+  }
+  const stop = subscribe(() => {
+    if (phase !== "hidden") return;
+    stop();
+    task();
+  });
+}
+
 // Welcome draws its first frame in a few frames; the limit keeps a failure from holding the splash.
 const WELCOME_HOLD_MS = 2_000;
 

@@ -1,12 +1,13 @@
 // Must stay first: the render counter wraps the DevTools hook before any React commit.
 import "./src/features/development/render-counter-entry";
 import "./src/features/development/behavior-probe-entry";
-// The keychain, the key for requests and the database take as long to answer as all of the below.
+// The keychain and the database take as long to answer as all of the below.
 import "./src/launch-reads-entry";
 // Crash reporting loads preferences, which can load GT and capture Hermes's Intl constructors.
 import "./src/i18n/intl-polyfills";
 import "./src/features/files/text-decoder-polyfill";
 import "./src/i18n/initializeI18n";
+import { runWhenFibersWait } from "@supaterm/client-runtime/platform";
 // Pin the splash screen and start storage/connection startup before evaluating App's UI graph.
 import { waitForEarlyStartup } from "./src/startup";
 import { perfProbe } from "./src/features/development/perf-probe-hooks";
@@ -24,15 +25,14 @@ let loadedApp: ComponentType | null = null;
 let loadAppPromise: Promise<ComponentType> | null = null;
 
 function loadApp(): ComponentType {
-  if (loadedApp !== null) return loadedApp;
   perfProbe?.startup("early-startup");
   require("react-native-gesture-handler");
   const { featureFlags } = require("react-native-screens") as typeof import("react-native-screens");
   // Enables iOS FormSheet sizing for nested native stacks in non-fitToContents sheets.
   featureFlags.experiment.synchronousScreenUpdatesEnabled = true;
-  loadedApp = (require("./src/App") as typeof import("./src/App")).default;
+  const App = (require("./src/App") as typeof import("./src/App")).default;
   perfProbe?.startup("app-module");
-  return loadedApp;
+  return App;
 }
 
 function startAppLoad(): Promise<ComponentType> {

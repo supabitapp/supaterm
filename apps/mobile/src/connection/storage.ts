@@ -5,7 +5,6 @@ import {
   setConnectionEnabledInCatalog,
   setConnectionLabelInCatalog,
   setConnectionPinnedInCatalog,
-  setHeaderAddressInCatalog,
   setLastConnectedRouteInCatalog,
   setRoutesInCatalog,
   removeCatalogValue,
@@ -16,7 +15,6 @@ import {
 import {
   ConnectionTransientError,
   CredentialStore,
-  HeaderAddressStore,
   ProfileStore,
 } from "@supaterm/client-runtime/connection";
 import * as Context from "effect/Context";
@@ -48,7 +46,7 @@ function targetPersistenceError(
 
 export const layer = Layer.effectContext(
   Effect.gen(function* () {
-    const catalog = yield* CatalogStore.make();
+    const catalog = yield* CatalogStore.make(appState);
 
     const targetStore = Persistence.ConnectionTargetStore.of({
       list: catalog.read.pipe(
@@ -157,9 +155,8 @@ export const layer = Layer.effectContext(
             ),
           ),
         ),
-      // Only renewals: a host still renews the token this one replaces.
       put: (connectionId, credential) =>
-        catalog.updateSoon((document) => ({
+        catalog.update((document) => ({
           ...document,
           credentials: replaceCatalogValue(document.credentials, (value) => value.connectionId, {
             connectionId,

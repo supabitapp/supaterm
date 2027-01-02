@@ -187,8 +187,6 @@ export interface Preferences {
   readonly diagnosticLogging?: LogSettings;
   readonly themeMode?: MobileThemeMode;
   readonly androidNavigationStyle?: AndroidNavigationStyle;
-  /** The iPhone model that last ran the app without a hinge; see `createHingeMemory`. */
-  readonly hingelessDeviceModel?: string | null;
   readonly baseFontSize?: number;
   readonly fontId?: MobileFontId;
   readonly monoFontId?: MobileMonoFontId;
@@ -305,13 +303,6 @@ export class MobilePreferencesStore extends Context.Service<
     readonly savePatch: (
       patch: Partial<Preferences>,
     ) => Effect.Effect<Preferences, MobilePreferencesSaveError>;
-    /**
-     * For what the app notices by itself: saves nothing unless the stored preferences were read
-     * without an error. After a failed read it would replace all of them, which the user may not see.
-     */
-    readonly saveNoticed: (
-      patch: Partial<Preferences>,
-    ) => Effect.Effect<void, MobilePreferencesSaveError>;
     readonly update: (
       transform: (current: Preferences) => Partial<Preferences>,
     ) => Effect.Effect<Preferences, MobilePreferencesSaveError>;
@@ -352,7 +343,6 @@ function sanitizePreferences(
     diagnosticLogging?: LogSettings;
     themeMode?: MobileThemeMode;
     androidNavigationStyle?: AndroidNavigationStyle;
-    hingelessDeviceModel?: string;
     baseFontSize?: number;
     fontId?: MobileFontId;
     monoFontId?: MobileMonoFontId;
@@ -462,9 +452,6 @@ function sanitizePreferences(
   }
   if (parsed.androidNavigationStyle === "one-ui" || parsed.androidNavigationStyle === "material") {
     preferences.androidNavigationStyle = parsed.androidNavigationStyle;
-  }
-  if (typeof parsed.hingelessDeviceModel === "string") {
-    preferences.hingelessDeviceModel = parsed.hingelessDeviceModel;
   }
   if (typeof parsed.baseFontSize === "number") preferences.baseFontSize = parsed.baseFontSize;
   if (parsed.fontId === "system" || parsed.fontId === "dm-sans") preferences.fontId = parsed.fontId;

@@ -1,16 +1,18 @@
-import * as SecureStore from "expo-secure-store";
+import * as SecureStore from "../persistence/secureStore";
 
-export const CONNECTION_CATALOG_KEY = "supaterm.connection-catalog.v1";
-export const DPOP_PROOF_KEY_STORAGE_KEY = "supaterm.cloud.dpop-proof-key";
+export const CONNECTION_CATALOG_KEY =
+  process.env.EXPO_PUBLIC_SUPATERM_BEHAVIOR_PROBE === "1"
+    ? "supaterm.behavior.connection-catalog.v1"
+    : "supaterm.connection-catalog.v1";
 
 const launchReads = new Map<string, Promise<string | null>>();
 
 /**
- * Starts the keychain reads that every launch needs, so that they run on native threads while JS
- * loads the modules that use them. Import nothing here that is slow to load.
+ * Starts the keychain read that every launch needs, so that it runs on native threads while JS
+ * loads the modules that use it. Import nothing here that is slow to load.
  */
 export function startLaunchReads(): void {
-  for (const key of [CONNECTION_CATALOG_KEY, DPOP_PROOF_KEY_STORAGE_KEY]) {
+  for (const key of [CONNECTION_CATALOG_KEY]) {
     const read = SecureStore.getItemAsync(key);
     read.catch(() => undefined);
     launchReads.set(key, read);

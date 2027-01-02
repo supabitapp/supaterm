@@ -45,15 +45,12 @@ function canSelfUpdate(descriptor: ExecutionEnvironmentDescriptor): boolean {
 }
 
 export function appendOrchestrationProtocol(socketUrl: string): string {
-  const url = new URL(socketUrl);
-  url.searchParams.set(ORCHESTRATION_PROTOCOL_QUERY_PARAM, String(ORCHESTRATION_PROTOCOL_VERSION));
-  url.searchParams.set(
-    CLIENT_CAPABILITIES_QUERY_PARAM,
-    [
+  return withSearchParams(socketUrl, {
+    [ORCHESTRATION_PROTOCOL_QUERY_PARAM]: String(ORCHESTRATION_PROTOCOL_VERSION),
+    [CLIENT_CAPABILITIES_QUERY_PARAM]: [
       SETTINGS_SECRET_REFERENCES_CAPABILITY,
       HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
       GIT_REF_NAMES_CAPABILITY,
     ].join(","),
-  );
-  return url.toString();
+  });
 }

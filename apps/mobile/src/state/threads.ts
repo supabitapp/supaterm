@@ -89,6 +89,7 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   shellStateAtom: environmentShell.stateValueAtom,
   threadFamilyAtom: threadFamilies.familyAtom,
   subagentsSourceAtom: environmentThreadDetails.subagentsSourceAtom,
+  hiddenThreadTagsUnreadAtom: serverEnvironment.hiddenThreadTagsUnreadAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
 
@@ -185,6 +186,7 @@ const steadyNavigationShells = createEnvironmentThreadShellAtoms({
   snapshotAtom: steadyShells.snapshotAtom,
   shellStateAtom: environmentShell.stateValueAtom,
   threadFamilyAtom: threadFamilies.familyAtom,
+  hiddenThreadTagsUnreadAtom: serverEnvironment.hiddenThreadTagsUnreadAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
 export const steadyNavigationThreadShellsAtom = steadyNavigationShells.navigationThreadShellsAtom;
@@ -221,6 +223,27 @@ const OPENING_THREAD_HOLD_MS = 3_000;
 export function startOpeningEnvironmentThread(environmentId: EnvironmentId, threadId: ThreadId) {
   const release = appAtomRegistry.mount(environmentThreads.stateAtom(environmentId, threadId));
   setTimeout(release, OPENING_THREAD_HOLD_MS);
+}
+
+/**
+ * `startOpeningEnvironmentThread` for the thread a launch opens, ahead of the other machines' work.
+ * Its screen can take longer than the usual hold to mount, so the hold counts from `screenCanOpen`.
+ */
+export async function startOpeningLaunchThread(
+  ref: ScopedThreadRef,
+  screenCanOpen: Promise<void>,
+): Promise<void> {
+  // Queued creations are still on disk this early. The opened screen loads such a thread once its
+  // creation is delivered.
+  await threadOutboxManager.load();
+  if (!appAtomRegistry.get(threadDetailReadyAtom(ref))) return;
+  EnvironmentThreads.syncThreadFirst(ref);
+  const release = appAtomRegistry.mount(
+    environmentThreads.stateAtom(ref.environmentId, ref.threadId),
+  );
+  await screenCanOpen;
+  await new Promise((resolve) => setTimeout(resolve, OPENING_THREAD_HOLD_MS));
+  release();
 }
 
 /** Saves each listed thread's latest page as it stops working, whatever screen shows. */

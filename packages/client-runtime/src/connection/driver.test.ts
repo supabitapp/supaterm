@@ -598,6 +598,30 @@ describe("direct route connection attempts", () => {
     }),
   );
 
+  // Android stops the timers of a closed app, so the clock stands still here.
+  it.effect.each(["check", "setup"] as const)(
+    "does not wait for a LAN whose %s hangs once the app is closed",
+    (hangs) =>
+      Effect.gen(function* () {
+        const closed = yield* Deferred.make<void>();
+        const fiber = yield* connectOverRoutes(
+          entry,
+          (route) =>
+            hangs === "check" && route.target === lan.target
+              ? Effect.never
+              : Effect.succeed("answered"),
+          (route) => (route.target === lan.target ? Effect.never : Effect.succeed(lease(route))),
+          undefined,
+          undefined,
+          Deferred.await(closed),
+        ).pipe(Effect.forkChild({ startImmediately: true }));
+        yield* Effect.yieldNow;
+        expect(fiber.pollUnsafe()).toBeUndefined();
+        yield* Deferred.succeed(closed, undefined);
+        expect((yield* Fiber.join(fiber)).prepared.target).toEqual(tailnet.target);
+      }),
+  );
+
   it.effect("keeps a slow first route that is ready before the one started beside it", () =>
     Effect.gen(function* () {
       const closed: string[] = [];

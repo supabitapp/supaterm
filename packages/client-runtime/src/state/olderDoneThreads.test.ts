@@ -467,6 +467,64 @@ describe("createOlderDoneThreadAtoms", () => {
     }),
   );
 
+  it.effect("counts and pages only the delegated tasks that thread lists show", () =>
+    Effect.gen(function* () {
+      const { replies, requests, atoms, registry, setShell, until, hiddenTags } =
+        yield* makeAtoms();
+      const elsewhere = EnvironmentId.make("env-elsewhere");
+      const orphan = {
+        ...row("orphan", { doneDay: 20 }),
+        delegatedFrom: { environmentId: elsewhere, threadId: ThreadId.make("parent"), title: "P" },
+      };
+      const snapshot = {
+        ...liveSnapshot([]),
+        olderDone: {
+          before,
+          asOfSequence: 3,
+          counts: [{ projectId: project, count: 1 }],
+          delegatedCounts: [
+            { environmentId, projectId: project, count: 5 },
+            { environmentId: elsewhere, projectId: project, count: 2 },
+          ],
+        },
+      };
+      setShell({ generation: 1, snapshot: Option.some(snapshot) });
+      const scope = { environmentId, projectIds: null };
+      const unloaded = (value: OlderDone | null) =>
+        unloadedOlderDoneCount({
+          olderDone: () => value,
+          scopes: [scope],
+          threads: [{ environmentId, source: orphan }],
+        });
+      const listed = atoms.olderDoneAtom(environmentId);
+      registry.mount(listed);
+      expect(unloaded(registry.get(listed))).toBe(2);
+      // Removing the project deletes the hidden tasks too.
+      expect(unloaded(registry.get(atoms.withAllDelegatedAtom(environmentId)))).toBe(7);
+
+      const pages = atoms.pagesAtom(scope, 1);
+      yield* Queue.offer(
+        replies,
+        Effect.succeed({ snapshotSequence: 3, threads: [orphan], counts: [] }),
+      );
+      registry.mount(pages);
+      yield* until(pages, (value) => value.reads.length === 1);
+
+      // While tags are hidden, lists hide every task whose parent they lack.
+      yield* Queue.offer(replies, Effect.succeed({ snapshotSequence: 3, threads: [], counts: [] }));
+      registry.set(hiddenTags, ["private"]);
+      expect(unloaded(registry.get(listed))).toBe(1);
+      yield* until(pages, (value) => value.reads[0]?.threads.length === 0);
+      const page = {
+        before: { doneAt: before },
+        limit: 25,
+        compactShell: true,
+        compactIds: true,
+      };
+      expect(requests).toEqual([{ ...page, delegatedFromEnvironmentIds: [elsewhere] }, page]);
+    }),
+  );
+
   it.effect("reads pages in order until a short one, and retries a failed page", () =>
     Effect.gen(function* () {
       const { replies, requests, atoms, registry, setShell, until } = yield* makeAtoms();

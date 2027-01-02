@@ -1,4 +1,3 @@
-import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import { ORCHESTRATION_PROTOCOL_VERSION } from "@supaterm/contracts/environment";
 import { describe, expect, it } from "@effect/vitest";
 import type * as Duration from "effect/Duration";
@@ -750,6 +749,114 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
       Story.advance("100 millis"),
       Story.Client.awaitConnected(box, { minGeneration: 7 }),
       Story.Client.awaitConnected(other, { minGeneration: 4 }),
+    );
+  });
+
+  describe("on another network", () => {
+    const LAN = "http://192.168.1.80:3773";
+    const TAILNET = "http://100.101.102.80:3773";
+    const box = Story.Host.define("env-moved-phone", {
+      label: "Workstation",
+      httpBaseUrl: LAN,
+      aliasOrigins: [TAILNET],
+    });
+    const onLan = (name: string, steps: ReadonlyArray<ReturnType<typeof Story.advance>>) =>
+      Story.make({ name, hosts: [box] })(
+        Story.Client.registerBearer(box, { httpBaseUrl: LAN, connectionId: "bearer:moved-lan" }),
+        Story.Client.registerBearer(box, { httpBaseUrl: TAILNET, connectionId: "bearer:moved-ts" }),
+        Story.Client.awaitConnected(box, { minGeneration: 1 }),
+        Story.advance("31 seconds"),
+        Connection.expectState(box, { prepared: { httpBaseUrlContains: LAN } }),
+        ...steps,
+      );
+    const setLanSilent = (silent: boolean) =>
+      Connection.setEndpoint(box, { origin: LAN, httpSilent: silent, socketSilent: silent });
+    const routeWithin = (ms: number, httpBaseUrl: string) => [
+      Connection.stepUntil(box, {
+        step: "50 millis",
+        maxSteps: ms / 50,
+        preparedUrlIncludes: httpBaseUrl,
+        connected: true,
+      }),
+      Connection.expectState(box, {
+        phase: "connected",
+        prepared: { httpBaseUrlContains: httpBaseUrl },
+      }),
+    ];
+
+    it.effect(
+      "moves a session to the tailnet as soon as the LAN is gone, without a reconnect",
+      () =>
+        onLan("network-change-replaces-at-once", [
+          Connection.watchPhases(box),
+          setLanSilent(true),
+          Story.Network.wakeup("network-changed"),
+          ...routeWithin(700, TAILNET),
+          Connection.expectWatchedPhases(box, { all: "connected" }),
+        ]),
+    );
+
+    it.effect("keeps a session that still answers", () =>
+      onLan("network-change-keeps-live-session", [
+        Connection.remember(box),
+        Story.Host.setProbeBehavior(box, { mode: "ok", delay: "80 millis" }),
+        Connection.setEndpoint(box, { httpDelay: "100 millis" }),
+        Connection.watchPhases(box),
+        Story.Network.wakeup("network-changed"),
+        Story.advance("5 seconds"),
+        Connection.expectTransport(box, { socketCountUnchanged: true }),
+        Connection.expectState(box, { prepared: { httpBaseUrlContains: LAN } }),
+      ]),
+    );
+
+    it.effect("connects soon after a new network that was not ready at first", () => {
+      const remote = Story.Host.define("env-slow-network", {
+        label: "Remote",
+        httpBaseUrl: "https://slow-network.example.test",
+      });
+      return Story.make({ name: "network-change-replacement-retries", hosts: [remote] })(
+        Story.Client.registerBearer(remote),
+        Story.Client.awaitConnected(remote, { minGeneration: 1 }),
+        Connection.watchPhases(remote),
+        Connection.setEndpoint(remote, { socketSilent: true, httpNetworkError: true }),
+        Story.Network.wakeup("network-changed"),
+        Story.advance("100 millis"),
+        Story.advance("500 millis"),
+        Connection.setEndpoint(remote, { socketSilent: false, httpNetworkError: false }),
+        Story.advance("500 millis"),
+        Story.Client.awaitConnected(remote, { minGeneration: 2 }),
+        Connection.expectWatchedPhases(remote, { all: "connected" }),
+      );
+    });
+
+    it.effect("leaves a closed app's session alone until the app is opened", () =>
+      onLan("network-change-in-closed-app", [
+        Story.do("the app is left", (state) => state.platform.appState.set("background")),
+        Story.Network.wakeup("application-background"),
+        Story.advance("31 seconds"),
+        setLanSilent(true),
+        Connection.remember(box),
+        Story.Network.wakeup("network-changed"),
+        ...Array.from({ length: 20 }, () => Story.advance("100 millis")),
+        Connection.expectTransport(box, { socketCountUnchanged: true }),
+        Story.do("the app is opened", (state) => state.platform.appState.set("active")),
+        Story.Network.wakeup("application-resumed"),
+        ...routeWithin(700, TAILNET),
+      ]),
+    );
+
+    it.effect("stops waiting for timers when the app is closed during a connect", () =>
+      onLan("closed-app-ends-route-waits", [
+        setLanSilent(true),
+        Story.Host.dropSockets(box),
+        Story.Client.awaitPhase(box, "backoff"),
+        Story.Client.retryNow(box),
+        Connection.stepUntil(box, { step: "50 millis", maxSteps: 4, phase: "connecting" }),
+        // The LAN still has its head start, and no timer fires from here on.
+        Story.do("the app is left", (state) => state.platform.appState.set("background")),
+        Story.Client.awaitConnected(box, { minGeneration: 2 }),
+        Connection.expectState(box, { prepared: { httpBaseUrlContains: TAILNET } }),
+      ]),
     );
   });
 

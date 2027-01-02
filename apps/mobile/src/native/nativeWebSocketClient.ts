@@ -2,14 +2,20 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Socket from "effect/socket/Socket";
 
-import { holdMessagesForLaunch } from "../lib/launchPaintGate";
 import { runEach } from "@supaterm/client-runtime/platform";
+
+import { holdMessagesForLaunch } from "../lib/launchPaintGate";
 
 type EventType = "open" | "message" | "error" | "close";
 
 interface NativeEvents {
   readonly open: { readonly id: number };
-  readonly message: { readonly id: number; readonly text?: string; readonly data?: Uint8Array };
+  readonly message: {
+    readonly id: number;
+    readonly text?: string;
+    readonly data?: Uint8Array;
+    readonly receivedAtMs?: number;
+  };
   readonly error: { readonly id: number; readonly message: string };
   readonly close: {
     readonly id: number;
@@ -21,11 +27,6 @@ interface NativeEvents {
 
 export interface NativeModule {
   connect(url: string, protocols: ReadonlyArray<string>): number;
-  connectWithHeaders?(
-    url: string,
-    protocols: ReadonlyArray<string>,
-    headers: Readonly<Record<string, string>>,
-  ): number;
   sendText(id: number, text: string): void;
   sendBinary(id: number, bytes: Uint8Array): void;
   close(id: number, code: number, reason: string): void;
@@ -55,27 +56,20 @@ export class Connection implements Socket.WebSocketLike {
   readonly #listeners = new Map<EventType, Array<Listener>>();
   readonly #messages = holdMessagesForLaunch((event: NativeEvents["message"]) => {
     if (this.readyState === Connection.CLOSED) return;
-    this.#dispatch("message", { type: "message", data: event.text ?? event.data });
+    this.#dispatch("message", {
+      type: "message",
+      data: event.text ?? event.data,
+      receivedAtMs: event.receivedAtMs,
+    });
   });
 
-  constructor(
-    sockets: Sockets,
-    url: string,
-    protocols?: string | ReadonlyArray<string>,
-    headers?: Readonly<Record<string, string>>,
-  ) {
+  constructor(sockets: Sockets, url: string, protocols?: string | ReadonlyArray<string>) {
     this.url = url;
     this.#sockets = sockets;
-    const protocolList =
-      protocols === undefined ? [] : typeof protocols === "string" ? [protocols] : protocols;
-    if (headers !== undefined && Object.keys(headers).length > 0) {
-      if (typeof sockets.native.connectWithHeaders !== "function") {
-        throw new TypeError("WebSocket headers are not supported by this native build");
-      }
-      this.#id = sockets.native.connectWithHeaders(url, protocolList, { ...headers });
-    } else {
-      this.#id = sockets.native.connect(url, protocolList);
-    }
+    this.#id = sockets.native.connect(
+      url,
+      protocols === undefined ? [] : typeof protocols === "string" ? [protocols] : protocols,
+    );
     sockets.register(this.#id, this);
   }
 
@@ -205,10 +199,10 @@ export function layerFromModule(native: NativeModule): Layer.Layer<Socket.WebSoc
         (sockets) => Effect.sync(() => sockets.dispose()),
       ),
       (sockets) => (url, options) => {
-        if (options === undefined || typeof options === "string" || Array.isArray(options)) {
-          return new Connection(sockets, url, options);
+        if (options !== undefined && typeof options !== "string" && !Array.isArray(options)) {
+          throw new TypeError("WebSocket client options are not supported by the native WebSocket");
         }
-        return new Connection(sockets, url, options.protocols, options.headers);
+        return new Connection(sockets, url, options);
       },
     ),
   );

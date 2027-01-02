@@ -39,6 +39,7 @@ import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { leaseRelayOrigin } from "../relay/gateway.ts";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
+import * as ConnectionWakeups from "./wakeups.ts";
 
 export type ConnectionDriverProgress =
   | {
@@ -196,6 +197,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
   connectRoute: ConnectRoute<R>,
   reportProgress: ReportProgress = ignoreProgress,
   options?: ConnectOptions,
+  appClosed: Effect.Effect<void> = Effect.never,
 ) {
   // Checks, and the relay tunnels they lease, end with route selection.
   // Connecting over a relay resolves its origin, which retains its tunnel.
@@ -207,6 +209,8 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     connectRoute,
     reportProgress,
     options,
+    // Android stops the timers of a closed app, so closing it ends every wait for a route.
+    (ms) => appClosed.pipe(Effect.timeoutOption(ms), Effect.asVoid),
   ).pipe(Effect.scoped);
 });
 
@@ -233,6 +237,7 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
   connectRoute: ConnectRoute<R>,
   reportProgress: ReportProgress,
   options: ConnectOptions | undefined,
+  pause: (ms: number) => Effect.Effect<void>,
 ) {
   const allRoutes = usableRoutes(entry).filter(
     (route) =>
@@ -336,7 +341,7 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
     );
     running.push(fiber);
     const settled = Fiber.await(fiber);
-    yield* overlaps ? settled.pipe(Effect.timeoutOption(STALLED_ATTEMPT_MS)) : settled;
+    yield* overlaps ? settled.pipe(Effect.raceFirst(pause(STALLED_ATTEMPT_MS))) : settled;
     if (Deferred.isDoneUnsafe(winner)) return yield* Effect.never;
   });
   const slow = new Map<ConnectionRoute, Fiber.Fiber<RouteCheck>>();
@@ -374,8 +379,8 @@ const selectAndConnect = Effect.fnUntraced(function* <R>(
             ),
           )
       ).pipe(
-        Effect.andThen(Effect.sleep(ROUTE_PREFERENCE_WAIT_MS)),
-        Effect.timeoutOrElse({ duration: ROUTE_CHECK_HEAD_START_MS, orElse: () => Effect.void }),
+        Effect.andThen(pause(ROUTE_PREFERENCE_WAIT_MS)),
+        Effect.raceFirst(pause(ROUTE_CHECK_HEAD_START_MS)),
         Effect.as(Option.none<RouteCheck>()),
       ),
     );
@@ -504,6 +509,8 @@ export const make = Effect.gen(function* () {
   const resolver = yield* ConnectionResolver.ConnectionResolver;
   const sessions = yield* RpcSession.RpcSessionFactory;
   const httpClient = yield* HttpClient.HttpClient;
+  const wakeups = yield* Effect.serviceOption(ConnectionWakeups.ConnectionWakeups);
+  const appClosed = ConnectionWakeups.awaitAppClosed(Option.getOrUndefined(wakeups)?.appState);
   const remote = yield* Effect.serviceOption(
     RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
   );
@@ -674,6 +681,7 @@ export const make = Effect.gen(function* () {
       }),
       reportProgress,
       options,
+      appClosed,
     );
   });
 

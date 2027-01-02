@@ -18,8 +18,6 @@ export interface DeferredShellSnapshot extends OrchestrationV2ShellSnapshot {
   >;
 }
 
-const yieldToHost = Effect.sleep("1 millis");
-
 const decodeThreadLinks = Schema.decodeUnknownEffect(
   Schema.UndefinedOr(Schema.toCodecJson(Schema.Array(ThreadPullRequestLink))),
 );

@@ -565,18 +565,26 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
   const connect = Effect.fnUntraced(function* (connection: PreparedConnection) {
     const serverConfigInput = serverConfigInputFor(connection.target);
     const sessionWireSubscriptionInput = normalizedSubscriptionInput(serverConfigInput);
-    const cachedConfigFiber = Option.isSome(cacheStore)
-      ? yield* cacheStore.value.loadServerConfig(connection.environmentId).pipe(
-          Effect.map((loaded) =>
-            Option.filter(
-              loaded,
-              (config) => config.environment.environmentId === connection.environmentId,
-            ),
-          ),
-          Effect.catch(() => Effect.succeedNone),
-          Effect.forkScoped({ startImmediately: true }),
-        )
-      : undefined;
+    const configs = Option.getOrUndefined(cacheStore);
+    const keepConfig = configs?.keepServerConfigs?.(connection.environmentId);
+    const knownConfigFiber =
+      configs === undefined
+        ? undefined
+        : yield* Effect.gen(function* () {
+            const known = yield* (
+              configs.knownServerConfig?.(connection.environmentId) ?? Effect.undefined
+            );
+            if (known !== undefined) return known;
+            const config = Option.getOrUndefined(
+              yield* configs.loadServerConfig(connection.environmentId),
+            );
+            return config?.environment.environmentId === connection.environmentId
+              ? { digest: serverConfigDigest(config), load: Effect.succeedSome(config) }
+              : undefined;
+          }).pipe(
+            Effect.orElseSucceed(() => undefined),
+            Effect.forkScoped({ startImmediately: true }),
+          );
     const via = connection.connectionMethod === "relay" ? "relay" : "direct";
     yield* Effect.annotateCurrentSpan({
       "connection.environment.id": connection.environmentId,

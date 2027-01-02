@@ -8,6 +8,7 @@ import {
   type AuthWebSocketTicketUse,
 } from "@supaterm/contracts/auth";
 import { encodeOAuthScope } from "@supaterm/shared/oauthScope";
+import { withSearchParams } from "@supaterm/shared/url";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -130,19 +131,18 @@ export const issueRemoteWebSocketTicket = Effect.fn(
   );
 });
 
-function rpcSocketUrl(wsBaseUrl: string): URL {
-  const url = new URL(wsBaseUrl);
-  if (url.pathname === "" || url.pathname === "/") {
-    url.pathname = "/ws";
-  }
-  return url;
-}
+/** The socket address on a host, at `/ws` unless the base address has a path, with `params`. */
+export const rpcSocketUrl = (
+  wsBaseUrl: string,
+  params: Readonly<Record<string, string | undefined>>,
+): string =>
+  withSearchParams(wsBaseUrl, params).replace(/^(\w+:\/\/[^/?#]+)\/?(?=[?#]|$)/, "$1/ws");
 
 export const resolveDirectBearerWebSocketConnection = (input: {
   readonly wsBaseUrl: string;
   readonly bearerToken: string;
 }) => ({
-  socketUrl: rpcSocketUrl(input.wsBaseUrl).toString(),
+  socketUrl: rpcSocketUrl(input.wsBaseUrl, {}),
   socketHeaders: { authorization: `Bearer ${input.bearerToken}` },
 });
 
@@ -161,7 +161,5 @@ export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
     ...(input.timeoutMs ? { timeoutMs: input.timeoutMs } : {}),
   });
 
-  const url = rpcSocketUrl(input.wsBaseUrl);
-  url.searchParams.set("wsTicket", Redacted.value(issued.ticket));
-  return url.toString();
+  return rpcSocketUrl(input.wsBaseUrl, { wsTicket: Redacted.value(issued.ticket) });
 });

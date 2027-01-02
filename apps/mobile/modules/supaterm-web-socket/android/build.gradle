@@ -18,6 +18,6 @@ dependencies {
   implementation project(':expo-modules-core')
   implementation 'com.facebook.react:react-android'
   testImplementation 'junit:junit:4.13.2'
-  // With the OkHttp version the app resolves to.
+  // Brings OkHttp 5 to these tests only. The app resolves to 4.12, which has no `mockwebserver3`.
   testImplementation 'com.squareup.okhttp3:mockwebserver3:5.4.0'
 }

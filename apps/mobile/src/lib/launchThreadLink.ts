@@ -2,7 +2,12 @@ import { getStateFromPath } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 
-import { APP_LINK_PREFIXES, shouldHandleAppLink, THREAD_LINK_PATH } from "./appLinking";
+import {
+  APP_LINK_PREFIXES,
+  appSchemeURL,
+  shouldHandleAppLink,
+  THREAD_LINK_PATH,
+} from "./appLinking";
 
 const threadLinkConfig = { screens: { Thread: THREAD_LINK_PATH } };
 
@@ -21,7 +26,7 @@ function pathOfLink(url: string): string | undefined {
 }
 
 /** The thread that navigation opens for an app path such as `/threads/<environment>/<thread>`. */
-export function threadOfAppPath(path: string): ScopedThreadRef | null {
+function threadOfAppPath(path: string): ScopedThreadRef | null {
   const params = getStateFromPath(path, threadLinkConfig)?.routes[0]?.params as
     | { readonly environmentId?: unknown; readonly threadId?: unknown }
     | undefined;
@@ -37,8 +42,7 @@ export function threadOfAppPath(path: string): ScopedThreadRef | null {
  * own parser before App loads. Null for any other link.
  */
 export function threadOfLaunchURL(url: string): ScopedThreadRef | null {
-  // No thread link needs Supaterm Connect.
-  if (!shouldHandleAppLink(url, true)) return null;
-  const path = pathOfLink(url);
+  if (!shouldHandleAppLink(url)) return null;
+  const path = pathOfLink(appSchemeURL(url));
   return path === undefined ? null : threadOfAppPath(path);
 }

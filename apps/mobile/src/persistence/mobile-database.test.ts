@@ -3,16 +3,11 @@ import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { vi } from "vite-plus/test";
 
 import * as MobileDatabase from "./mobile-database";
 import { makeSqliteTestDatabase } from "./mobile-database.testkit";
-import * as MobilePreferences from "./mobile-preferences";
-import * as MobileSecureStorage from "./mobile-secure-storage";
-
-vi.mock("expo-secure-store", () => ({}));
 
 const openTestDatabase = Effect.fn("openTestDatabase")(function* (
   options?: Parameters<typeof makeSqliteTestDatabase>[0],
@@ -171,7 +166,7 @@ describe("startup cache rows", () => {
       const row = {
         environmentId: first,
         payload: `home of ${first}`,
-        listSettings: '[true,["private"],null,[{"kind":"after","minutes":45}]]',
+        listSettings: '[true,["private"],null,[{"kind":"after","minutes":45}],null]',
         configDigest: null,
       };
       expect(MobileDatabase.readHomeRowsSync([first], 1, 1, openSync).rows).toEqual([row]);
@@ -311,102 +306,15 @@ describe("startup cache rows", () => {
       expect(yield* database.inspectCaches).toMatchObject([{ kind: "shell", recordCount: 2 }]);
     }),
   );
-
-  it.effect("keeps the phone's hinge out of the cache rows that a rollback has to list", () =>
-    Effect.gen(function* () {
-      const { sqlite, database } = yield* openTestDatabase();
-      const preferences = MobilePreferences.layer.pipe(
-        Layer.provide(Layer.succeed(MobileDatabase.MobileDatabase, database)),
-        Layer.provide(
-          Layer.succeed(MobileSecureStorage.MobileSecureStorage, {
-            getItem: () => Effect.succeed(null),
-            setItem: () => Effect.void,
-            removeItem: () => Effect.void,
-          }),
-        ),
-      );
-      const store = yield* MobilePreferences.MobilePreferencesStore.pipe(
-        Effect.provide(preferences),
-      );
-      yield* store.savePatch({ hingelessDeviceModel: "iPhone16,1" });
-      expect((yield* store.load).hingelessDeviceModel).toBe("iPhone16,1");
-      expect(sqlite.prepare("SELECT COUNT(*) AS count FROM client_cache").get()).toEqual({
-        count: 0,
-      });
-      expect(yield* database.inspectCaches).toEqual([]);
-      yield* store.savePatch({ hingelessDeviceModel: null });
-      expect(yield* store.load).toEqual({});
-    }),
-  );
 });
 
 describe("offline pull request cache", () => {
-  const environmentId =
-    "cached-environment" as import("@supaterm/contracts/baseSchemas").EnvironmentId;
-  const otherEnvironment =
-    "other-environment" as import("@supaterm/contracts/baseSchemas").EnvironmentId;
-  type SQLiteValue = string | number | null | Uint8Array;
-
-  interface TestSQLiteDatabase {
-    readonly execAsync: (sql: string) => Promise<void>;
-    readonly runAsync: (sql: string, ...args: Array<SQLiteValue>) => Promise<unknown>;
-    readonly getFirstAsync: <T>(sql: string, ...args: Array<SQLiteValue>) => Promise<T | null>;
-    readonly getAllAsync: <T>(
-      sql: string,
-      ...args: Array<SQLiteValue>
-    ) => Promise<ReadonlyArray<T>>;
-    readonly withExclusiveTransactionAsync: (
-      run: (transaction: TestSQLiteDatabase) => Promise<void>,
-    ) => Promise<void>;
-    readonly closeAsync: () => Promise<void>;
-  }
-
-  async function sqliteDatabase(options?: {
-    readonly failMigration?: boolean;
-    readonly schemaVersion?: number;
-    readonly path?: string;
-  }) {
-    const { DatabaseSync } = await import("node:sqlite");
-    const sqlite = new DatabaseSync(options?.path ?? ":memory:");
-    const database: TestSQLiteDatabase = {
-      execAsync: async (sql: string) => {
-        if (options?.failMigration && sql.includes("CREATE TABLE")) {
-          sqlite.exec(sql.slice(0, sql.indexOf(";") + 1));
-          throw new Error("migration failed");
-        }
-        sqlite.exec(sql);
-      },
-      runAsync: async (sql: string, ...args: Array<SQLiteValue>) =>
-        sqlite.prepare(sql).run(...args),
-      getFirstAsync: async <T>(sql: string, ...args: Array<SQLiteValue>) =>
-        (sqlite.prepare(sql).get(...args) as T | undefined) ?? null,
-      getAllAsync: async <T>(sql: string, ...args: Array<SQLiteValue>) =>
-        sqlite.prepare(sql).all(...args) as Array<T>,
-      withExclusiveTransactionAsync: async (run) => {
-        sqlite.exec("BEGIN EXCLUSIVE");
-        try {
-          await run(database);
-          sqlite.exec("COMMIT");
-        } catch (error) {
-          sqlite.exec("ROLLBACK");
-          throw error;
-        }
-      },
-      closeAsync: async () => {
-        sqlite.close();
-      },
-    };
-    if (options?.schemaVersion !== undefined) {
-      sqlite.exec(`PRAGMA user_version = ${options.schemaVersion}`);
-    }
-    openDatabaseAsync.mockResolvedValueOnce(database);
-    return sqlite;
-  }
+  const environmentId = EnvironmentId.make("cached-environment");
+  const otherEnvironment = EnvironmentId.make("other-environment");
 
   it.effect("creates the schema and records its version on a fresh database", () =>
     Effect.gen(function* () {
-      const sqlite = yield* Effect.promise(() => sqliteDatabase());
-      yield* MobileDatabase.make;
+      const { sqlite } = yield* openTestDatabase();
 
       expect(sqlite.prepare("PRAGMA user_version").get()).toEqual({
         user_version: MobileDatabase.DATABASE_SCHEMA_VERSION,
@@ -429,13 +337,10 @@ describe("offline pull request cache", () => {
         }),
         (temp) => Effect.sync(() => temp.remove()),
       );
-      const sqlite = yield* Effect.promise(() =>
-        sqliteDatabase({
-          schemaVersion: MobileDatabase.DATABASE_SCHEMA_VERSION + 1,
-          path: `${directory.path}/client.db`,
-        }),
-      );
-      const database = yield* MobileDatabase.make;
+      const { sqlite, database } = yield* openTestDatabase({
+        schemaVersion: MobileDatabase.DATABASE_SCHEMA_VERSION + 1,
+        path: `${directory.path}/client.db`,
+      });
       const result = yield* Effect.result(database.loadPreferencesJson);
 
       expect(result).toMatchObject({
@@ -451,8 +356,7 @@ describe("offline pull request cache", () => {
 
   it.effect("rolls back a failed migration", () =>
     Effect.gen(function* () {
-      const sqlite = yield* Effect.promise(() => sqliteDatabase({ failMigration: true }));
-      const database = yield* MobileDatabase.make;
+      const { sqlite, database } = yield* openTestDatabase({ failMigration: true });
       const result = yield* Effect.result(database.loadPreferencesJson);
 
       expect(result).toMatchObject({
@@ -470,8 +374,7 @@ describe("offline pull request cache", () => {
 
   it.effect("restores saved records and clears them with the environment", () =>
     Effect.gen(function* () {
-      yield* Effect.promise(() => sqliteDatabase());
-      const database = yield* MobileDatabase.make;
+      const { database } = yield* openTestDatabase();
       yield* database.saveCache(environmentId, "pull-request", "v1:list", 1, '{"entries":[]}');
       yield* database.saveCache(otherEnvironment, "pull-request", "v1:list", 1, "other");
       expect(yield* database.loadCache(environmentId, "pull-request", "v1:list")).toEqual(
@@ -491,8 +394,7 @@ describe("offline pull request cache", () => {
     "trims pull-request caches by expiry, count, and UTF-8 bytes without touching other scopes",
     () =>
       Effect.gen(function* () {
-        const sqlite = yield* Effect.promise(() => sqliteDatabase());
-        const database = yield* MobileDatabase.make;
+        const { sqlite, database } = yield* openTestDatabase();
         const now = 1_700_000_000_000;
         using _now = vi.spyOn(Date, "now").mockReturnValue(now);
 

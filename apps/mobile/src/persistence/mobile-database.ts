@@ -11,7 +11,6 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import { openClientDatabase, openClientDatabaseSync } from "../lib/launchDatabase";
 import { decompressText } from "../native/textCompression";
 
-const DATABASE_NAME = "supaterm-client.db";
 export const DATABASE_SCHEMA_VERSION = 1;
 
 const DATABASE_SCHEMA_SQL = `
@@ -115,7 +114,10 @@ export interface StoredCacheRow {
 export interface HomeRow {
   readonly environmentId: EnvironmentId;
   readonly payload: string;
-  /** JSON of `[hideTaggedThreads, hiddenThreadTags, threadGroupsEnabled, snoozePresets]`, null where not set. */
+  /**
+   * JSON of `[hideTaggedThreads, hiddenThreadTags, threadGroupsEnabled, snoozePresets, supportsThreadGroups]`,
+   * null where not set.
+   */
   readonly listSettings: string;
   /** As stored with the config, in any JSON type; null if another app version stored it. */
   readonly configDigest: unknown;
@@ -263,11 +265,78 @@ export class MobileDatabase extends Context.Service<
   }
 >()("@supaterm/mobile/persistence/mobile-database/MobileDatabase") {}
 
-function openSqliteDatabase(): Promise<SQLiteDatabase> {
-  if (process.env.NODE_ENV === "test") {
-    return import("expo-sqlite").then((SQLite) => SQLite.openDatabaseAsync(DATABASE_NAME));
+let databaseReady: Promise<unknown> | undefined;
+
+// The kind is `shell`, since an older app version cannot list a kind it does not know.
+const SHELL_KEY = "snapshot";
+export const HOME_KEY = "home";
+
+/**
+ * Blocks the JS thread to read one small row per environment before the first screen draws.
+ * Shares the connection `MobileDatabase` opens. Names nothing when the rows cannot be read. Leaves
+ * out a row whose shell was written or deleted without it, as an older app version does.
+ */
+export function readHomeRowsSync(
+  environmentIds: ReadonlyArray<EnvironmentId>,
+  schemaVersion: number,
+  configSchemaVersion: number,
+  open: () => Pick<SQLiteDatabase, "getAllSync" | "closeAsync"> = openClientDatabaseSync,
+): HomeRows {
+  if (environmentIds.length === 0) return { rows: [], withoutShell: [] };
+  try {
+    const database = open();
+    try {
+      const placeholders = environmentIds.map(() => "?").join(", ");
+      const withShell = new Set(
+        database
+          .getAllSync<{ readonly environmentId: EnvironmentId }>(
+            `SELECT environment_id AS environmentId FROM client_cache
+             WHERE environment_id IN (${placeholders})
+               AND kind = 'shell' AND cache_key = '${SHELL_KEY}'`,
+            ...environmentIds,
+          )
+          .map(({ environmentId }) => environmentId),
+      );
+      // `updated_at` comes after the payload, so without the index SQLite reads each whole shell.
+      // Without a readable config nothing says which threads to hide, and `json_extract` would fail
+      // the query for every environment.
+      const rows = database.getAllSync<HomeRow>(
+        `SELECT home.environment_id AS environmentId, home.payload,
+           json_extract(
+             config.payload,
+             '$.config.settings.hideTaggedThreads',
+             '$.config.settings.hiddenThreadTags',
+             '$.config.settings.threadGroupsEnabled',
+             '$.config.settings.snoozePresets',
+             '$.config.environment.capabilities.threadGroups'
+           ) AS listSettings,
+           CASE WHEN config.schema_version = ? THEN COALESCE(
+             json_extract(config.payload, '$.hostDigest.digest'),
+             json_extract(config.payload, '$.digest')
+           ) END AS configDigest
+         FROM client_cache AS home
+         CROSS JOIN client_cache AS shell INDEXED BY client_cache_environment_updated
+           ON shell.environment_id = home.environment_id AND shell.updated_at = home.updated_at
+           AND shell.kind = 'shell' AND shell.cache_key = '${SHELL_KEY}'
+         CROSS JOIN client_cache AS config
+           ON config.environment_id = home.environment_id
+           AND config.kind = 'server-config' AND config.cache_key = 'config'
+           AND json_valid(config.payload)
+         WHERE home.environment_id IN (${placeholders})
+           AND home.kind = 'shell' AND home.cache_key = '${HOME_KEY}' AND home.schema_version = ?`,
+        configSchemaVersion,
+        ...environmentIds,
+        schemaVersion,
+      );
+      return { rows, withoutShell: environmentIds.filter((id) => !withShell.has(id)) };
+    } finally {
+      // Closing before the shared connection has its other owner would really close it.
+      const close = () => database.closeAsync().catch(() => undefined);
+      void (databaseReady ?? Promise.resolve()).then(close, close);
+    }
+  } catch {
+    return { rows: [], withoutShell: [] };
   }
-  return (require("expo-sqlite") as typeof import("expo-sqlite")).openDatabaseAsync(DATABASE_NAME);
 }
 
 interface RawCacheRow {

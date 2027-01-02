@@ -3,7 +3,9 @@ import * as Effect from "effect/Effect";
 import * as Tracer from "effect/Tracer";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import { readPlainHttpUrl } from "@supaterm/shared/url";
 
+import { environmentEndpointUrl } from "../environment/endpoint.ts";
 import {
   layerRemoteHttpClient,
   makeEnvironmentHttpApiGroupClient,

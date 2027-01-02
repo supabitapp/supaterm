@@ -307,7 +307,9 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     ...EMPTY_SHELL_STATE,
     removedAt,
     snapshot: cachedSnapshot,
-    pullRequestLinksPending: Option.isSome(cached) && cached.value.loadPullRequests !== undefined,
+    pullRequestLinksPending:
+      Option.isSome(cached) &&
+      (cached.value.loadPullRequests !== undefined || cached.value.loadFull !== undefined),
     status: shellStatusForSnapshot(cachedSnapshot),
   });
   const awaitingCompletion = yield* Ref.make(false);
@@ -343,7 +345,13 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     cached.value.loadFull === undefined
       ? { snapshot: cachedSnapshot.value, origin: cachedOrigin }
       : undefined;
-
+  // While the rows are only the ones a list draws, every event applied to them: applied again to
+  // the full shell, they bring it to the same point. Saving waits for that, or the stored shell
+  // would lose what these rows leave out.
+  let partialRowEvents: Array<ShellStreamEvent> | undefined =
+    Option.isSome(cached) && cached.value.loadFull !== undefined ? [] : undefined;
+  // Rows still waiting for their deferred pull request links, which must not be saved:
+  // the cache would keep them without links until the next server refresh.
   let pendingLinkRows: ReadonlySet<OrchestrationV2ThreadShell> = new Set();
   const rowsComplete = Latch.makeUnsafe(partialRowEvents === undefined);
   /** After each change of what the rows wait for, once `latestLive` has the rows it is about. */
@@ -456,6 +464,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     let progress = yield* Ref.get(resumeProgress);
     let next = initial;
     let snapshotSession: RpcSession | null = null;
+    let receivedAuthoritativeSnapshot = false;
     let snapshotRequired = false;
     let deltas: Array<ShellStreamEvent> = [];
     const deletedThreads = new Map<ThreadId, number>();
@@ -623,6 +632,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       progress = advanceShellResume(progress, item, null);
       const authoritative = isAuthoritativeShellSnapshot(item);
       if (authoritative) {
+        receivedAuthoritativeSnapshot = true;
         snapshotSession = source;
         yield* Ref.set(lastAuthoritativeAt, yield* Clock.currentTimeMillis);
       }
@@ -682,6 +692,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     }
     flushDeltas();
     yield* Ref.set(awaitingCompletion, waiting);
+    if (receivedAuthoritativeSnapshot && partialRowEvents !== undefined) yield* cancelActiveFill;
     yield* Ref.set(resumeProgress, progress);
     const previousOrigin = yield* Ref.get(origin);
     const snapshotAt = yield* Ref.get(lastAuthoritativeAt);
@@ -836,8 +847,6 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
           return [Option.some(next), { ...settled, snapshot: Option.some(next) }];
         },
       );
-
-      pendingLinkRows = new Set();
       const live = yield* Ref.get(latestLive);
       if (Option.isSome(live)) {
         const snapshot = Option.getOrElse(filled, () => live.value.snapshot);
@@ -855,12 +864,13 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       if (partialRowEvents === undefined || Option.isNone(current.snapshot)) return;
       if (Option.isNone(stored)) {
         // A resume never brings what these rows lack, so the server sends all of it again.
+        yield* Ref.set(resumeProgress, { _tag: "tainted" });
         yield* Ref.set(origin, undefined);
         yield* Queue.offer(reloadRequests, undefined);
         return;
       }
       const shown = current.snapshot.value;
-      const full = applyShellStreamEvents(stored.value, partialRowEvents);
+      const full = applyShellStreamEventsWithStatus(stored.value, partialRowEvents).snapshot;
       const { threads } = reuseUnchangedThreadShells(shown, full, { keepPendingLinks: false });
       const snapshot = { ...shown, threads, archivedThreads: full.archivedThreads };
       const live = yield* Ref.get(latestLive);
@@ -880,6 +890,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       yield* SubscriptionRef.update(state, (latest) => ({
         ...latest,
         snapshot: Option.some(snapshot),
+        pullRequestLinksPending: false,
       }));
       if (Option.isSome(live)) yield* Queue.offer(persistence, snapshot);
     },
@@ -1276,7 +1287,10 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         const current = yield* SubscriptionRef.get(state);
         const omission = {
           ...(config.omitIdleSubagents ? { omitIdleSubagents: true as const } : {}),
-          ...(config.omitOlderDone ? { omitOlderDone: true as const } : {}),
+          // Rows cached without this hold more, never less, so they still resume.
+          ...(config.omitOlderDone
+            ? { omitOlderDone: true as const, omitOlderDelegatedTasks: true as const }
+            : {}),
           compactShell: true as const,
           compactIds: true as const,
           acceptShellDeltas: true as const,

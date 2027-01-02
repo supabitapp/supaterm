@@ -1,4 +1,4 @@
-import { quietOrLeft, stayedUntilQuiet } from "@supaterm/client-runtime/platform";
+import { quietOrLeft } from "@supaterm/client-runtime/platform";
 import { AppState } from "react-native";
 
 // Machines connect and their live rows arrive in the second after the first frame.
@@ -82,9 +82,4 @@ export function whenLaunchFresh(): Promise<void> {
 /** The same for work that only matters on screen, which goes on waiting in the background. */
 export function whenLaunchQuietOnScreen(): Promise<void> {
   return state.quiet;
-}
-
-/** Resolves to whether the app was on screen from now until the launch went quiet. */
-export function launchStaysOnScreen(): Promise<boolean> {
-  return stayedUntilQuiet(state.quiet, appState);
 }

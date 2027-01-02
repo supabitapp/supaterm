@@ -15,6 +15,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -61,18 +62,21 @@ class SocketsTest {
     .addHeader("Sec-WebSocket-Extensions", "permessage-deflate")
     .build()
 
-  @Test fun `carries headers, text and bytes, and reports the close of the server once`() {
+  @Test fun `carries text and bytes, and reports the close of the server once`() {
     server.enqueue(upgrade())
-    val id = sockets.connect(url, listOf("supaterm"), mapOf("Authorization" to "DPoP token"))
+    val id = sockets.connect(url, listOf("supaterm"))
     assertEquals("open" to mapOf("id" to id), next())
     val headers = server.takeRequest().headers
-    assertEquals("DPoP token", headers["Authorization"])
     assertEquals("supaterm", headers["Sec-WebSocket-Protocol"])
     assertEquals("permessage-deflate", headers["Sec-WebSocket-Extensions"])
 
     val text = "snapshot 🙂 ".repeat(10_000)
+    val sentAt = System.currentTimeMillis()
     sockets.send(id, text)
-    assertEquals("message" to mapOf("id" to id, "text" to text), next())
+    val (event, message) = next()
+    assertEquals("message", event)
+    assertEquals(mapOf("id" to id, "text" to text), message - "receivedAtMs")
+    assertTrue((message["receivedAtMs"] as Double).toLong() in sentAt..System.currentTimeMillis())
     sockets.send(id, byteArrayOf(1, 2, 3))
     assertArrayEquals(byteArrayOf(1, 2, 3), next().second["data"] as ByteArray)
 
@@ -93,7 +97,7 @@ class SocketsTest {
         }
       })
     )
-    val id = sockets.connect(url, emptyList(), emptyMap())
+    val id = sockets.connect(url, emptyList())
     next()
     sockets.close(id, 1001, "")
     assertEquals(1001, received.poll(5, TimeUnit.SECONDS))
@@ -102,7 +106,7 @@ class SocketsTest {
 
   @Test fun `a socket closed while it connects never opens`() {
     server.enqueue(upgrade().newBuilder().headersDelay(300, TimeUnit.MILLISECONDS).build())
-    val id = sockets.connect(url, emptyList(), emptyMap())
+    val id = sockets.connect(url, emptyList())
     server.takeRequest()
     sockets.close(id, 1000, "")
     assertClosed(id, 1000, clean = true)
@@ -111,7 +115,7 @@ class SocketsTest {
 
   @Test fun `a server that never answers ends the socket without JS timers`() {
     server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
-    val id = sockets.connect(url, emptyList(), emptyMap())
+    val id = sockets.connect(url, emptyList())
     assertEquals("error", next().first)
     assertClosed(id, 1006, clean = false)
   }
@@ -126,7 +130,7 @@ class SocketsTest {
         }
       })
     )
-    val id = sockets.connect(url, emptyList(), emptyMap())
+    val id = sockets.connect(url, emptyList())
     next()
     sockets.close(id, 1006, "")
     assertEquals(1000, received.poll(5, TimeUnit.SECONDS))
@@ -137,7 +141,7 @@ class SocketsTest {
     val many = Sockets { event, body -> events.add(event to body) }
     try {
       repeat(100) { server.enqueue(upgrade()) }
-      val ids = List(100) { many.connect(url, emptyList(), emptyMap()) }
+      val ids = List(100) { many.connect(url, emptyList()) }
       assertEquals(ids.toSet(), List(100) { next().second["id"] }.toSet())
     } finally {
       many.destroy()
@@ -154,7 +158,7 @@ class SocketsTest {
       events.add(event to body)
     }
     server.enqueue(MockResponse(code = 401))
-    val id = sockets.connect(url, emptyList(), emptyMap())
+    val id = sockets.connect(url, emptyList())
     emitting.await()
     val destroy = thread { sockets.destroy() }
     while (destroy.state == Thread.State.RUNNABLE) Thread.onSpinWait()
@@ -165,7 +169,7 @@ class SocketsTest {
     assertEquals("close", events.poll()?.first)
     server.takeRequest()
 
-    sockets.connect(url, emptyList(), emptyMap())
+    sockets.connect(url, emptyList())
     sockets.close(id, 1000, "")
     assertNull(server.takeRequest(300, TimeUnit.MILLISECONDS))
     assertNull(events.poll())

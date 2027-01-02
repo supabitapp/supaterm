@@ -51,10 +51,9 @@ internal class Sockets(
     .callTimeout(handshakeTimeoutMs, TimeUnit.MILLISECONDS)
     .build()
 
-  fun connect(url: String, protocols: List<String>, headers: Map<String, String>): Int {
+  fun connect(url: String, protocols: List<String>): Int {
     val request = Request.Builder().url(url).apply {
       if (protocols.isNotEmpty()) header("Sec-WebSocket-Protocol", protocols.joinToString(", "))
-      for ((name, value) in headers) header(name, value)
     }.build()
     return synchronized(connections) {
       val id = nextId++
@@ -107,10 +106,10 @@ internal class Sockets(
       send("open")
     }
 
-    override fun onMessage(webSocket: WebSocket, text: String) = send("message", "text" to text)
+    override fun onMessage(webSocket: WebSocket, text: String) = receive("text" to text)
 
     override fun onMessage(webSocket: WebSocket, bytes: ByteString) =
-      send("message", "data" to bytes.toByteArray())
+      receive("data" to bytes.toByteArray())
 
     override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
       // Not with the peer's code: it can be one that only a receiver may see, which OkHttp rejects.
@@ -126,6 +125,10 @@ internal class Sockets(
         if (requested == null) send("error", "message" to (t.message ?: t.javaClass.simpleName))
         finish(requested ?: ABNORMAL_CLOSURE, "", clean = requested != null)
       }
+
+    /** The time tells a late answer from a JS thread that was too busy to read it. */
+    private fun receive(content: Pair<String, Any>) =
+      send("message", content, "receivedAtMs" to System.currentTimeMillis().toDouble())
 
     private fun send(event: String, vararg body: Pair<String, Any?>) = synchronized(connections) {
       if (id in connections) emit(event, mapOf("id" to id, *body))

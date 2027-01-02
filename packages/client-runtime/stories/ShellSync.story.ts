@@ -294,11 +294,10 @@ describe("Spec: Environment Shell Synchronization", () => {
     const relay = Shell.familyBox("env-shell-left-links");
     return Story.make({
       name: "shell-left-links",
-      initialCloudAccount: { accountId: "account-1" },
       hosts: [relay],
     })(
       Shell.setClock(NOW),
-      Activity.setAppState("background"),
+      Story.do("the app is left", (state) => state.platform.appState.set("background")),
       Shell.open(relay, {
         transport: "relay",
         http: {
@@ -312,7 +311,7 @@ describe("Spec: Environment Shell Synchronization", () => {
       }),
       // No clock moves from here: Android stops its timers.
       Shell.acceptSub(relay, { match: { afterSequence: HTTP_SEQUENCE } }),
-      Story.settle(),
+      Story.settle(40),
       Shell.expectDiskCache(relay, {
         sequence: HTTP_SEQUENCE,
         threadPullRequests: [TEST_PR_LINK],
@@ -572,7 +571,6 @@ describe("Spec: Environment Shell Synchronization", () => {
     const box = Shell.familyBox("env-pr-replaced");
     return Story.make({
       name: "shell-pr-links-replaced",
-      initialCloudAccount: { accountId: "account-1" },
       hosts: [box],
       seedStorage: (storage) =>
         storage.shellCache.set(box.environmentId, {
@@ -1118,7 +1116,6 @@ describe("Spec: Environment Shell Synchronization", () => {
           }),
         story: Story.make({
           name,
-          initialCloudAccount: { accountId: "account-1" },
           hosts: [box],
           seedStorage: (storage) =>
             storage.shellCache.set(box.environmentId, {
@@ -1241,7 +1238,7 @@ describe("Spec: Environment Shell Synchronization", () => {
         ...start,
         Shell.push(box, Shell.threadRemoved(10_003, "removed"), Shell.synced()),
         Shell.expectLive(box, { sequence: 10_003 }),
-        Activity.setAppState("background"),
+        Story.do("the app is left", (state) => state.platform.appState.set("background")),
         Story.settle(),
         expectSaves(0),
         // No clock moves from here: Android stops its timers.

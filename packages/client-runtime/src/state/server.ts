@@ -12,6 +12,7 @@ import {
 } from "@supaterm/contracts/server";
 import {
   type SecretProviderKind,
+  type ServerSettings,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   resolveProviderInstanceEnabled,
   canReclaimDatabase,
@@ -1043,6 +1044,19 @@ const usageSummaryPersistence: QueryPersistence<UsageSummary> = {
       : baseUsageSummaryPersistence.save(environmentId, key, value),
 };
 
+/** The settings that decide how thread lists show an environment's rows. */
+export type ThreadListSettings = Pick<
+  ServerSettings,
+  "hideTaggedThreads" | "hiddenThreadTags" | "threadGroupsEnabled" | "snoozePresets"
+>;
+
+/** Null while hiding is off. */
+function hiddenTagsOf(settings: ThreadListSettings): ReadonlyArray<string> | null {
+  if (!settings.hideTaggedThreads) return null;
+  // Tags are trimmed on write; trim hand-edited entries so " private" still matches.
+  const tags = settings.hiddenThreadTags.map((tag) => tag.trim()).filter((tag) => tag !== "");
+  return tags.length > 0 ? tags : null;
+}
 export function createServerEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<
     | EnvironmentRegistry.EnvironmentRegistry
@@ -1226,14 +1240,18 @@ export function createServerEnvironmentAtoms<R, E>(
     get: Atom.AtomContext,
     environmentId: EnvironmentId,
   ): { readonly settings: ThreadListSettings | null; readonly fromConfig: boolean } => {
-    const settings = get(settingsValueAtom(environmentId));
+    const config = get(configValueAtom(environmentId));
     const lastKnown =
       options.startupListSettingsAtom === undefined
         ? undefined
         : get(options.startupListSettingsAtom);
-    if (settings === null) {
+    if (config === null) {
       return { settings: lastKnown?.get(environmentId) ?? null, fromConfig: false };
     }
+    const settings: ThreadListSettings =
+      config.environment.capabilities.threadGroups === true
+        ? config.settings
+        : { ...config.settings, threadGroupsEnabled: false };
     lastKnown?.set(environmentId, settings);
     return { settings, fromConfig: true };
   };
@@ -1266,14 +1284,22 @@ export function createServerEnvironmentAtoms<R, E>(
       Atom.withLabel(`environment-data:server:hidden-thread-tags:${environmentId}`),
     ),
   );
+  /**
+   * True until `hiddenThreadTagsAtom` knows the filter, or that no config is saved. Follows the
+   * shown config, which can come later than `configCacheReadAtom` (see `groupUpdates`).
+   */
+  const hiddenThreadTagsUnreadAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make(
+      (get) =>
+        listSettings(get, environmentId).settings === null &&
+        AsyncResult.isInitial(get(configProjectionStreamFamily(environmentId))),
+    ).pipe(Atom.withLabel(`environment-data:server:hidden-thread-tags-unread:${environmentId}`)),
+  );
+  /** Whether the environment's Labs → Thread groups setting is on. Off until its config loads. */
   const threadGroupsEnabledAtom = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get) => {
-      const config = get(configValueAtom(environmentId));
-      return (
-        config?.environment.capabilities.threadGroups === true &&
-        config.settings.threadGroupsEnabled
-      );
-    }).pipe(Atom.withLabel(`environment-data:server:thread-groups-enabled:${environmentId}`)),
+    Atom.make(
+      (get) => listSettings(get, environmentId).settings?.threadGroupsEnabled === true,
+    ).pipe(Atom.withLabel(`environment-data:server:thread-groups-enabled:${environmentId}`)),
   );
   const canDisableAgentMcpServersAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
@@ -1647,6 +1673,7 @@ export function createServerEnvironmentAtoms<R, E>(
   return {
     configValueAtom,
     alwaysOnValueAtom,
+    configCacheReadAtom,
     skillMentionsAtom,
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:run-storage-cleanup",

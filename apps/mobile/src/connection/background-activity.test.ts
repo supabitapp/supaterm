@@ -44,6 +44,9 @@ vi.mock("@supaterm/client-runtime/rpc", async (importOriginal) => {
   };
 });
 
+// The launch is over.
+vi.mock("../lib/launchSettled", () => ({ whenLaunchQuietOnScreen: () => Promise.resolve() }));
+
 vi.mock("expo-secure-store", () => ({
   deleteItemAsync: vi.fn(),
   getItemAsync: vi.fn(),
@@ -86,6 +89,8 @@ const startReporter = Effect.fnUntraced(function* (
       Layer.provide(Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, registry)),
     ),
   );
+  // It starts in the background, once the launch is quiet.
+  yield* Effect.promise(() => vi.waitFor(() => expect(appState.listener).toBeDefined()));
 });
 
 describe("mobile background activity", () => {

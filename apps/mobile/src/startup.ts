@@ -8,17 +8,29 @@ import { createFirstListReadAtom } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@supaterm/contracts/environment";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Observe } from "expo-observe";
 import * as SplashScreen from "expo-splash-screen";
 import { setLocale } from "gt-react-native";
 import { AppState, Dimensions, Platform } from "react-native";
 
-import { installDiagnosticLogging } from "./features/diagnostics/diagnosticLogging";
+import { appState } from "./connection/background-activity";
 import { environmentCatalog } from "./connection/catalog";
+import { expectHomeShells, readHomeShells } from "./connection/environment-cache-store";
+import { installDiagnosticLogging } from "./features/diagnostics/diagnosticLogging";
+import { watchLaunchNotification } from "./features/push/launchNotification";
+import { savedLanguageLocales } from "./i18n/savedLanguage";
+import { logDiagnostic } from "./lib/diagnosticLog";
 import {
   disposeOnFoundationReplace,
   type FoundationHotModule,
 } from "./lib/foundation-fast-refresh";
+import {
+  openLaunchPaintGate,
+  openLaunchPaintGateInBackground,
+  shutLaunchPaintGate,
+} from "./lib/launchPaintGate";
+import { whenLaunchSplashHidden } from "./lib/launch-splash";
+import { readLaunchURL } from "./lib/launchURL";
+import { readLaunchThreadRowSync } from "./persistence/mobile-database";
 import { prepareCredentialKeychain } from "./persistence/secureStore";
 import { appAtomRegistry } from "./state/atom-registry";
 import { mobilePreferencesAtom } from "./state/preferences";
@@ -89,6 +101,112 @@ function startRememberedThreadPreopen(): () => void {
   return stop;
 }
 
+/** A launch goes on without its head start: each screen loads what it shows by itself. */
+function reportLaunchError(error: unknown): void {
+  logDiagnostic("runtime.exception");
+  console.warn("[launch] could not start loading what opens first", error);
+}
+
+// A launch that never hides its splash, as in the background, lets go of its thread after this.
+const LAUNCH_THREAD_LIMIT_MS = 15_000;
+
+/**
+ * Starts loading the thread that a link or a notification tap launched the app into, once the
+ * saved catalog knows its machine. Waiting for its screen puts that load behind the answers of
+ * every machine. Reads the link and the tap without consuming them.
+ */
+function startLinkedThreadPreopen(): () => void {
+  let looking = true;
+  let unsubCatalog: (() => void) | null = null;
+  let stopWatching = () => {};
+  const guarded =
+    <Args extends ReadonlyArray<unknown>>(step: (...args: Args) => void) =>
+    (...args: Args) => {
+      try {
+        step(...args);
+      } catch (error) {
+        reportLaunchError(error);
+      }
+    };
+  const stopLooking = guarded(() => {
+    looking = false;
+    stopWatching();
+  });
+  const stop = () => {
+    stopLooking();
+    unsubCatalog?.();
+    unsubCatalog = null;
+  };
+
+  const open = guarded((thread: ScopedThreadRef | null) => {
+    if (!looking || thread === null) return;
+    stopLooking();
+    const onCatalog = guarded(() => {
+      const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
+      if (!catalog.isReady) return;
+      stop();
+      const entry = catalog.entries.get(thread.environmentId);
+      if (entry?.enabled !== true || entry.unsupportedReason !== undefined) return;
+      const dropRow = readLaunchThreadRowSync(thread.environmentId, thread.threadId);
+      const screenCanOpen = new Promise<void>((resolve) => {
+        const limit = setTimeout(resolve, LAUNCH_THREAD_LIMIT_MS);
+        whenLaunchSplashHidden(() => {
+          clearTimeout(limit);
+          resolve();
+        });
+      });
+      void Promise.resolve()
+        .then(() => {
+          const { startOpeningLaunchThread } =
+            require("./state/threads") as typeof import("./state/threads");
+          return startOpeningLaunchThread(thread, screenCanOpen);
+        })
+        .catch(reportLaunchError)
+        .finally(dropRow);
+    });
+    unsubCatalog = appAtomRegistry.subscribe(environmentCatalog.catalogValueAtom, onCatalog);
+    onCatalog();
+  });
+
+  guarded(() => {
+    stopWatching = watchLaunchNotification(open);
+  })();
+  whenLaunchSplashHidden(stopLooking);
+  readLaunchURL().then(
+    guarded((url: string | null) => {
+      // Every dev client launch has a URL of its own, which must not load the parser.
+      if (!url?.includes("threads")) return;
+      // iOS hands the same URL to a JS restart, which updates do in the background.
+      if (Platform.OS === "ios" && AppState.currentState === "background") return;
+      const { threadOfLaunchURL } =
+        require("./lib/launchThreadLink") as typeof import("./lib/launchThreadLink");
+      open(threadOfLaunchURL(url));
+    }),
+    () => {},
+  );
+  return stop;
+}
+
+/** Loads the saved language while App loads, which draws nothing until it is there. */
+function startSavedLanguage(): () => void {
+  let unsubscribe: (() => void) | null = null;
+  const stop = () => {
+    unsubscribe?.();
+    unsubscribe = null;
+  };
+  const onPreferences = () => {
+    const preferences = appAtomRegistry.get(mobilePreferencesAtom);
+    if (AsyncResult.isInitial(preferences)) return;
+    stop();
+    const language = AsyncResult.isSuccess(preferences) ? preferences.value.language : undefined;
+    // I18nProvider tries again, and falls back to English.
+    void setLocale(savedLanguageLocales(language).catalogLocale).catch(() => {});
+  };
+  unsubscribe = appAtomRegistry.subscribe(mobilePreferencesAtom, onPreferences);
+  onPreferences();
+  return stop;
+}
+
 /** Android stops JS timers in the background, where a queued message still waits to be sent. */
 function pauseUpdateGroupsInBackground(): () => void {
   if (Platform.OS !== "android") return () => {};
@@ -109,6 +227,7 @@ const startupDisposers = [
   // and opening-session sync before App's UI module graph evaluates.
   appAtomRegistry.mount(shellCachesReadAtom),
   appAtomRegistry.mount(mobilePreferencesAtom),
+  startSavedLanguage(),
   installDiagnosticLogging(),
   startRememberedThreadPreopen(),
   startLinkedThreadPreopen(),
@@ -181,7 +300,7 @@ export function waitForEarlyStartup(): Promise<void> {
               showStartupShells(shells);
             } catch (error) {
               // The limit has ended, so only `done` loads App. Its own reads bring the rows.
-              Observe.reportError(error);
+              reportLaunchError(error);
             }
             done();
           }),

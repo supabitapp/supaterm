@@ -84,18 +84,19 @@ const LAN_ROUTE: ConnectionRoute = {
     }),
   ),
 };
-const TAILNET_ROUTE: ConnectionRoute = {
+const routeAt = (httpBaseUrl: string): ConnectionRoute => ({
   target: TAILNET_TARGET,
   profile: Option.some(
     new BearerConnectionProfile({
       connectionId: "tailnet",
       environmentId: TARGET.environmentId,
       label: TARGET.label,
-      httpBaseUrl: "http://100.100.1.2:4389/",
-      wsBaseUrl: "ws://100.100.1.2:4389/",
+      httpBaseUrl,
+      wsBaseUrl: httpBaseUrl.replace(/^http/, "ws"),
     }),
   ),
-};
+});
+const TAILNET_ROUTE = routeAt("http://100.100.1.2:4389/");
 const RELAY_TARGET = new BearerConnectionTarget({
   environmentId: TARGET.environmentId,
   label: TARGET.label,
@@ -1704,11 +1705,13 @@ describe("EnvironmentSupervisor", () => {
     readonly probe?: (attempt: number) => Effect.Effect<void, ConnectionAttemptError>;
     readonly checkHost?: (check: number) => ConnectionDriver.RouteCheck;
     readonly awaitingReply?: (attempt: number) => boolean;
+    readonly prepare?: (attempt: number) => Effect.Effect<PreparedConnection>;
   }) =>
     Effect.gen(function* () {
       const hostChecks = yield* Ref.make<ReadonlyArray<string>>([]);
       const harness = yield* makeHarness({
         diagnose: options?.diagnose,
+        ...(options?.prepare && { prepare: options.prepare }),
         probe: options?.probe ?? ((attempt) => (attempt === 1 ? Effect.never : Effect.void)),
         // The first socket is the silent one, so what was sent on it stays unanswered.
         awaitingReply: (attempt) =>
@@ -1990,6 +1993,8 @@ describe("EnvironmentSupervisor", () => {
       const harness = yield* makeSilentSocketHarness({
         diagnose: (event) => diagnostics.push(event),
         awaitingReply: () => false,
+        // The replacement hangs, so the silent old socket decides.
+        prepare: (attempt) => (attempt === 1 ? Effect.succeed(PREPARED_CONNECTION) : Effect.never),
       });
       const supervisor = yield* EnvironmentSupervisor.make(
         { ...TAILNET_ROUTE, enabled: true },
@@ -2001,10 +2006,10 @@ describe("EnvironmentSupervisor", () => {
       yield* TestClock.adjust("1 second");
       yield* harness.wake("network-changed");
       yield* TestClock.adjust("999 millis");
-      expect(yield* Ref.get(harness.sessionCount)).toBe(1);
+      expect((yield* SubscriptionRef.get(supervisor.state)).phase).toBe("connected");
 
       yield* TestClock.adjust("1 millis");
-      expect(yield* Ref.get(harness.sessionCount)).toBe(2);
+      yield* awaitState(supervisor.state, (state) => state.phase === "connecting");
       expect(diagnostics).toMatchObject([
         { type: "probe", trigger: "application-active", checksHost: false },
         { type: "escalation", trigger: "network-changed", checksHost: true, budgetMs: 14000 },
@@ -2361,6 +2366,147 @@ describe("EnvironmentSupervisor", () => {
           generation: 2,
         });
       }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect.each(
+    [LAN_ROUTE, TAILNET_ROUTE, routeAt("https://host.example.test/")].flatMap((route) => [
+      { route, trigger: "network-changed" as const },
+      { route, trigger: "offline-online" as const },
+    ]),
+  )(
+    "dials a direct route again at once on $trigger and keeps the old session until it connects",
+    ({ route, trigger }) =>
+      Effect.gen(function* () {
+        const replacementReady = yield* Deferred.make<void>();
+        const replacementOpened = yield* Deferred.make<void>();
+        const harness = yield* makeHarness({
+          probe: (attempt) => (attempt === 1 ? Effect.never : Effect.void),
+          ready: (attempt) =>
+            attempt === 2
+              ? Deferred.succeed(replacementOpened, undefined).pipe(
+                  Effect.andThen(Deferred.await(replacementReady)),
+                )
+              : Effect.void,
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(
+          { ...route, enabled: true },
+          { initiallyDesired: true },
+        ).pipe(Effect.provide(harness.dependencies));
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+
+        if (trigger === "offline-online") {
+          yield* harness.setNetworkStatus("offline");
+          yield* TestClock.adjust("20 seconds");
+          expect(yield* Ref.get(harness.sessionCount)).toBe(1);
+          yield* harness.setNetworkStatus("online");
+        } else yield* harness.wake("network-changed");
+        // The clock stands still: the replacement waits for neither a timer nor the old socket.
+        yield* Deferred.await(replacementOpened);
+        expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
+          phase: "connected",
+          generation: 1,
+        });
+
+        yield* Deferred.succeed(replacementReady, undefined);
+        yield* awaitState(
+          supervisor.state,
+          (state) => state.phase === "connected" && state.generation === 2,
+        );
+        expect(yield* Ref.get(harness.sessionCount)).toBe(2);
+      }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect.each([
+    { kind: "relay", entry: RELAY_ENTRY },
+    { kind: "ssh", entry: SSH_ENTRY },
+    { kind: "loopback", entry: { ...routeAt("http://127.0.0.1:4389/"), enabled: true } },
+  ])("keeps a live $kind socket without a second dial when the network changes", ({ entry }) =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ probe: () => Effect.sleep("2 seconds") });
+      const supervisor = yield* EnvironmentSupervisor.make(entry, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+
+      yield* harness.wake("network-changed");
+      yield* TestClock.adjust("20 seconds");
+      expect(yield* Ref.get(harness.prepareCount)).toBe(1);
+      expect((yield* SubscriptionRef.get(supervisor.state)).generation).toBe(1);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("tries a failed direct replacement again while the new network comes up", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        probe: (attempt) => (attempt === 1 ? Effect.never : Effect.void),
+        prepare: (attempt) =>
+          attempt === 1 || attempt === 4
+            ? Effect.succeed(PREPARED_CONNECTION)
+            : Effect.fail(transient()),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(
+        { ...TAILNET_ROUTE, enabled: true },
+        { initiallyDesired: true },
+      ).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+
+      yield* harness.wake("network-changed");
+      yield* TestClock.adjust("249 millis");
+      expect(yield* Ref.get(harness.prepareCount)).toBe(2);
+      yield* TestClock.adjust("1 millis");
+      expect(yield* Ref.get(harness.prepareCount)).toBe(3);
+      yield* TestClock.adjust("499 millis");
+      expect(yield* Ref.get(harness.prepareCount)).toBe(3);
+      yield* TestClock.adjust("1 millis");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("stops dialing once the old direct socket answers on the new network", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        probe: () => Effect.sleep("600 millis"),
+        prepare: (attempt) =>
+          attempt === 1 ? Effect.succeed(PREPARED_CONNECTION) : Effect.fail(transient()),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(
+        { ...TAILNET_ROUTE, enabled: true },
+        { initiallyDesired: true },
+      ).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+
+      yield* harness.wake("network-changed");
+      yield* TestClock.adjust("30 seconds");
+      expect(yield* Ref.get(harness.prepareCount)).toBe(3);
+      expect((yield* SubscriptionRef.get(supervisor.state)).generation).toBe(1);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("dials afresh when the network changes again during a replacement", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        probe: (attempt) => (attempt === 1 ? Effect.never : Effect.void),
+        // The replacement from the network that is gone hangs.
+        prepare: (attempt) => (attempt === 2 ? Effect.never : Effect.succeed(PREPARED_CONNECTION)),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+
+      yield* harness.wake("network-changed");
+      yield* TestClock.adjust("1 second");
+      expect(yield* Ref.get(harness.prepareCount)).toBe(2);
+      yield* harness.wake("network-changed");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(yield* Ref.get(harness.prepareCount)).toBe(3);
+    }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect(

@@ -304,6 +304,7 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
       return yield* request(ORCHESTRATION_V2_WS_METHODS.getOlderDoneThreads, {
         before: input.before,
         ...(input.projectIds === null ? {} : { projectIds: input.projectIds }),
+        ...delegatedInput(input.delegators),
         limit: OLDER_DONE_PAGE_SIZE,
         compactShell: true,
         compactIds: true,
@@ -441,7 +442,7 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
         return last.value;
       }).pipe(Atom.withLabel(`${label}:${environmentId}`));
     });
-  const olderDoneAtom = countedAtom("environment-older-settled-listed", false);
+  const olderDoneAtom = countedAtom("environment-older-done-listed", false);
 
   const pagesKey = (scope: OlderDoneScope, pages: number) =>
     JSON.stringify([
@@ -603,7 +604,7 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
      * The same, counting every delegated task the shell left out too. For what a project holds,
      * such as a removal confirm.
      */
-    withAllDelegatedAtom: countedAtom("environment-older-settled-all", true),
+    withAllDelegatedAtom: countedAtom("environment-older-done-all", true),
     /** Each scope's cut, counts and first `pages` pages. */
     shelfAtom: (
       scopes: ReadonlyArray<{ readonly scope: OlderDoneScope; readonly pages: number }>,
@@ -626,7 +627,7 @@ export function createOlderDoneThreadAtoms<R, ER, E>(
 }
 
 /**
- * Whether a project has any thread, loaded or only counted as older settled.
+ * Whether a project has any thread, loaded or only counted as older done.
  * A per-project boolean, so readers update when it flips, not on every
  * thread-shell change (which is frequent while agents work).
  */

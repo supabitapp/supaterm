@@ -1,4 +1,8 @@
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
+import type {
+  DesktopDiscoveredSshHost,
+  DesktopSshEnvironmentTarget,
+} from "@supaterm/contracts/ipc";
 import type { ServerConfig, ServerDirectEndpoint } from "@supaterm/contracts/server";
 import type { RelayPath } from "@supaterm/shared/relay/loopbackPool";
 import { relayName } from "@supaterm/shared/relay/name";
@@ -358,4 +362,26 @@ export function environmentConnectionDetails(
         ? connectionRouteLabelText(input.entry, resolve)
         : connectionCatalogDisplayUrl(input.entry),
   };
+}
+
+export function unsavedSshHosts(
+  hosts: ReadonlyArray<DesktopDiscoveredSshHost>,
+  saved: ReadonlyArray<DesktopSshEnvironmentTarget>,
+): ReadonlyArray<DesktopDiscoveredSshHost> {
+  const savedPorts = new Map<string, Set<number | null>>();
+  for (const { alias, port } of saved) {
+    const ports = savedPorts.get(alias);
+    if (ports) ports.add(port);
+    else savedPorts.set(alias, new Set([port]));
+  }
+  return hosts.filter((host) => {
+    const ports = savedPorts.get(host.alias);
+    if (ports === undefined) return true;
+    const { configuredPort } = host;
+    const port = host.port ?? configuredPort;
+    // With an unknown port, a save of this alias may be this host.
+    if (port === undefined || ports.has(port)) return false;
+    // A host saved without a port follows the configured one.
+    return !ports.has(null) || (configuredPort !== undefined && port !== configuredPort);
+  });
 }

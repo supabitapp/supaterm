@@ -14,9 +14,9 @@ function open(): Promise<SQLiteDatabase> {
   }
 }
 
-/** For the start of a launch; see `startLaunchReads`. */
-export function startOpeningClientDatabase(): void {
-  launchOpen = open();
+/** For the start of a launch; see `startLaunchReads`. `readable` ends once the files can be read. */
+export function startOpeningClientDatabase(readable: Promise<void>): void {
+  launchOpen = readable.then(open);
   launchOpen.catch(() => undefined);
 }
 

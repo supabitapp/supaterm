@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { quietOrLeft, stayedUntilQuiet } from "./launchQuiet.ts";
+import { quietOrLeft } from "./launchQuiet.ts";
 
-function launch<A>(
-  initial: string,
-  until: (...args: Parameters<typeof quietOrLeft>) => Promise<A>,
-) {
+function launch(initial: string, until: typeof quietOrLeft) {
   let current = initial;
   const listeners = new Set<(state: string) => void>();
   const launchQuiet = Promise.withResolvers<void>();
@@ -66,34 +63,5 @@ describe("quietOrLeft", () => {
 
   it("does not wait in an app that is already in the background", async () => {
     await launch("background", quietOrLeft).wait;
-  });
-});
-
-describe("stayedUntilQuiet", () => {
-  it("is true for an app that stays on screen, also under a system sheet", async () => {
-    const app = launch("active", stayedUntilQuiet);
-    app.moveTo("inactive");
-    app.moveTo("active");
-    app.endLaunch();
-    expect(await app.wait).toBe(true);
-    expect(app.listeners.size).toBe(0);
-  });
-
-  it("is false once the app was left, also when the timer fires there or after a return", async () => {
-    const left = launch("active", stayedUntilQuiet);
-    left.moveTo("background");
-    left.endLaunch();
-    expect(await left.wait).toBe(false);
-    expect(left.listeners.size).toBe(0);
-
-    const returned = launch("active", stayedUntilQuiet);
-    returned.moveTo("background");
-    returned.moveTo("active");
-    returned.endLaunch();
-    expect(await returned.wait).toBe(false);
-
-    const unseen = launch("background", stayedUntilQuiet);
-    unseen.endLaunch();
-    expect(await unseen.wait).toBe(false);
   });
 });

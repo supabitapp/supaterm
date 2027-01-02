@@ -47,7 +47,11 @@ export const makeConnectionCatalogStore = Effect.fn("ConnectionCatalogStore.make
   },
 ) {
   const lock = yield* Semaphore.make(1);
+  // Taken after `lock`, never before it. Every save writes the newest catalog, so one that was
+  // delayed cannot bring back a credential that was removed meanwhile.
+  const saveLock = yield* Semaphore.make(1);
   let cached: ConnectionCatalogDocument | undefined;
+  let unsaved = false;
 
   const load = Effect.fn("ConnectionCatalogStore.load")(function* (updating: boolean) {
     if (cached && (!updating || !options.reloadBeforeUpdate)) return cached;
@@ -81,9 +85,53 @@ export const makeConnectionCatalogStore = Effect.fn("ConnectionCatalogStore.make
     }
     const next = transform(yield* load(true));
     const raw = yield* encode(next).pipe(Effect.mapError(options.encodeError));
-    yield* backend.write(raw, sshTunnelClaim);
-    cached = next;
+    yield* backend.write(raw, sshTunnelClaim).pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          cached = next;
+          unsaved = false;
+        }),
+      ),
+      Effect.uninterruptible,
+      saveLock.withPermits(1),
+    );
   }, lock.withPermits(1));
 
-  return { read: lock.withPermits(1)(load(false)), update };
+  /**
+   * Ends once readers see the change, and resolves to whether there is one. `flush` saves it, as
+   * does the next `update`. Only for what the app can find out again: a crash before then loses it.
+   */
+  const updateUnsaved = Effect.fn("ConnectionCatalogStore.updateUnsaved")(function* (
+    transform: (catalog: ConnectionCatalogDocument) => ConnectionCatalogDocument,
+  ) {
+    const current = yield* load(false);
+    const next = transform(current);
+    // A catalog that could not be read stays as it is until an `update` keeps a copy of it.
+    if (next === current || cached === undefined) return false;
+    cached = next;
+    unsaved = true;
+    return true;
+  }, lock.withPermits(1));
+
+  /** Saves what `updateUnsaved` changed. Readers go on meanwhile, as it holds only `saveLock`. */
+  const flush = Effect.suspend(() => {
+    if (!unsaved || cached === undefined || !("write" in backend)) return Effect.void;
+    // A change during the save asks for the next one.
+    unsaved = false;
+    return encode(cached).pipe(
+      Effect.mapError(options.encodeError),
+      Effect.flatMap((raw) => backend.write(raw)),
+      Effect.tapError(() =>
+        Effect.sync(() => {
+          unsaved = true;
+        }),
+      ),
+    );
+  }).pipe(
+    Effect.uninterruptible,
+    saveLock.withPermits(1),
+    Effect.withSpan("ConnectionCatalogStore.flush"),
+  );
+
+  return { read: lock.withPermits(1)(load(false)), update, updateUnsaved, flush };
 });

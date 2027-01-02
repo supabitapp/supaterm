@@ -75,6 +75,7 @@ export const ConnectionFailureCause = Schema.Literals([
   "session_expired",
   "session_revoked",
   "missing_credential",
+  "different_install",
   "server_error",
 ]);
 export type ConnectionFailureCause = typeof ConnectionFailureCause.Type;
