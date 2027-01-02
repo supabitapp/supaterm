@@ -254,6 +254,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
       RelayAccess.RelayAccess,
       RelayAccess.RelayAccess.of({
         start: Effect.void,
+        activate: Effect.void,
         prepare: Effect.die("Relay preparation is not exercised by wire benchmarks"),
         status: Stream.never,
         advertisements: Stream.fromQueue(input.relayAdvertisements),
