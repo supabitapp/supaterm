@@ -8,6 +8,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import type { AuthSessionId } from "@supaterm/contracts/baseSchemas";
+import { EnvironmentAuth } from "../auth/EnvironmentAuth.ts";
 import { requireEnvironmentScope } from "../auth/http.ts";
 import { deriveAuthClientMetadata } from "../auth/utils.ts";
 import * as FleetAccess from "./FleetAccess.ts";
@@ -57,6 +58,7 @@ export const layer = HttpApiBuilder.group(
   "fleet",
   Effect.fnUntraced(function* (handlers) {
     const access = yield* FleetAccess.FleetAccess;
+    const auth = yield* EnvironmentAuth;
     const commands = yield* FleetCommands.FleetCommands;
     const clientOf = Effect.fnUntraced(function* (
       presented: Parameters<typeof deriveAuthClientMetadata>[0]["presented"],
@@ -71,8 +73,18 @@ export const layer = HttpApiBuilder.group(
     return handlers
       .handle("challenge", ({ payload }) => access.challenge(payload))
       .handle("invitation", ({ payload }) => access.preview(payload.credential))
-      .handle("enroll", ({ payload }) =>
-        clientOf(payload.client).pipe(Effect.flatMap((client) => access.enroll(payload, client))),
+      .handle(
+        "enroll",
+        Effect.fn("environment.fleet.enroll")(function* ({ payload }) {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const browser =
+            payload.subject.kind === "app" && request.headers.cookie !== undefined
+              ? yield* auth
+                  .authenticateHttpRequest(request)
+                  .pipe(Effect.orElseSucceed(() => undefined))
+              : undefined;
+          return yield* access.enroll(payload, yield* clientOf(payload.client), browser);
+        }),
       )
       .handle("session", ({ payload }) =>
         clientOf(payload.client).pipe(

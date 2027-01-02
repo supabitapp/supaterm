@@ -9,6 +9,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as FileSystem from "effect/FileSystem";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Ref from "effect/Ref";
@@ -195,6 +196,29 @@ it.live(
         "removed",
       );
     }).pipe(Effect.scoped),
+);
+
+it.live("signing out a browser ends the cookie that began its fleet pairing", () =>
+  Effect.gen(function* () {
+    const mac = yield* startComputer("mac");
+    yield* mac.commands.create;
+    const browser = installApp("browser");
+    const subject = browser.newSubject();
+    const cookie = yield* mac.auth.createBrowserSession(
+      credentialOf(yield* mac.invitation("app")),
+      { deviceType: "desktop" },
+    );
+    const verify = mac.sessions.verify(cookie.sessionToken);
+    yield* verify;
+    yield* browser.enroll(mac, credentialOf(yield* mac.invitation("app")), subject).pipe(
+      Effect.provideService(FetchHttpClient.RequestInit, {
+        headers: { cookie: `${mac.sessions.cookieName}=${cookie.sessionToken}`, origin: mac.url },
+      }),
+    );
+    yield* verify;
+    yield* mac.commands.remove(subject.enrollmentId);
+    expect(yield* Effect.isFailure(verify)).toBe(true);
+  }).pipe(Effect.scoped),
 );
 
 it.live("pairing the same installation again replaces its previous fleet access", () =>

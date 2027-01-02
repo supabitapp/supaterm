@@ -55,6 +55,7 @@ export class FleetAccess extends Context.Service<
     readonly enroll: (
       request: FleetEnrollRequest,
       client: AuthClientMetadata,
+      browser?: EnvironmentAuth.AuthenticatedSession,
     ) => Effect.Effect<FleetEnrollResult, FleetError>;
     readonly issue: (
       kind: FleetMemberKind,
@@ -277,6 +278,7 @@ const make = Effect.gen(function* () {
   const enroll: FleetAccess["Service"]["enroll"] = Effect.fn("FleetAccess.enroll")(function* (
     { credential, subject, proof, profile },
     client,
+    browser,
   ) {
     const { link, target, view } = yield* findInvitation(credential);
     if (subject.kind !== target.kind) {
@@ -297,6 +299,13 @@ const make = Effect.gen(function* () {
     }
     yield* checkProof(proof, "join", subject);
     if (link.consumedAt === null) {
+      // The browser spent its first invitation to open this computer's page. That cookie
+      // belongs to the same pairing, unlike a pre-existing, independent browser login.
+      const cookie =
+        browser?.method === "browser-session-cookie" &&
+        browser.subject === fleetInvitationSubject(target)
+          ? browser.sessionId
+          : undefined;
       const redeem = grants
         .consume(
           credential,
@@ -305,7 +314,7 @@ const make = Effect.gen(function* () {
         .pipe(
           Effect.mapError(() => INVITATION_INVALID),
           Effect.andThen(
-            store.redeem(link.id, subject.enrollmentId).pipe(Effect.catch(failInternal)),
+            store.redeem(link.id, subject.enrollmentId, cookie).pipe(Effect.catch(failInternal)),
           ),
         );
       yield* membership.approve(subject, profile, redeem);

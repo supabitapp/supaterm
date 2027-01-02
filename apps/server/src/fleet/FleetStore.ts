@@ -1,3 +1,4 @@
+import type { AuthSessionId } from "@supaterm/contracts/baseSchemas";
 import {
   FleetEnrollmentId,
   FleetId,
@@ -79,6 +80,7 @@ export class FleetStore extends Context.Service<
     readonly redeem: (
       pairingLinkId: string,
       enrollmentId: FleetEnrollmentId,
+      cookie?: AuthSessionId,
     ) => Effect.Effect<void, PersistenceSqlError>;
     readonly transaction: <A, E, R>(
       effect: Effect.Effect<A, E, R>,
@@ -245,11 +247,20 @@ const make = Effect.gen(function* () {
         Effect.mapError(failed("redeemedBy")),
       ),
     ),
-    redeem: Effect.fn("FleetStore.redeem")((pairingLinkId, enrollmentId) =>
-      sql`
+    redeem: Effect.fn("FleetStore.redeem")(
+      function* (pairingLinkId, enrollmentId, cookie) {
+        yield* sql`
         INSERT INTO fleet_redemptions (pairing_link_id, enrollment_id)
         VALUES (${pairingLinkId}, ${enrollmentId})
-      `.pipe(Effect.asVoid, Effect.mapError(failed("redeem"))),
+      `;
+        if (cookie !== undefined) {
+          yield* sql`
+          UPDATE auth_sessions SET fleet_enrollment_id = ${enrollmentId}
+          WHERE session_id = ${cookie} AND revoked_at IS NULL AND fleet_enrollment_id IS NULL
+        `;
+        }
+      },
+      Effect.mapError(failed("redeem")),
     ),
     transaction: sql.withTransaction,
   });
