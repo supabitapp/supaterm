@@ -367,13 +367,15 @@ const resolveRepositoryIdentityCacheKey = Effect.fn("RepositoryIdentityResolver.
  * The remote `gh repo set-default` chose, where this checkout's pull requests go. gh marks one
  * remote with `base`, or with OWNER/REPO when it picked a parent repository; the identity follows
  * that mark only to a remote that fetches it, since review checkouts fetch through the locator.
+ * `known` is false when Git could not say, so a later read can still find the mark.
  */
 const readGhBaseRemote = Effect.fn("RepositoryIdentityResolver.readGhBaseRemote")(function* (
   cacheKey: string,
   remotes: ReadonlyMap<string, string>,
   env: NodeJS.ProcessEnv,
 ) {
-  if (remotes.size < 2) return null;
+  const unmarked = { remote: null, known: true };
+  if (remotes.size < 2) return unmarked;
   const processRunner = yield* ProcessRunner.ProcessRunner;
   const result = yield* processRunner
     .run({
@@ -383,14 +385,19 @@ const readGhBaseRemote = Effect.fn("RepositoryIdentityResolver.readGhBaseRemote"
       timeoutBehavior: "timedOutResult",
     })
     .pipe(Effect.option);
-  if (result._tag === "None" || result.value.code !== 0) return null;
+  // Exits 1 when no key matches.
+  if (result._tag === "None" || result.value.timedOut || (result.value.code ?? 2) > 1) {
+    return { remote: null, known: false };
+  }
   const [mark, ...others] = parseGhResolvedRemotes(result.value.stdout).filter(({ remoteName }) =>
     remotes.has(remoteName),
   );
-  if (mark === undefined || others.length > 0) return null;
+  if (mark === undefined || others.length > 0) return unmarked;
   const markedUrl = remotes.get(mark.remoteName);
-  if (markedUrl === undefined) return null;
-  if (mark.resolution === "base") return { remoteName: mark.remoteName, remoteUrl: markedUrl };
+  if (markedUrl === undefined) return unmarked;
+  if (mark.resolution === "base") {
+    return { remote: { remoteName: mark.remoteName, remoteUrl: markedUrl }, known: true };
+  }
   // Compare hosts with HTTP ports kept: one hostname can serve separate forges on two ports.
   const host = parseGitRemoteHost(markedUrl)?.host;
   const markedPath = mark.resolution.toLowerCase();
@@ -400,7 +407,7 @@ const readGhBaseRemote = Effect.fn("RepositoryIdentityResolver.readGhBaseRemote"
         parseGitRemoteHost(url)?.host === host &&
         normalizeGitRemoteUrl(url).split("/").slice(1).join("/") === markedPath,
     ) ?? [];
-  return remoteName && remoteUrl ? { remoteName, remoteUrl } : null;
+  return remoteName && remoteUrl ? { remote: { remoteName, remoteUrl }, known: true } : unmarked;
 });
 
 // `github:owner/repo` reads as scp syntax with a dotless host; an explicit `https://gitlab/` does not.
@@ -485,16 +492,17 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
       },
     ),
   );
-  const remote =
-    (yield* readGhBaseRemote(cacheKey.rootPath, remotes, env)) ?? pickPrimaryRemote(remotes);
-  if (!remote) {
-    // The stamp cannot see a file that an include pulls in, so a config with one keeps retrying.
-    const stampCoversConfig =
-      configResult._tag === "Some" &&
-      (configResult.value.code === 0 || configResult.value.code === 1) &&
-      !resolved.split("\n").some((line) => INCLUDE_CONFIG_LINE.test(line));
-    return new Unresolved({ stamp: stampCoversConfig ? configStamp : undefined });
-  }
+  const ghBase = yield* readGhBaseRemote(cacheKey.rootPath, remotes, env);
+  const remote = ghBase.remote ?? pickPrimaryRemote(remotes);
+  // The stamp cannot see a file that an include pulls in, so a config with one keeps retrying.
+  const stamp =
+    ghBase.known &&
+    configResult._tag === "Some" &&
+    (configResult.value.code === 0 || configResult.value.code === 1) &&
+    !resolved.split("\n").some((line) => INCLUDE_CONFIG_LINE.test(line))
+      ? configStamp
+      : undefined;
+  if (!remote) return { identity: null, stamp };
   const originUrl = remotes.get("origin");
   const keyUrl = yield* sshResolvedRemoteUrl(remote.remoteUrl);
   const originKeyUrl =

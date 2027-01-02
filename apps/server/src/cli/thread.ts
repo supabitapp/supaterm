@@ -8,6 +8,7 @@ import {
   TrimmedNonEmptyString,
 } from "@supaterm/contracts/baseSchemas";
 import { ModelSelection } from "@supaterm/contracts/modelSelection";
+import { isNativeMaintenanceCommand } from "@supaterm/contracts/orchestrationV2";
 import {
   OrchestratorMcpThreadListResult,
   OrchestratorMcpThreadPullRequest,
@@ -34,7 +35,6 @@ import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 
-import { isNativeMaintenanceCommand } from "../orchestration-v2/CommandPolicy.ts";
 import { projectLocationFlags } from "./config.ts";
 import { jsonFlag, printJson } from "./json.ts";
 import {

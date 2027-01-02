@@ -1895,7 +1895,6 @@ describe("UsageService", () => {
         );
         // A turn sums many requests, so its total does not reach the long-context rate.
         assert.closeTo(empty.buckets[0]!.costUsd, 1, 1e-9);
-        assert.strictEqual(empty.buckets[0]!.supatermCostUsd, 1);
 
         // The event replaces only its own turn, not the one that followed two minutes later.
         cursor.state.events = [reported];

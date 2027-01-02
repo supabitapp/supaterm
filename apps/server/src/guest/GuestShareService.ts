@@ -87,7 +87,13 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { makeGuestActions } from "./guestActions.ts";
 import { GuestRelay, type GuestRelayReach } from "./GuestRelay.ts";
-import { guestEvent, guestHistoryPage, guestItem, guestProjection } from "./guestItems.ts";
+import {
+  guestEvent,
+  guestHistoryPage,
+  guestItem,
+  guestProjection,
+  isShownToGuest,
+} from "./guestItems.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
@@ -608,6 +614,7 @@ const make = Effect.gen(function* () {
 
     const ended: GuestStreamEvent = { type: "ended" };
     const endsShare = endsShareFor(share.id);
+    let current = snapshot.projection.thread;
     const liveThreadItems: Stream.Stream<OrchestrationV2ThreadStreamItem> = orchestrator
       .streamStoredEventsFrom({ threadId: thread.id, afterSequence: snapshot.snapshotSequence })
       .pipe(
@@ -619,10 +626,13 @@ const make = Effect.gen(function* () {
           (item): item is Extract<OrchestrationV2ThreadStreamItem, { readonly kind: "event" }> =>
             item.kind === "event",
         ),
-        Stream.map((item) => {
+        Stream.map((item): OrchestrationV2ThreadStreamItem | null => {
           if (endsShare(item.event)) return item;
-          return { ...item, event: guestEvent(item.event, access) };
+          current = threadOf(item.event) ?? current;
+          const event = guestEvent(item.event, access, current);
+          return event === null ? null : { ...item, event };
         }),
+        Stream.filter((item) => item !== null),
         // A failed read closes the response without `ended`: the browser reconnects, and
         // `authorize` decides whether the link still works.
         Stream.catchCause(() => Stream.empty),
@@ -678,7 +688,7 @@ const make = Effect.gen(function* () {
       { type: "view", view: initialView },
       { type: "thread", item: openingSnapshot },
     ];
-    return Stream.fromIterable(opening).pipe(
+    const events = Stream.fromIterable(opening).pipe(
       Stream.concat(
         Stream.merge(live, Stream.fromEffect(Effect.as(untilExpiry, ended)), {
           haltStrategy: "either",
@@ -696,6 +706,8 @@ const make = Effect.gen(function* () {
         ),
       ),
     );
+    // Counted when the stream runs, so a response whose body never runs (HEAD) is no viewer.
+    return Stream.unwrap(Effect.as(viewers.view(thread.id), events));
   });
 
   const unavailable = new GuestShareAccessError({ reason: "unavailable" });
@@ -710,7 +722,9 @@ const make = Effect.gen(function* () {
       .getTimelinePage(thread.id, { itemId: TurnItemId.make(itemId), limit: 1 })
       .pipe(Effect.mapError(() => unavailable));
     const item = page.items[0]?.item;
-    return item === undefined ? yield* unavailable : { thread, share, item };
+    return item === undefined || !isShownToGuest(item, guestShareAccess(share), thread)
+      ? yield* unavailable
+      : { thread, share, item };
   });
 
   const render = Effect.fn("GuestShareService.render")(function* (token: string, itemId: string) {
@@ -740,7 +754,7 @@ const make = Effect.gen(function* () {
       .getThreadHistoryPage(thread.id, cursor)
       .pipe(Effect.mapError(() => unavailable));
     observe?.("guestHistory", page.items);
-    return compactHistoryPageForWire(guestHistoryPage(page, guestShareAccess(share)));
+    return compactHistoryPageForWire(guestHistoryPage(page, guestShareAccess(share), thread));
   });
 
   const commandOutput = Effect.fn("GuestShareService.commandOutput")(function* (
@@ -780,14 +794,16 @@ const make = Effect.gen(function* () {
   ) {
     const { thread } = yield* authorize(token);
     const found =
-      (yield* orchestrator.getThreadRecords(thread.id, ["messages"]).pipe(
-        Effect.map(({ messages }) =>
-          messages
-            .flatMap((message) => message.attachments ?? [])
-            .find((candidate) => candidate.id === attachmentId),
-        ),
-        Effect.mapError(() => unavailable),
-      )) ??
+      (yield* orchestrator
+        .getThreadRecords(thread.id, ["messages"], { messageAttachmentId: attachmentId })
+        .pipe(
+          Effect.map(({ messages }) =>
+            messages
+              .flatMap((message) => message.attachments ?? [])
+              .find((candidate) => candidate.id === attachmentId),
+          ),
+          Effect.mapError(() => unavailable),
+        )) ??
       // A fork shows its source's earlier messages, which stay in the source thread.
       (thread.forkedFrom === null
         ? undefined

@@ -155,18 +155,17 @@ const makeTestLayer = () => {
               ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
               ...(input.launchedFrom === undefined ? {} : { launchedFrom: input.launchedFrom }),
               ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
-              ...(input.launchedFrom === undefined ? {} : { launchedFrom: input.launchedFrom }),
               ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
               createdBy: input.createdBy,
               creationSource: input.creationSource,
             })
             .pipe(
-              Effect.tap(
+              Effect.flatMap(
                 Effect.fn("test.finishLaunch")(function* () {
                   const initial = input.initialMessage;
-                  if (initial?.messageId === undefined) return;
+                  if (initial?.messageId === undefined) return false;
                   const threadId = input.threadId!;
-                  yield* threads.dispatch({
+                  const sent = yield* threads.dispatch({
                     type: "message.dispatch",
                     commandId: CommandId.make(`message:${input.commandId}`),
                     threadId,
@@ -189,14 +188,25 @@ const makeTestLayer = () => {
                     occurredAt: now,
                     payload: { ...runs[0]!, status: "completed", completedAt: now },
                   });
+                  return (
+                    sent.replayed === true &&
+                    !sent.storedEvents.some(
+                      ({ event }) =>
+                        event.type === "message.updated" && event.payload.text === initial.text,
+                    )
+                  );
                 }),
               ),
-              Effect.flatMap(() => threads.getThreadProjection(input.threadId!)),
-              Effect.map((projection) => ({
-                threadId: input.threadId!,
-                projection,
-                resumed: false,
-              })),
+              Effect.flatMap((replayedDifferentMessage) =>
+                threads.getThreadProjection(input.threadId!).pipe(
+                  Effect.map((projection) => ({
+                    threadId: input.threadId!,
+                    projection,
+                    resumed: false,
+                    replayedDifferentMessage,
+                  })),
+                ),
+              ),
               Effect.orDie,
             ),
       });
@@ -627,6 +637,57 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           ["queued", "queued"],
         );
       }),
+  );
+
+  it.effect("keeps its captain off this environment's own links", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const captain = ThreadId.make("thread:link-captain");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create:link-captain"),
+        linkOrigin: { sessionId: "laptop", label: "Laptop", access: "auto" },
+        captain: true,
+        threadId: captain,
+        projectId,
+        title: "Captain",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "auto",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("start:link-captain"),
+        threadId: captain,
+        messageId: MessageId.make("message:link-captain"),
+        text: "Take over the login thread.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+      });
+      const result = yield* call(
+        {
+          environmentId: boxEnvironmentId,
+          requestNamespace: "session:link-captain",
+          thread: {
+            threadId: captain,
+            providerSessionId: "session",
+            providerInstanceId: instanceId,
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration", "captain"]),
+          issuedAt: 0,
+        },
+        "supaterm_captain_thread",
+        { action: "take_over", environmentId: "environment:attic", threadId: "thread:login" },
+      );
+      assert.equal(failureCode(result), "capability_denied");
+      assert.include(failureOf(result)?.message, "use this environment's links");
+    }),
   );
 
   it.effect("thread groups reach agents only while the Labs setting is on", () =>

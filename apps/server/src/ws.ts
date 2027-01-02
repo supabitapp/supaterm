@@ -451,6 +451,7 @@ export const withLateConfig = <E, R>(
     readonly discoveryDeltas?: boolean;
     readonly irohEndpoints?: Stream.Stream<ServerIrohEndpoints | null>;
     readonly alwaysOnChanges?: Stream.Stream<boolean | null> | undefined;
+    readonly newProjectDestination?: (settings: ContractServerSettings) => string;
   },
 ) => {
   const discoveryDeltas = options?.discoveryDeltas === true;
@@ -625,9 +626,16 @@ export const withLateConfig = <E, R>(
           case "providerStatuses":
             return [{ ...current, providers: event.payload.providers }, [event]];
           case "settingsUpdatedWithLabel": {
-            const updated = { ...current, settings: event.event.payload.settings };
-            if (event.label === current.environment.label) return [updated, [event.event]];
-            // Clients read the environment's label from snapshots, so a rename resends one.
+            const { settings } = event.event.payload;
+            const updated = { ...current, settings };
+            const newProjectDestination =
+              options?.newProjectDestination?.(settings) ?? current.newProjectDestination;
+            if (
+              event.label === current.environment.label &&
+              newProjectDestination === current.newProjectDestination
+            )
+              return [updated, [event.event]];
+            // Clients read the label and the projects folder from snapshots, so a change resends one.
             const next = {
               ...updated,
               ...(newProjectDestination === undefined ? {} : { newProjectDestination }),
@@ -2297,6 +2305,16 @@ export const layerServerConfigWsRpc = (connection: {
       const { currentSession, client, directFileAttachments } = connection;
       const projectService = yield* ProjectService.ProjectService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const path = yield* Path.Path;
+      const home = yield* HostProcess.HomeDirectory;
+      // An unusable setting is shown as typed; creating a project then explains what is wrong.
+      const newProjectDestination = ({ addProjectBaseDirectory }: ContractServerSettings) =>
+        ManagedProjectFolders.resolveNamedProjectsRoot(
+          addProjectBaseDirectory,
+          managedFolders.namedProjectsRoot,
+          path,
+          home,
+        ) ?? addProjectBaseDirectory;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
       const secretResolver = yield* SecretResolver.SecretResolver;
       const deviceHostContext =
@@ -2694,14 +2712,26 @@ export const layerServerConfigWsRpc = (connection: {
                   discoveryDeltas: input.discoveryDeltas === true,
                   irohEndpoints: relayAccess.irohEndpoints,
                   alwaysOnChanges: serverEnvironment.alwaysOnChanges,
+                  newProjectDestination,
                 },
               );
+              // A client that missed, or has other settings defaults, gets this server's digest
+              // to send next time. Other first connects skip the hash.
+              const configDigest =
+                input.knownConfigDigest !== undefined ||
+                (input.sparseSettings === true && !sparseSettings)
+                  ? serverConfigSnapshotDigest(initialConfig)
+                  : undefined;
               const knownConfigMatched =
-                input.knownConfigDigest !== undefined &&
-                input.knownConfigDigest === serverConfigSnapshotDigest(initialConfig);
+                configDigest !== undefined && input.knownConfigDigest === configDigest;
               const initialEvent: ServerConfigStreamEvent = knownConfigMatched
                 ? serverConfigSnapshotUnchangedEvent(initialConfig)
-                : { version: 1 as const, type: "snapshot" as const, config: initialConfig };
+                : {
+                    version: 1 as const,
+                    type: "snapshot" as const,
+                    config: initialConfig,
+                    ...(configDigest === undefined ? {} : { configDigest }),
+                  };
               const events = Stream.concat(
                 rpcInitialItems([initialEvent]),
                 input.providerStatusDeltas === true || input.checkStampDeltas === true
@@ -4349,6 +4379,10 @@ export const layerWsRpc = (
               Effect.andThen(threadHandoff.adopt(threadId)),
               Effect.as({}),
             ),
+          [WS_METHODS.captainsMoveLinkedThread]: (input) =>
+            Effect.annotateCurrentSpan({
+              "orchestration_v2.thread_id": input.captainThreadId,
+            }).pipe(Effect.andThen(captainClaims.move(input))),
           [WS_METHODS.threadHandoffCancel]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(threadHandoff.cancel(input)),
@@ -5192,6 +5226,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+              Layer.provide(Layer.succeed(CaptainClaims.CaptainClaims, captainClaims)),
               Layer.provide(SourceControlDiscovery.layer),
             ),
           ),

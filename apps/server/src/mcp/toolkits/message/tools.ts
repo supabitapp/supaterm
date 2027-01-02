@@ -80,7 +80,7 @@ const MessageUserTool = Tool.make(MESSAGE_USER_TOOL_NAME, {
   ],
 })
   .annotate(Tool.Title, "Message the user")
-  // Plan mode and read-only sandboxes must not silence a captain.
+  // Read-only sandboxes must not silence a captain.
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, false)

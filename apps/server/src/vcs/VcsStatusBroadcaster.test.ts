@@ -108,6 +108,7 @@ function makeTestWorkflowService(
     prepareWorktreeCheckout: () => unimplemented("prepareWorktreeCheckout"),
     updateWorktreeSubmodules: () => unimplemented("updateWorktreeSubmodules"),
     listLocalBranchNames: () => unimplemented("listLocalBranchNames"),
+    findBlockingBranch: () => unimplemented("findBlockingBranch"),
     resolvePrimaryRemoteName: () => unimplemented("resolvePrimaryRemoteName"),
     resolvePublishedBranchRef: () => unimplemented("resolvePublishedBranchRef"),
     remoteExists: () => unimplemented("remoteExists"),

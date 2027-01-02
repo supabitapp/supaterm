@@ -596,7 +596,7 @@ const make = Effect.gen(function* () {
         });
       });
       const server = yield* (
-        (yield* servedOverIpv6(remotePort))
+        (yield* servedHere(remotePort))
           ? bindEphemeral
           : bind(remotePort).pipe(Effect.catch(() => bindEphemeral))
       ).pipe(

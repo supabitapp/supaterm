@@ -55,6 +55,7 @@ interface PeerCall<S> {
   readonly arguments: Record<string, unknown>;
   readonly limits: PeerCallLimits;
   readonly questionCursor?: string | undefined;
+  readonly captainClaimId?: string | undefined;
   /** The thread here the call is made for, sent as `Supaterm-Sender-Thread`. */
   readonly sender?: OrchestrationV2LinkedSender;
   /** Sends only under the link made then, as `PeerLinks.resolve` does. */

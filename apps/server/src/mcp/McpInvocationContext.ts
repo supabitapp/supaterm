@@ -253,6 +253,13 @@ export const hiddenFromThreads = (): boolean => {
   return scope?.thread === undefined;
 };
 
+/** `McpSchema.EnabledWhen` for the one way a captain speaks to the user. */
+export const captainsOnly = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope === undefined || scope.capabilities.has("captain");
+};
+
 /** `hiddenFromOutsideClients`, and hidden from a thread whose provider cannot hold for background work. */
 export const hiddenWithoutBackgroundWait = (): boolean => {
   const fiber = Fiber.getCurrent();

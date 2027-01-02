@@ -47,7 +47,6 @@ import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Tool from "effect/ai/Tool";
-import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import { withExecutedModelNote } from "@supaterm/provider-core/server/subagentProjection";
 import * as KeyedLock from "@supaterm/shared/KeyedLock";
 import { projectsWithRepository } from "@supaterm/shared/repositoryProjects";
@@ -250,7 +249,6 @@ const make = Effect.gen(function* () {
   // Followers live as long as this service, so shutting down stops them.
   const followers = yield* Scope.Scope;
   const resultLocks = yield* KeyedLock.make<string>();
-  const delegateLocks = yield* KeyedLock.make<string>();
 
   // One follower runs per open task and holds what it read across a wait of
   // up to FOLLOW_WAIT_MS, so it reads its own task, never the parent's whole
@@ -635,6 +633,7 @@ const make = Effect.gen(function* () {
             message: "The delegated task was not recorded.",
           });
         }
+        if (task.prompt !== taskPrompt(input)) return yield* taskReplayConflict();
         if (task.remoteChild === undefined) {
           // A retry of a launch the other side refused hears that refusal again.
           if (task.remoteLaunch.abandoned === true) {
@@ -669,14 +668,6 @@ const make = Effect.gen(function* () {
       // leave a recorded launch with no one to send it.
       return yield* recordAndLaunch.pipe(Effect.forkIn(followers), Effect.flatMap(Fiber.join));
     },
-    // Overlapping calls with one key would all pass the replay check before any task is recorded.
-    (effect, scope, input) =>
-      input.clientRequestId === undefined
-        ? effect
-        : delegateLocks.withLock(
-            canonicalJsonDigest([scope.requestNamespace, input.clientRequestId]),
-            effect,
-          ),
   );
 
   const trackRun: RemoteDelegation["Service"]["followUp"] = Effect.fn("RemoteDelegation.trackRun")(
@@ -792,6 +783,7 @@ const make = Effect.gen(function* () {
               threadId: sent.threadId,
               label: known.remoteChild.label,
               runId: sent.runId,
+              ...(claim === undefined ? {} : { claimId: claim.claimId }),
             },
           },
           completionWake: "always",
@@ -1516,6 +1508,15 @@ const make = Effect.gen(function* () {
       .pipe(Effect.raceFirst(endedHere));
     // The next look reads the result and stops it there.
     if ("endedHere" in waited) return false;
+    // The user took the thread back there, so nothing it did since is the captain's to hear.
+    if (
+      remote.claimId !== undefined &&
+      waited.captainClaimId !== undefined &&
+      waited.captainClaimId !== remote.claimId
+    ) {
+      yield* captainClaims.lost(parentThreadId, remote.claimId);
+      return false;
+    }
     const questionsOnly =
       waited.pendingQuestionRequestIds !== undefined && waited.resultRun === undefined;
     if (questionsOnly) {
@@ -1775,6 +1776,17 @@ const make = Effect.gen(function* () {
           status: task.result === null ? "cancel_requested" : terminalStatus(task.status),
         } satisfies OrchestratorMcpTaskCancelResult;
       }
+      if (remote.claimId !== undefined) {
+        const { thread } = yield* threads
+          .getThreadRecords(task.threadId, [])
+          .pipe(Effect.mapError(unavailable));
+        if (!holdsClaim(thread, remote.claimId)) {
+          return yield* new OrchestratorMcpFailure({
+            code: "task_not_found",
+            message: "The user took this thread back, so its tasks are no longer yours to stop.",
+          });
+        }
+      }
       const there = followScope(scope.thread, remote);
       // A later cancel stops what started there since; a retry of this one, nothing new.
       const key = `cancel:${encodeURIComponent(scope.requestNamespace)}:${
@@ -2022,7 +2034,10 @@ const make = Effect.gen(function* () {
         // thread there a stop starts it again. Started before the scan below;
         // a Stop that slips between the two stays owed for the next start.
         yield* Stream.runForEach(threads.streamReactorEvents("lifecycle"), (event) =>
-          event.type === "subagent.updated" && owesThere(event.payload)
+          event.type === "subagent.updated" &&
+          (owesThere(event.payload) ||
+            // A takeover records the work it found under way without following it itself.
+            (event.payload.remoteChild?.claimId !== undefined && event.payload.result === null))
             ? followOne(event.threadId, event.payload.id).pipe(Effect.forkIn(followers))
             : Effect.void,
         ).pipe(

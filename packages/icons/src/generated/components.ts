@@ -515,6 +515,8 @@ import { ShieldWarningIcon as ShieldAlertSource } from "@phosphor-icons/react/di
 export const ShieldAlertIcon = /* @__PURE__ */ withIconDefaults(ShieldAlertSource);
 import { ShieldCheckIcon as ShieldCheckSource } from "@phosphor-icons/react/dist/csr/ShieldCheck";
 export const ShieldCheckIcon = /* @__PURE__ */ withIconDefaults(ShieldCheckSource);
+import { SteeringWheelIcon as ShipWheelSource } from "@phosphor-icons/react/dist/csr/SteeringWheel";
+export const ShipWheelIcon = /* @__PURE__ */ withIconDefaults(ShipWheelSource);
 import { ShoppingBagIcon as ShoppingBagSource } from "@phosphor-icons/react/dist/csr/ShoppingBag";
 export const ShoppingBagIcon = /* @__PURE__ */ withIconDefaults(ShoppingBagSource);
 import { ArrowsInSimpleIcon as ShrinkSource } from "@phosphor-icons/react/dist/csr/ArrowsInSimple";

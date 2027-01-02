@@ -217,6 +217,7 @@ it.effect.each([
           canOperate,
           motionLevel: expect.any(Function),
           relayed: expect.any(Function),
+          sessionId: expect.any(String),
         },
       ]);
     }),

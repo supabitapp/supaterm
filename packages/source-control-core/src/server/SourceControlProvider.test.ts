@@ -16,6 +16,8 @@ it("removes URL credentials, query parameters, and fragments from error transpor
 
 it.each([
   ["git@github.com:supabitapp/supaterm.git", "supabitapp/supaterm"],
+  ["git@[2001:db8::1]:Team/Repo.git", "Team/Repo"],
+  ["[git@2001:db8::1]:Team/Repo.git", "Team/Repo"],
   ["gitlab.com:SupatermTools/platform/supaterm", "SupatermTools/platform/supaterm"],
   ["https://github.com/supabitapp/supaterm.git", "supabitapp/supaterm"],
   ["https://dev.azure.com/Acme/My Project/_git/My Repo", "Acme/My Project/_git/My Repo"],

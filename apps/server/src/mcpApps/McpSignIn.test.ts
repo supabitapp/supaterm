@@ -282,6 +282,10 @@ const withHarness = <A, E>(
     readonly othersWorking?: boolean;
     /** Another chat was offered the server and waits for its sign-in too. */
     readonly otherChat?: boolean;
+    /** The thread has a finished subagent whose provider thread can't be decoded. */
+    readonly unreadableSubagent?: boolean;
+    /** The thread's own next turn is starting and has not marked the session busy yet. */
+    readonly turnStarting?: boolean;
   },
   body: (input: {
     readonly service: McpSignIn.McpSignIn["Service"];
@@ -399,7 +403,13 @@ const withHarness = <A, E>(
       ),
     ),
   );
-  const layerAll = Layer.mergeAll(layerCore, layerGateway, layerSignIn, McpProviderSessions.layer);
+  const layerAll = Layer.mergeAll(
+    layerDb,
+    layerCore,
+    layerGateway,
+    layerSignIn,
+    McpProviderSessions.layer,
+  );
   return Effect.gen(function* () {
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const gateway = yield* McpGateway.McpGateway;

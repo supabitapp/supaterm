@@ -44,7 +44,7 @@ export interface ConsoleMessage {
   readonly text: string;
 }
 
-export const SVG_TEXT_STRETCH_WARNING: ConsoleMessage = {
+const SVG_TEXT_STRETCH_WARNING: ConsoleMessage = {
   level: "warning",
   text: 'SVG preserveAspectRatio="none" can stretch text in full screen or squeeze it on phones. Omit the attribute for uniform scaling or position labels outside the SVG.',
 };
@@ -735,8 +735,8 @@ export const measureHtmlRender = Effect.fn("headlessChrome.measureHtmlRender")(f
       browser.openPage(width, "dark").pipe(
         Effect.flatMap((page) =>
           Effect.gen(function* () {
-            const height = yield* page.load(body, input.urlFragment);
-            input.onHeight(width, height);
+            const { contentHeight } = yield* page.load(body, input.urlFragment);
+            input.onHeight(width, contentHeight);
             if (input.onThumbnail && width === THUMBNAIL_WIDTH) {
               const thumbnail = yield* page
                 .screenshot(Math.round((width * 2) / 3), true)

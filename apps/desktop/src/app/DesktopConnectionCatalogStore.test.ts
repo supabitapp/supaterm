@@ -337,4 +337,26 @@ describe("DesktopConnectionCatalogStore", () => {
       assert.isNotEmpty(yield* savedFilesHolding(stateDir, original));
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+
+  it.effect("starts empty and saves again after power loss zero-fills the catalog", () =>
+    withStore(
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const environment = yield* DesktopEnvironment.DesktopEnvironment;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const store = yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore;
+        const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
+        yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
+        const damaged = "\0".repeat(512);
+        yield* fileSystem.writeFileString(catalogPath, damaged);
+
+        assert.deepStrictEqual(yield* store.get, Option.none());
+        assert.deepStrictEqual(yield* store.get, Option.none());
+
+        assert.isTrue(yield* store.set(emptyCatalog));
+        assert.deepStrictEqual(yield* store.get, Option.some(emptyCatalog));
+        assert.isNotEmpty(yield* savedFilesHolding(environment.stateDir, damaged));
+      }),
+    ),
+  );
 });

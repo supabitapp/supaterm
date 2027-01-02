@@ -133,7 +133,8 @@ const make = Effect.gen(function* () {
     remember(target.id);
     close(target.id);
     queued = target;
-    if (listening) {
+    // A listening renderer raises the window that shows the thread, which can be a pop-out.
+    if (liveRenderer()) {
       flush();
       return;
     }

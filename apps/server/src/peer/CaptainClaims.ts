@@ -1,5 +1,8 @@
 import { CommandId, type ThreadId } from "@supaterm/contracts/baseSchemas";
-import type { OrchestrationV2LinkedThreadClaim } from "@supaterm/contracts/orchestrationV2";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2LinkedThreadClaim,
+} from "@supaterm/contracts/orchestrationV2";
 import {
   OrchestratorMcpCaptainClaimInput,
   OrchestratorMcpCaptainClaimResult,
@@ -35,6 +38,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
 import { forkParked } from "../serverActivation.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
@@ -92,6 +96,7 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const random = yield* SecureRandom.SecureRandom;
+  const settings = yield* ServerSettings.ServerSettingsService;
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -105,6 +110,15 @@ const make = Effect.gen(function* () {
     capabilities: new Set(["orchestration"]),
     issuedAt: 0,
   };
+
+  /** The scope of a move: a captain's own agent stays within its permission mode, as it does here. */
+  const moveScope = (
+    { runtimeMode }: Pick<OrchestrationV2AppThread, "runtimeMode">,
+    byCaptain: boolean | undefined,
+  ): McpInvocationContext.McpInvocationScope =>
+    byCaptain === true && scope.client !== undefined
+      ? { ...scope, client: { ...scope.client, narrowedTo: { runtimeMode } } }
+      : scope;
 
   const readCaptain = (captainThreadId: ThreadId) =>
     threads.getThreadRecords(captainThreadId, []).pipe(
@@ -139,12 +153,14 @@ const make = Effect.gen(function* () {
       );
   });
 
-  const release = ({
-    claimId,
-    environmentId,
-    threadId,
-  }: Pick<OrchestrationV2LinkedThreadClaim, "claimId" | "environmentId" | "threadId">) =>
-    forwarding.call(scope, RemoteCaptainClaimTool, environmentId, { threadId, claimId });
+  const release = (
+    {
+      claimId,
+      environmentId,
+      threadId,
+    }: Pick<OrchestrationV2LinkedThreadClaim, "claimId" | "environmentId" | "threadId">,
+    as = scope,
+  ) => forwarding.call(as, RemoteCaptainClaimTool, environmentId, { threadId, claimId });
 
   /** The link to take a thread over, or what the user has to fix first. Writes nothing. */
   const checkLink = Effect.fn("CaptainClaims.checkLink")(function* (
@@ -209,7 +225,7 @@ const make = Effect.gen(function* () {
     const claimId = yield* random.uuidV4();
     yield* Effect.gen(function* () {
       const { taken } = yield* forwarding
-        .call(scope, RemoteCaptainClaimTool, environmentId, {
+        .call(moveScope(captain, byCaptain), RemoteCaptainClaimTool, environmentId, {
           threadId,
           claimId,
           captain: { environmentId: hereId, threadId: captain.id, title: captain.title },
@@ -238,11 +254,14 @@ const make = Effect.gen(function* () {
     environmentId,
     threadId,
   }: Parameters<CaptainClaims["Service"]["move"]>[0]) {
-    const claim = (yield* readCaptain(captainThreadId)).linkedThreads?.find(
+    const captain = yield* readCaptain(captainThreadId);
+    const claim = captain.linkedThreads?.find(
       (candidate) => candidate.environmentId === environmentId && candidate.threadId === threadId,
     );
     if (claim === undefined) return { settled: false };
-    const released = yield* Effect.result(Effect.mapError(release(claim), remoteMoveError));
+    const released = yield* Effect.result(
+      Effect.mapError(release(claim, moveScope(captain, byCaptain)), remoteMoveError),
+    );
     // Its machine still has the thread as taken. Without the row here neither machine would list
     // it, so the row stays for another try. Without a link, the user's client asks there itself.
     if (
@@ -278,6 +297,17 @@ const make = Effect.gen(function* () {
     yield* assertSameLink({ scope: caller.scope, caller: undefined }, shell);
     yield* assertTargetWithinLimits(caller.limits, shell, caller.scope.client);
     if (captain === undefined && shell.delegatedFrom?.claimId !== claimId) return {};
+    // Turning the setting off strands no thread: a captain can still give one back.
+    if (
+      captain !== undefined &&
+      !(yield* settings.getSettings.pipe(Effect.mapError(unavailable))).captainsEnabled
+    ) {
+      return yield* new OrchestratorMcpFailure({
+        code: "capability_denied",
+        message:
+          "Captains is off on the machine this thread runs on. The user can turn it on there in Settings → Labs.",
+      });
+    }
     yield* threads
       .dispatch({
         type: "thread.captain-claim.set",

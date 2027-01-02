@@ -5248,7 +5248,16 @@ it.effect(
       const changedBootstrap = yield* Queue.take(changedEvents);
       assert.equal(changedBootstrap.type, "compactSnapshot");
       if (changedBootstrap.type !== "compactSnapshot") return;
-      assert.isFalse(expandCompactServerConfig(changedBootstrap.config).settings.defaultAutoPull);
+      const changedConfig = expandCompactServerConfig(changedBootstrap.config);
+      assert.isFalse(changedConfig.settings.defaultAutoPull);
+      // A client of another version cannot compute this digest, so the server sends its own.
+      assert.equal(
+        changedBootstrap.configDigest,
+        serverConfigSnapshotDigest({
+          ...changedConfig,
+          keybindings: mergeWithDefaultKeybindings(changedBootstrap.config.keybindings),
+        }),
+      );
       yield* server.write(0, { _tag: "Interrupt", requestId: changedId, interruptors: [] });
     }).pipe(
       Effect.provide(

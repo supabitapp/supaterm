@@ -196,6 +196,66 @@ describe("GitHubMediaFetch", () => {
     );
   });
 
+  it.effect(
+    "sends an Enterprise login to that server only, never to a redirect or look-alike",
+    () => {
+      const host = "ghe.example.com";
+      const upload = `https://${host}/user-attachments/assets/abc-123`;
+      const elsewhere = "https://objects.example.net/abc-123";
+      const wrongHosts = [
+        "https://ghe.example.com.evil.example/user-attachments/assets/abc-123",
+        "https://ghe.example.com:8443/user-attachments/assets/abc-123",
+        "https://evil.example/owner/repo/raw/main/a.png",
+      ];
+      const authorizations: Array<[string, string | undefined]> = [];
+      return Effect.gen(function* () {
+        const fetchMedia = yield* GitHubMediaFetch.make;
+        const response = yield* fetchMedia({ url: upload, host, headers: {} });
+        expect(response?.status).toBe(200);
+        expect(authorizations).toEqual([
+          [upload, `Bearer ${host}`],
+          [elsewhere, undefined],
+        ]);
+
+        authorizations.length = 0;
+        for (const url of wrongHosts) {
+          expect(definition.mediaUrl(new URL(url), host), url).toBeNull();
+          yield* fetchMedia({ url, host, headers: {} });
+        }
+        expect(authorizations).toEqual(wrongHosts.map((url) => [url, undefined]));
+      }).pipe(
+        Effect.provide(
+          Layer.merge(
+            Layer.mock(GitHubRest.GitHubRest)({}),
+            Layer.mock(GitHubCredentials.GitHubCredentials)({
+              get: (accountHost) =>
+                Effect.succeed({
+                  host: accountHost,
+                  token: Redacted.make(accountHost),
+                  source: "gh" as const,
+                  fingerprint: accountHost,
+                }),
+            }),
+          ),
+        ),
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.make((request) => {
+            authorizations.push([request.url, request.headers.authorization]);
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                request.url === upload
+                  ? Response.redirect(elsewhere)
+                  : new Response(null, { status: 200 }),
+              ),
+            );
+          }),
+        ),
+      );
+    },
+  );
+
   it.effect("loads private media immediately after login with the GitHub credential", () => {
     let lookups = 0;
     const authorizations: Array<string | undefined> = [];

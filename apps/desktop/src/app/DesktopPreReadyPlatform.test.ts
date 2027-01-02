@@ -176,13 +176,12 @@ describe("DesktopPreReadyPlatform", () => {
       desktopName = name;
     });
     writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
-      if (path === "/xdg/applications/com.supaterm.desktop.desktop")
-        desktopEntry = String(contents);
+      if (path.endsWith(".tmp")) stagedEntry = String(contents);
       if (path === "/xdg/com.supaterm.desktop/open-url") handler = String(contents);
       if (path === iconPath) iconInstalled = Buffer.compare(Buffer.from(contents), iconBytes) === 0;
     });
     renameSyncMock.mockImplementation((_from: string, to: string) => {
-      if (to === "/xdg/applications/com.supaterm.Supaterm.desktop") desktopEntry = stagedEntry;
+      if (to === "/xdg/applications/com.supaterm.desktop.desktop") desktopEntry = stagedEntry;
     });
 
     return Effect.scoped(
@@ -270,7 +269,7 @@ describe("DesktopPreReadyPlatform", () => {
     return Effect.scoped(
       Effect.gen(function* () {
         yield* Layer.build(layerPrimaryLinuxStartup({ XDG_DATA_HOME: "/xdg" }));
-        const entry = writeFileSyncMock.mock.calls.find(([path]) => path.endsWith(".desktop"))?.[1];
+        const entry = writeFileSyncMock.mock.calls.find(([path]) => path.endsWith(".tmp"))?.[1];
         assert.include(String(entry), "Exec=/xdg/com.supaterm.desktop/supaterm %U");
       }),
     ).pipe(
@@ -291,7 +290,7 @@ describe("DesktopPreReadyPlatform", () => {
       Effect.gen(function* () {
         yield* Layer.build(layerPrimaryLinuxStartup({ XDG_DATA_HOME: "data" }));
         assert.equal(
-          entryPath,
+          renameSyncMock.mock.calls[0]?.[1],
           "/home/alice/.local/share/applications/com.supaterm.desktop.desktop",
         );
       }),

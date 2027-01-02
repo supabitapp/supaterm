@@ -416,7 +416,7 @@ it.effect(
           readonly delegatedFrom?: Omit<OrchestrationV2DelegatedFrom, "claimId">;
         },
       ) {
-        const { targeted, overrideModel, webOrigin, refusedByCeiling, ...input } = params;
+        const { targeted, overrideModel, webOrigin, refusedByCeiling, linked, ...input } = params;
         const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
         return yield* Effect.scoped(
           Effect.gen(function* () {

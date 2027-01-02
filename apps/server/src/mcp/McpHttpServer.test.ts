@@ -7,7 +7,10 @@ import { EnvironmentId, EventId, ProjectId, ThreadId } from "@supaterm/contracts
 import { DeviceId } from "@supaterm/contracts/device";
 import { OrchestratorMcpFailure } from "@supaterm/contracts/orchestratorMcp";
 import { PreviewTabId } from "@supaterm/contracts/preview";
-import { PREVIEW_AUTOMATION_SERVER_OPERATIONS } from "@supaterm/contracts/previewAutomation";
+import {
+  PREVIEW_AUTOMATION_SERVER_OPERATIONS,
+  type PreviewAutomationRequest,
+} from "@supaterm/contracts/previewAutomation";
 import { ProviderInstanceId } from "@supaterm/contracts/providerInstance";
 import { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
@@ -234,7 +237,7 @@ const serveSnapshots = (clientId: string, result: unknown) =>
   Effect.gen(function* () {
     const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
     const connected = yield* Deferred.make<void>();
-    const inputs: Array<unknown> = [];
+    const requests: PreviewAutomationRequest[] = [];
     const events = yield* broker.connect({ clientId, environmentId, supportedOperations });
     yield* Stream.runForEach(events, (event) => {
       if (event.type === "connected") return Deferred.succeed(connected, undefined);

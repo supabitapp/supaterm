@@ -60,6 +60,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
+import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
 import { docxFixture, docxParagraph } from "../../testkit/docxFixture.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
@@ -89,7 +90,11 @@ const layerOrchestration = Layer.mergeAll(
   ProviderReplayHarness.layerWithRegistry(
     { name: "guest-share-service" },
     ProviderAdapterRegistry.layerFromAdapters([adapter]),
-    { databaseLayer: layerDatabase, runEffectWorker: false },
+    {
+      databaseLayer: layerDatabase,
+      runEffectWorker: false,
+      settings: { captainsEnabled: true },
+    },
   ),
 );
 
@@ -129,6 +134,7 @@ const makeLayerTest = (managedPolicy?: ManagedPolicySummary) =>
         Layer.provideMerge(layerOrchestration.pipe(Layer.provide(layerCleanup))),
       ),
     ),
+    Layer.provideMerge(ThreadViewers.layer),
     Layer.provide(layerProviders),
     Layer.provide(GuestRelay.layerTest),
     Layer.provide(ServerEnvironment.layer),
@@ -175,8 +181,18 @@ it.effect("lets everyone with the link in until the owner stops sharing", () =>
       commandId: CommandId.make("close-guest-share"),
       threadId,
     });
+    const viewers = yield* ThreadViewers.ThreadViewers;
+    assert.isFalse(viewers.isViewed(threadId));
     for (const events of [first, second]) {
-      const received = Array.from(yield* Stream.runCollect(events));
+      const received = Array.from(
+        yield* Stream.runCollect(
+          // A thread nobody views saves its progress seconds late.
+          events.pipe(
+            Stream.tap(() => Effect.sync(() => assert.isTrue(viewers.isViewed(threadId)))),
+          ),
+        ),
+      );
+      assert.isFalse(viewers.isViewed(threadId));
       assert.deepEqual(
         received.map((event) => (event.type === "thread" ? event.item.kind : event.type)),
         ["view", "snapshot", "ended"],
@@ -457,7 +473,7 @@ const writeItem = (
       >
     | Pick<
         Extract<OrchestrationV2TurnItem, { type: "approval_request" }>,
-        "type" | "status" | "requestId" | "requestKind" | "proposedDiff"
+        "type" | "status" | "requestId" | "requestKind" | "proposedDiff" | "prompt"
       >
     | Pick<
         Extract<OrchestrationV2TurnItem, { type: "file_change" }>,
@@ -745,6 +761,17 @@ it.effect("names no other thread, machine or host file in anything a guest reads
         },
         remoteSubagentItem(`node:${label}`),
         {
+          type: "system_notice",
+          message: "You wrote to PRIVATE-captainTitle",
+          captainThread: {
+            threadId: ThreadId.make("thread:PRIVATE-captainThread"),
+            title: "PRIVATE-captainTitle",
+            taken: true,
+            told: false,
+            said: "PRIVATE-said",
+          },
+        },
+        {
           type: "command_execution",
           input: `ls ${label}`,
           output: "preview",
@@ -773,6 +800,21 @@ it.effect("names no other thread, machine or host file in anything a guest reads
                 movedSubagentBranches: [GitRefName.make("PRIVATE-branch")],
                 opens,
                 delegatedFrom: reference("delegatedFrom"),
+                takenOver: {
+                  at: DateTime.formatIso(now),
+                  lineage: {
+                    ...thread.lineage,
+                    parentThreadId: ThreadId.make("thread:PRIVATE-takenOver"),
+                  },
+                },
+                linkedThreads: [
+                  {
+                    ...reference("linkedThreads"),
+                    claimId: "PRIVATE-claim",
+                    label: "PRIVATE-linkedLabel",
+                    modelSelection: thread.modelSelection,
+                  },
+                ],
                 linkOrigin: { sessionId: "PRIVATE-session", label: "PRIVATE-linkOrigin" },
                 workflowRun: {
                   environmentId: EnvironmentId.make("environment:PRIVATE-workflow"),
@@ -964,18 +1006,139 @@ it.effect("shows what an edit changes only over a link that lets its guest send"
       requestKind: "file-change",
       proposedDiff: patch,
     });
+    // Grok Build writes the edit into the prompt.
+    const askedInPrompt = yield* writeItem("item:asked-in-prompt", {
+      type: "approval_request",
+      status: "waiting",
+      requestId: RuntimeRequestId.make("request:edit-in-prompt"),
+      requestKind: "file-change",
+      prompt: `src/session.ts\n\n${patch}`,
+    });
+    // Pi writes its whole tool input there.
+    const askedAsJson = yield* writeItem("item:asked-as-json", {
+      type: "approval_request",
+      status: "waiting",
+      requestId: RuntimeRequestId.make("request:edit-as-json"),
+      requestKind: "file-change",
+      prompt: '{\n  "path": "src/pi.ts",\n  "content": "const token = 3;"\n}',
+    });
+    // Codex lists one file on each line.
+    const askedForFiles = yield* writeItem("item:asked-for-files", {
+      type: "approval_request",
+      status: "waiting",
+      requestId: RuntimeRequestId.make("request:edit-files"),
+      requestKind: "file-change",
+      prompt: "src/one.ts\nsrc/two.ts",
+    });
     const read = (link: string) =>
-      Effect.forEach([edited, asked], (id) => guestShares.item(link, id)).pipe(
-        Effect.map((details) => JSON.stringify(details.map(({ item }) => item))),
-      );
+      Effect.forEach([edited, asked, askedInPrompt, askedAsJson, askedForFiles], (id) =>
+        guestShares.item(link, id),
+      ).pipe(Effect.map((details) => JSON.stringify(details.map(({ item }) => item))));
     const viewed = yield* read(token);
     assert.include(viewed, "src/auth.ts");
+    assert.include(viewed, '"prompt":"src/session.ts"');
+    assert.include(viewed, '"prompt":"src/one.ts\\nsrc/two.ts"');
     assert.notInclude(viewed, "const token");
 
     const { url } = yield* guestShares.create({ threadId, access: "send" });
-    const [change, approval] = JSON.parse(yield* read(tokenOf(url)));
+    const [change, approval, approvalInPrompt] = JSON.parse(yield* read(tokenOf(url)));
     assert.equal(change.diffStr, patch);
     assert.equal(approval.proposedDiff, patch);
+    assert.include(approvalInPrompt.prompt, patch);
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("gives the guest of a captain what its chat shows, never its other threads", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares, token } = yield* shareThread;
+    yield* writeItem("item:before", {
+      type: "command_execution",
+      status: "completed",
+      input: "ls before",
+    });
+    yield* TestClock.adjust("1 minute");
+    // The command waits for the turn that `writeItem` left open.
+    const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+    const now = yield* DateTime.now;
+    yield* (yield* EventSink.EventSinkV2).write({
+      events: [
+        {
+          id: EventId.make("event:captain-on"),
+          type: "thread.metadata-updated",
+          threadId,
+          providerInstanceId: instanceId,
+          occurredAt: now,
+          payload: {
+            ...thread,
+            captain: { promotedAt: DateTime.formatIso(now), status: "PRIVATE-status" },
+          },
+        },
+      ],
+    });
+    const otherThreadId = ThreadId.make("thread:taken-over");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create:taken-over"),
+      threadId: otherThreadId,
+      projectId: ProjectId.make("project:guest-share-service"),
+      title: "PRIVATE-taken-over",
+      modelSelection: { instanceId, model: "gpt-5.1-codex" },
+      runtimeMode: "full-access",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("taken-over-message"),
+      threadId: otherThreadId,
+      messageId: MessageId.make("message:taken-over"),
+      text: "PRIVATE-message",
+      attachments: [],
+      dispatchMode: { type: "defer_start" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const work = (label: string) =>
+      Effect.all([
+        writeItem(`item:${label}:hidden`, {
+          type: "dynamic_tool",
+          status: "completed",
+          toolName: "mcp__supaterm__supaterm_thread_send",
+          input: { threadId: otherThreadId, message: "PRIVATE-instructions" },
+          output: { title: "PRIVATE-thread" },
+        }),
+        writeItem(`item:${label}:sent`, {
+          type: "dynamic_tool",
+          status: "completed",
+          toolName: "mcp__supaterm__message_user",
+          input: { message: `All done ${label}` },
+          output: { sentMessage: `All done ${label}` },
+        }),
+      ]);
+    const [hidden, sent] = yield* work("first");
+    const events = yield* guestShares.stream(token);
+    yield* orchestrator.dispatch({
+      type: "thread.captain.assign",
+      commandId: CommandId.make("captain:assign"),
+      threadId: otherThreadId,
+      captainThreadId: threadId,
+    });
+    yield* work("second");
+    assert.equal((yield* Effect.flip(guestShares.item(token, hidden))).reason, "unavailable");
+    yield* guestShares.item(token, sent);
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.close",
+      commandId: CommandId.make("close-captain-share"),
+      threadId,
+    });
+    const received = JSON.stringify(Array.from(yield* Stream.runCollect(events)));
+    for (const shown of ["ls before", "All done first", "All done second"]) {
+      assert.include(received, shown);
+    }
+    assert.include(received, "Took over another thread");
+    assert.deepEqual([...new Set(received.match(/PRIVATE-\w+/g) ?? [])], []);
   }).pipe(Effect.provide(layerTest)),
 );
 
@@ -1280,12 +1443,22 @@ it.effect("serves the shared thread's files to its guests, never another thread'
     }
     const [ourFile] = yield* guestFilesOf(ours);
     const [theirFile] = yield* guestFilesOf(theirs);
+    yield* guestShares.submit(token, { submissionId: submissionId(), text: "Unrelated" }, []);
+    // Finding a file must not decode the rest of the thread: this row fails if it is decoded.
+    const sql = yield* SqlClient.SqlClient;
+    const setUnrelatedRole = (role: string) => sql`
+      UPDATE orchestration_v2_projection_messages
+      SET payload_json = json_set(payload_json, '$.role', ${role})
+      WHERE json_extract(payload_json, '$.text') = 'Unrelated'
+    `;
+    yield* setUnrelatedRole("unreadable");
     const served = yield* guestShares.attachment(token, ourFile!.id);
     assert.equal(served.attachment.mimeType, "image/png");
     for (const id of [theirFile!.id, "pending-missing"]) {
       const error = yield* Effect.flip(guestShares.attachment(token, id));
       assert.equal(error.reason, "unavailable");
     }
+    yield* setUnrelatedRole("user");
     // A message's files stay with the thread after its link ends.
     yield* (yield* Orchestrator.OrchestratorV2).dispatch({
       type: "thread.guest-share.close",

@@ -14,6 +14,7 @@ import {
 import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts/environment";
 import type { OrchestrationV2Run } from "@supaterm/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@supaterm/contracts/providerInstance";
+import type { RuntimeMode } from "@supaterm/contracts/providerPolicy";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as ProviderContinuationRequests from "@supaterm/provider-core/server/ProviderContinuationRequests";
 import { assert, it } from "@effect/vitest";
@@ -75,6 +76,7 @@ const makeMachine = Effect.fn(function* (
     readonly database: Context.Context<SqlClient.SqlClient>;
     readonly linking: Context.Context<Layer.Success<ReturnType<typeof layerLinkingEnvironment>>>;
   },
+  captainsEnabled = true,
 ) {
   const database = kept?.database ?? (yield* SqlitePersistence.layerMemory.pipe(Layer.build));
   const linking = kept?.linking ?? (yield* layerLinkingEnvironment(descriptor).pipe(Layer.build));
@@ -91,14 +93,14 @@ const makeMachine = Effect.fn(function* (
           {
             databaseLayer: layerDatabase,
             runEffectWorker: false,
-            settings: { captainsEnabled: true },
+            settings: { captainsEnabled },
             continuationRequests: Layer.succeed(
               ProviderContinuationRequests.ProviderContinuationRequests,
               { offer: () => Effect.void, take: Effect.never },
             ),
           },
         ),
-        ServerSettings.layerTest({ captainsEnabled: true }),
+        ServerSettings.layerTest({ captainsEnabled }),
       ),
     ),
   );
@@ -119,7 +121,11 @@ const makeMachine = Effect.fn(function* (
   const threads = Context.get(context, ThreadManagement.ThreadManagementService);
   const read = (threadId: ThreadId) =>
     threads.getThreadRecords(threadId, []).pipe(Effect.map(({ thread }) => thread));
-  const addThread = Effect.fn(function* (threadId: ThreadId, captain?: true) {
+  const addThread = Effect.fn(function* (
+    threadId: ThreadId,
+    captain?: true,
+    runtimeMode: RuntimeMode = "full-access",
+  ) {
     yield* threads.dispatch({
       type: "thread.create",
       createdBy: "user",
@@ -129,8 +135,7 @@ const makeMachine = Effect.fn(function* (
       projectId: ProjectId.make(`project:${descriptor.label}`),
       title: threadId.replace("thread:", ""),
       modelSelection,
-      runtimeMode: "full-access",
-      interactionMode: "default",
+      runtimeMode,
       branch: null,
       worktreePath: null,
       ...(captain ? { captain } : {}),
@@ -213,9 +218,11 @@ type Machine = Effect.Success<ReturnType<typeof makeMachine>>;
 const setup = Effect.fn(function* (options?: {
   readonly access?: "auto" | "full-access" | null;
   readonly box?: ExecutionEnvironmentDescriptor;
+  readonly captainMode?: RuntimeMode;
+  readonly captainsOffThere?: true;
 }) {
   const here = yield* makeMachine(laptop);
-  const there = yield* makeMachine(box);
+  const there = yield* makeMachine(box, undefined, options?.captainsOffThere !== true);
   const served = yield* servePeer(
     options?.box ?? box,
     Layer.mergeAll(McpHttpServer.layerOrchestratorToolkit, McpHttpServer.layerThreadToolkit).pipe(
@@ -223,7 +230,7 @@ const setup = Effect.fn(function* (options?: {
     ),
   );
   if (options?.access !== null) yield* linkTo(here.links, served, options?.access ?? "full-access");
-  yield* here.addThread(captainId, true);
+  yield* here.addThread(captainId, true, options?.captainMode);
   yield* there.addThread(loginId);
   return { here, there, served };
 });
@@ -592,5 +599,33 @@ live(
   Effect.gen(function* () {
     const { here } = yield* setup({ box: descriptorOf("environment-box", "Box") });
     assert.strictEqual((yield* move(here, "take").pipe(Effect.flip)).reason, "incompatible");
+  }),
+);
+
+live(
+  "a captain's agent takes over there only what its own permission mode allows here",
+  Effect.gen(function* () {
+    const { here, there } = yield* setup({ captainMode: "approval-required" });
+    const refused = yield* move(here, "take", true).pipe(Effect.flip);
+    assert.strictEqual(refused.reason, "refused");
+    assert.include(refused.message, "above this caller's approval-required limit");
+    assert.isUndefined((yield* there.read(loginId)).delegatedFrom);
+    assert.isUndefined((yield* here.read(captainId)).linkedThreads);
+    // The user may hand it over, as on one machine. The agent still cannot change it.
+    yield* move(here, "take");
+    assert.strictEqual((yield* move(here, "give_back", true).pipe(Effect.flip)).reason, "refused");
+    assert.isDefined((yield* there.read(loginId)).delegatedFrom);
+  }),
+);
+
+live(
+  "a machine with Captains off keeps its threads",
+  Effect.gen(function* () {
+    const { here, there } = yield* setup({ captainsOffThere: true });
+    const refused = yield* move(here, "take").pipe(Effect.flip);
+    assert.strictEqual(refused.reason, "refused");
+    assert.include(refused.message, "Captains is off");
+    assert.isUndefined((yield* there.read(loginId)).delegatedFrom);
+    assert.isUndefined((yield* here.read(captainId)).linkedThreads);
   }),
 );

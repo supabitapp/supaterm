@@ -43,6 +43,10 @@
       "value": "static",
       "locked": true
     },
+    "captainsEnabled": {
+      "value": false,
+      "locked": true
+    },
     "cloudSpeechCredentials": {
       "value": {
         "openai": "",

@@ -1186,8 +1186,8 @@ it.live("a thread whose subagents were stopped moves with their task and their w
         .pipe(Effect.flip);
       expect(refused.message).toContain("subagents are still working");
 
-      const child = (yield* a.orchestrator.getThreadProjection(threadId)).subagents[0]!
-        .childThreadId!;
+      const [task] = (yield* a.orchestrator.getThreadProjection(threadId)).subagents;
+      const child = task!.childThreadId!;
       yield* until(a.orchestrator, child, (projection) =>
         projection.providerTurns.some((turn) => turn.status === "running"),
       );

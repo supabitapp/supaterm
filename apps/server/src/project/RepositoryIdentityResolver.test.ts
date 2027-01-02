@@ -449,8 +449,8 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
         expect(identity?.locator.remoteName).toBe("upstream");
         expect(identity?.canonicalKey).toBe("github.com/supabitapp/supaterm");
         expect(identity?.displayName).toBe("SupabitApp/supaterm");
-        expect(yield* resolver.resolve(cwd)).toEqual(identity);
-      }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+        expect(yield* resolver.resolve(root)).toEqual(identity);
+      }).pipe(Effect.provide(ProcessRunner.layer)),
   );
 
   it.effect("reports a fork's own remote as origin next to the upstream identity", () =>
@@ -496,6 +496,44 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       expect(identity?.locator.remoteName).toBe("origin");
       expect(identity?.origin).toBeUndefined();
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+  );
+
+  it.effect("looks for the gh repo set-default base again after Git could not read it", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "supaterm-repository-identity-gh-stall-test-",
+      });
+      yield* git(cwd, ["init"]);
+      yield* git(cwd, ["remote", "add", "origin", "git@github.com:julius/supaterm-fork.git"]);
+      yield* git(cwd, ["remote", "add", "upstream", "git@github.com:supabitapp/supaterm.git"]);
+      yield* git(cwd, ["config", "remote.origin.gh-resolved", "base"]);
+
+      const runner = yield* ProcessRunner.ProcessRunner;
+      let stalled = true;
+      const resolver = yield* RepositoryIdentityResolver.make().pipe(
+        Effect.provideService(ProcessRunner.ProcessRunner, {
+          run: (input) =>
+            runner
+              .run({
+                ...input,
+                env: { ...input.env, GIT_CONFIG_GLOBAL: `${cwd}/none`, GIT_CONFIG_NOSYSTEM: "1" },
+              })
+              .pipe(
+                Effect.map((result) =>
+                  stalled && input.args.some((arg) => arg.includes("gh-resolved"))
+                    ? { ...result, code: null, stdout: "", timedOut: true }
+                    : result,
+                ),
+              ),
+        }),
+      );
+      const root = NodeFS.realpathSync.native(cwd);
+      expect((yield* resolver.resolve(root))?.locator.remoteName).toBe("upstream");
+
+      stalled = false;
+      expect((yield* resolver.resolve(root, { refresh: true }))?.locator.remoteName).toBe("origin");
+    }).pipe(Effect.provide(ProcessRunner.layer)),
   );
 
   it.effect.each([

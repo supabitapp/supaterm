@@ -115,6 +115,7 @@ const isRuntimeMode = Schema.is(RuntimeMode);
 interface ForwardOptions {
   readonly linkedAt?: string;
   readonly questionCursor?: string;
+  readonly captainClaimId?: string;
 }
 
 const ThreadDoneInput = Schema.Struct({
@@ -241,6 +242,7 @@ const make = Effect.gen(function* () {
       environmentId,
       tool: toolName,
       questionCursor: options?.questionCursor,
+      captainClaimId: options?.captainClaimId,
       arguments: args,
       limits,
       ...(sender === undefined ? {} : { sender }),

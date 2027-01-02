@@ -474,7 +474,7 @@ const fetchNamedReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_named_relea
 );
 
 const skipPatch = (cause: Cause.Cause<unknown>) =>
-  Effect.logWarning("Could not patch the installed supaterm; downloading the full release.", {
+  Effect.logWarning("Could not patch the installed Supaterm; downloading the full release.", {
     cause,
   }).pipe(Effect.as(undefined));
 
@@ -490,6 +490,7 @@ class PatchedUnpackError extends Schema.TaggedError<PatchedUnpackError>()("Patch
  */
 const rebuildFromPatch = Effect.fn("cloud.pinned_runtime.rebuild_from_patch")(function* (
   input: PinnedRuntimeInstallInput,
+  platformKey: CliArchivePlatformKey,
   archiveName: string,
   checksums: ReadonlyMap<string, string>,
   releaseAssets: ReadonlyMap<string, string> | undefined,
@@ -508,10 +509,9 @@ const rebuildFromPatch = Effect.fn("cloud.pinned_runtime.rebuild_from_patch")(fu
     const patch = yield* fetchNamedReleaseAsset(
       input,
       name,
-      "downloading the supaterm release patch",
-      true,
+      "downloading the Supaterm release patch",
       releaseAssets,
-      input.onProgress,
+      { expected: patchSha256, platformKey },
     );
     input.onProgress?.({ stage: "verify" });
     // Acquiring cannot be interrupted, which suits a rebuild that cannot stop midway.
@@ -529,7 +529,7 @@ const rebuildFromPatch = Effect.fn("cloud.pinned_runtime.rebuild_from_patch")(fu
             ),
           }),
         catch: (cause) =>
-          new PinnedRuntimeInstallError({ step: "applying the supaterm release patch", cause }),
+          new PinnedRuntimeInstallError({ step: "applying the Supaterm release patch", cause }),
       }),
       (tarPath) => input.fs.remove(tarPath, { force: true }).pipe(Effect.ignore),
     );
@@ -554,7 +554,7 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
     platformKey,
   );
   const rebuilt = allowPatch
-    ? yield* rebuildFromPatch(input, fileName, checksums, releaseAssets)
+    ? yield* rebuildFromPatch(input, platformKey, fileName, checksums, releaseAssets)
     : undefined;
   if (rebuilt !== undefined) return rebuilt;
   const archive = yield* fetchNamedReleaseAsset(
@@ -585,14 +585,16 @@ const installFromArchive = Effect.fn("cloud.pinned_runtime.install_archive")(fun
 ) {
   const { fs, path } = input;
   const archivePath = path.join(stagingDir, PINNED_RUNTIME_ARCHIVE_FILE);
-  yield* fs
-    .writeFile(archivePath, archive)
-    .pipe(
-      Effect.mapError(
-        (cause) =>
-          new PinnedRuntimeInstallError({ step: "writing the Supaterm release archive", cause }),
-      ),
-    );
+  yield* (
+    typeof archive === "string"
+      ? fs.rename(archive, archivePath)
+      : fs.writeFile(archivePath, archive)
+  ).pipe(
+    Effect.mapError(
+      (cause) =>
+        new PinnedRuntimeInstallError({ step: "writing the Supaterm release archive", cause }),
+    ),
+  );
   input.onProgress?.({ stage: "extract" });
   const extractStep = "extracting the Supaterm release archive";
   // The archive wraps everything in one directory named after its stem;

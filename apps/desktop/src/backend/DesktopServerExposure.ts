@@ -16,6 +16,7 @@ import type {
 import {
   disableOwnedTailscaleServe,
   isTailscaleIpv4Address,
+  makeTailscaleServeTailnetStore,
   readTailscaleServeRootHolder,
   readTailscaleStatus,
 } from "@supaterm/tailscale";
@@ -505,6 +506,8 @@ export const make = Effect.gen(function* () {
   // state back. Run them one at a time so a change never writes over another
   // with values it read before that change persisted.
   const launchedStateRef = yield* Ref.make(initialRuntimeState());
+  // Turning Serve on forgets the tailnet before the launch's route is turned off.
+  const forgottenTailnetRef = yield* Ref.make<string | null>(null);
   const changePermit = yield* Semaphore.make(1);
 
   const tailscaleStatusCache = yield* Cache.make({
@@ -660,6 +663,7 @@ export const make = Effect.gen(function* () {
           return yield* new DesktopTailscaleServePortInUseError({ servePort });
         }
       }
+      const previous = yield* desktopSettings.getPreferences;
       const result = yield* desktopSettings
         .setTailscaleServe({
           enabled: input.enabled,

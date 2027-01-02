@@ -560,6 +560,7 @@ type Scene = {
   readonly thread: (
     key: string,
     lineage?: { parent: ThreadId; creationSource: "mcp" | "provider"; sideChat?: boolean },
+    captain?: true,
   ) => Effect.Effect<ThreadId, ProjectionStore.ProjectionStoreV2Error>;
   readonly run: (
     threadId: ThreadId,
@@ -609,7 +610,7 @@ const scene = Effect.gen(function* () {
   >();
   const publish: Scene["publish"] = (event) =>
     store.apply(event).pipe(Effect.andThen(PubSub.publish(events, event)), Effect.asVoid);
-  const thread: Scene["thread"] = (key, lineage) =>
+  const thread: Scene["thread"] = (key, lineage, captain) =>
     Effect.gen(function* () {
       const threadId = ThreadId.make(`thread:${key}`);
       const now = yield* DateTime.now;
@@ -641,6 +642,7 @@ const scene = Effect.gen(function* () {
         doneAt: null,
         lastVisitedAt: null,
         deletedAt: null,
+        ...(captain ? { captain: { promotedAt: DateTime.formatIso(now) } } : {}),
       };
       created.set(threadId, payload);
       yield* publish({
@@ -699,6 +701,7 @@ it.effect.each([
   { name: "a link card on a phone without a Live Activity", alerts: ["user_input"] },
   { name: "a workspace setup failure", alerts: ["failed"] },
   { name: "a coordinator-answerable subagent question", alerts: [] },
+  { name: "a question a captain leaves to the user over two turns", alerts: ["user_input"] },
   { name: "a subagent failure", alerts: [] },
   { name: "Done set while a completion is confirming", alerts: ["completed"] },
   { name: "two failures at once on a current phone", alerts: ["batch"] },
@@ -753,8 +756,11 @@ it.effect.each([
         });
       }
       if (name === "a workspace setup failure") yield* s.run(parent, "parent", "failed", false);
-      if (name === "a coordinator-answerable subagent question") {
-        const child = yield* s.thread("child", { parent, creationSource: "mcp" });
+      const leftByCaptain = name === "a question a captain leaves to the user over two turns";
+      if (leftByCaptain || name === "a coordinator-answerable subagent question") {
+        const asked = leftByCaptain ? yield* s.thread("captain", undefined, true) : parent;
+        if (leftByCaptain) yield* s.run(asked, "captain", "running");
+        const child = yield* s.thread("child", { parent: asked, creationSource: "mcp" });
         yield* s.run(child, "child", "running");
         const now = yield* DateTime.now;
         const nodeId = NodeId.make("node:child");
@@ -776,6 +782,15 @@ it.effect.each([
             resolvedAt: null,
           },
         });
+        if (leftByCaptain) {
+          yield* TestClock.adjust("5 seconds");
+          assert.lengthOf(sent, 0);
+          yield* s.run(asked, "captain", "completed");
+          yield* TestClock.adjust("10 seconds");
+          yield* s.run(asked, "captain-again", "running", true, 2);
+          yield* TestClock.adjust("10 seconds");
+          yield* s.run(asked, "captain-again", "completed", true, 2);
+        }
       }
       if (name === "a subagent failure") {
         const child = yield* s.thread("child", { parent, creationSource: "mcp" });
@@ -809,6 +824,7 @@ it.effect.each([
             "a link card on a phone without a Live Activity": ["user_input"],
             "a workspace setup failure": ["failed"],
             "a coordinator-answerable subagent question": [],
+            "a question a captain leaves to the user over two turns": ["user_input"],
             "a subagent failure": [],
             "Done set while a completion is confirming": ["completed"],
             "two failures at once on a current phone": ["batch"],

@@ -111,6 +111,7 @@ import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
+import * as CaptainClaims from "./peer/CaptainClaims.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
 import * as RelayCompanion from "./relay/RelayCompanion.ts";
 import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
@@ -256,7 +257,7 @@ import * as CloudSpeech from "./speech/CloudSpeech.ts";
 import { speechHttpApiLayer } from "./speech/http.ts";
 import { speechStreamRouteLayer } from "./speech/stream.ts";
 import * as NetService from "@supaterm/shared/Net";
-import { manageTailscaleServe } from "@supaterm/tailscale";
+import { makeTailscaleServeTailnetStore, manageTailscaleServe } from "@supaterm/tailscale";
 import * as ServerActivation from "./serverActivation.ts";
 import * as PreviewHttp from "./preview/http.ts";
 import * as ThreadBrowser from "./preview/ThreadBrowser.ts";
@@ -787,6 +788,11 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
   Layer.effectDiscard(
     Effect.gen(function* () {
+      yield* (yield* CaptainReplyReactor.CaptainReplyReactor).start();
+    }),
+  ).pipe(Layer.provide(CaptainReplyReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
       yield* (yield* OrchestrationMilestones.OrchestrationMilestones).start();
     }),
   ).pipe(Layer.provide(OrchestrationMilestones.layer), Layer.provide(ProjectionStoreV2.layer)),
@@ -976,6 +982,8 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.effectDiscard(
     RemoteDelegation.RemoteDelegation.pipe(Effect.flatMap((remote) => remote.start())),
   ),
+  // Settles takeovers between captains here and threads in linked environments.
+  Layer.effectDiscard(CaptainClaims.CaptainClaims.pipe(Effect.flatMap((claims) => claims.start()))),
   Layer.effectDiscard(
     ThreadHandoff.ThreadHandoff.pipe(Effect.flatMap((handoff) => handoff.start_())),
   ),
@@ -1111,7 +1119,11 @@ export const layerApplication = Layer.unwrap(
             if (typeof address === "string" || !("port" in address)) {
               return false;
             }
+            const tailnetStore = yield* makeTailscaleServeTailnetStore(config.stateDir);
             return yield* manageTailscaleServe({
+              tailnetStore: config.tailscaleServeRequested
+                ? { ...tailnetStore, read: Effect.succeed(null) }
+                : tailnetStore,
               localPort: address.port,
               servePort: config.tailscaleServePort,
               localHost: loopbackUrlHostForAddress(address),

@@ -532,6 +532,7 @@ const seedLaptopThreads = Layer.effectDiscard(
     const shells = [
       liveThreadShell(ThreadId.make("thread:laptop-full"), { runtimeMode: "full-access" }),
       liveThreadShell(ThreadId.make("thread:laptop-other"), { runtimeMode: "full-access" }),
+      liveThreadShell(steeredThread, { runtimeMode: "full-access" }),
       liveThreadShell(ThreadId.make("thread:laptop-supervised"), {
         runtimeMode: "approval-required",
       }),

@@ -807,6 +807,20 @@ jobs:
           sha256sum "${archives[@]}" > SHA256SUMS
           cat SHA256SUMS
 
+      # Lets servers update from the previous release by downloading only what changed.
+      # Without a patch they download the full archive, so a failure here never stops
+      # the release.
+      - name: Build CLI update patches
+        if: needs.preflight.outputs.release_channel != 'preview' && startsWith(needs.preflight.outputs.previous_tag, 'v')
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          PREVIOUS_TAG: ${{ needs.preflight.outputs.previous_tag }}
+          RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          node .github/scripts/cli-patches.mjs "$PREVIOUS_TAG" "$RELEASE_VERSION" \
+            release-assets "$RUNNER_TEMP/cli-patches"
+
       # The desktop build omits the publish config for preview versions, so
       # electron-builder emits no updater manifests for them. Refuse to publish
       # if one shows up anyway: a `latest*.yml` or `nightly*.yml` on a preview
@@ -892,7 +906,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s failglob
-          files=(release-assets/*.{dmg,zip,AppImage,deb,exe,tar.gz} release-assets/SHA256SUMS)
+          files=(release-assets/*.{dmg,zip,AppImage,deb,exe,tar.gz})
           if [[ "$RELEASE_CHANNEL" != "preview" ]]; then
             files+=(release-assets/*.{blockmap,yml})
           fi
@@ -914,6 +928,24 @@ jobs:
 
           retry prepare_draft
           retry timeout 8m gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+
+          # Patches are optional. Servers find them only through SHA256SUMS, so that file goes up last
+          # and lists them only once all of them are attached.
+          shopt -u failglob
+          shopt -s nullglob
+          patches=("$RUNNER_TEMP"/cli-patches/*.patch)
+          if (( ${#patches[@]} )); then
+            if sums=$(cd "$RUNNER_TEMP/cli-patches" && sha256sum -- "${patches[@]##*/}") &&
+              timeout 2m gh release upload "$RELEASE_TAG" "${patches[@]}" --clobber; then
+              echo "$sums" >> release-assets/SHA256SUMS
+            else
+              echo "::warning::Publishing without CLI update patches."
+              for patch in "${patches[@]##*/}"; do
+                timeout 1m gh release delete-asset "$RELEASE_TAG" "$patch" --yes || true
+              done
+            fi
+          fi
+          retry timeout 2m gh release upload "$RELEASE_TAG" release-assets/SHA256SUMS --clobber
           if [[ "$RELEASE_CHANNEL" != "preview" ]]; then
             retry timeout 1m gh release edit "$RELEASE_TAG" --draft=false --latest="$MAKE_LATEST"
           fi

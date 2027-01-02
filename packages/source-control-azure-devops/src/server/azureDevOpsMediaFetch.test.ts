@@ -91,6 +91,14 @@ it.effect("serves byte ranges of one attachment from a single az download", () =
     expect(
       yield* fetchMedia({ url: url.replace("demo.mp4", "notes.txt"), headers: {} }),
     ).toBeNull();
+    const downloads = execute.mock.calls.length;
+    for (const host of ["dev.azure.com.evil.example", "dev.azure.com:8443", "azure.example"]) {
+      expect(
+        yield* fetchMedia({ url: url.replace("dev.azure.com", host), headers: {} }),
+        host,
+      ).toBeNull();
+    }
+    expect(execute.mock.calls).toHaveLength(downloads);
     _stream.mockRestore();
     yield* Effect.scoped(
       Effect.gen(function* () {

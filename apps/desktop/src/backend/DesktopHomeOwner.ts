@@ -17,7 +17,10 @@ import { msg } from "gt-i18n";
 import { m } from "../i18n/messages.ts";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
-import { BACKEND_QUIT_STOP_TIMEOUT } from "./DesktopBackendManager.ts";
+import {
+  BACKEND_QUIT_STOP_TIMEOUT,
+  DEFAULT_BACKEND_READINESS_TIMEOUT,
+} from "./DesktopBackendManager.ts";
 
 // The fields of the server's `server-runtime.json` that identify the owner of a Supaterm home.
 const HomeOwnerRuntimeState = Schema.Struct({

@@ -1850,7 +1850,9 @@ describe("pullCurrentBranch", () => {
               const exit = yield* Fiber.await(pull);
               assert.isTrue(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
             } else if (failure === "upstream-only") {
-              assert.equal((yield* driver.pullCurrentBranch(cwd)).status, "pulled");
+              // The driver waits before it repeats a fetch that met a lock.
+              const { status } = yield* TestClock.withLive(driver.pullCurrentBranch(cwd));
+              assert.equal(status, "pulled");
               yield* (yield* FileSystem.FileSystem).remove(
                 `${cwd}/.git/refs/remotes/origin/other.lock`,
               );
@@ -2109,9 +2111,14 @@ describe("pullCurrentBranch", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect.each(["stays", "is switched during the fetch"] as const)(
-    "keeps an ignored file that the pulled commits would replace when the branch %s",
-    (branch) =>
+  it.effect.each([
+    { branch: "stays", keepLocalChanges: false },
+    { branch: "is switched during the fetch", keepLocalChanges: false },
+    { branch: "stays", keepLocalChanges: true },
+    { branch: "is switched during the fetch", keepLocalChanges: true },
+  ])(
+    "keeps an ignored file that the pulled commits would replace when the branch $branch, past local changes: $keepLocalChanges",
+    ({ branch, keepLocalChanges }) =>
       Effect.gen(function* () {
         const { cwd } = yield* cloneBehindRemote;
         const fs = yield* FileSystem.FileSystem;
@@ -2120,6 +2127,11 @@ describe("pullCurrentBranch", () => {
         if (branch !== "stays") {
           const command = `git -C '${cwd}' switch -qc other && git-upload-pack`;
           yield* git(cwd, ["config", "remote.origin.uploadpack", command]);
+        }
+        if (keepLocalChanges) {
+          yield* git(cwd, ["config", "merge.autoStash", "true"]);
+          yield* git(cwd, ["config", "pull.rebase", "true"]);
+          yield* writeTextFile(cwd, "README.md", "edited\n");
         }
         const head = yield* git(cwd, ["rev-parse", "HEAD"]);
         const driver = yield* makeGitVcsDriverCore();
@@ -2130,7 +2142,7 @@ describe("pullCurrentBranch", () => {
             : yield* environmentWithOlderGit;
 
         const error = yield* driver
-          .pullCurrentBranch(cwd)
+          .pullCurrentBranch(cwd, { keepLocalChanges })
           .pipe(Effect.flip, Effect.provideService(HostProcess.Environment, environment));
 
         assert.include(
@@ -2141,6 +2153,10 @@ describe("pullCurrentBranch", () => {
         );
         assert.equal(yield* fs.readFileString(NodePath.join(cwd, "remote.txt")), "mine\n");
         assert.equal(yield* git(cwd, ["rev-parse", "HEAD"]), head);
+        if (keepLocalChanges) {
+          assert.equal(yield* fs.readFileString(NodePath.join(cwd, "README.md")), "edited\n");
+          assert.equal(yield* git(cwd, ["stash", "list"]), "");
+        }
       }).pipe(Effect.provide(layerTest)),
   );
 
@@ -2185,7 +2201,8 @@ describe("pullCurrentBranch", () => {
       const lock = `.git/${refPrefix}/other.lock`;
       yield* writeTextFile(cwd, lock, "");
 
-      const result = yield* driver.pullCurrentBranch(cwd);
+      // The driver waits before it repeats a fetch that met a lock.
+      const result = yield* TestClock.withLive(driver.pullCurrentBranch(cwd));
 
       assert.equal(result.status, "pulled");
       assert.equal(yield* git(cwd, ["rev-parse", "HEAD"]), remoteHead);
@@ -2804,6 +2821,12 @@ it.effect.each([
       "remote: The 'example-org' organization has enabled or enforced SAML SSO.\nerror: cannot lock ref 'refs/remotes/origin/main': is at abc but expected def",
     expected: "could not update a local reference",
     attempts: 3,
+  },
+  {
+    name: "unreachable SSH host",
+    stderr: "ssh: connect to host git.example.com port 22: No route to host",
+    expected: "could not reach the remote",
+    retryable: true,
   },
   {
     name: "DNS failure",
@@ -7223,6 +7246,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         // Weaker stat checks always refresh, and a machine's Git config can set them.
         yield* git(cwd, ["config", "core.trustctime", "true"]);
         yield* git(cwd, ["config", "core.checkStat", "default"]);
+        // An entry from the index's own second would still need a later refresh.
+        const readme = (yield* Path.Path).join(cwd, "README.md");
+        const fileSystem = yield* FileSystem.FileSystem;
+        yield* fileSystem.utimes(readme, 1_700_000_000, 1_700_000_000);
         let refreshes = 0;
         let stalledStatus = false;
         const spawner = ChildProcessSpawner.make((command) => {
@@ -7246,9 +7273,8 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         assert.strictEqual(refreshes, 1);
 
         yield* writeTextFile(cwd, "README.md", "staged\n");
-        // An entry from the index's own second would still need a later refresh.
-        const readme = (yield* Path.Path).join(cwd, "README.md");
-        yield* (yield* FileSystem.FileSystem).utimes(readme, 1_700_000_000, 1_700_000_000);
+        // Another second than before, or Git sees no change: both texts are equally long.
+        yield* fileSystem.utimes(readme, 1_700_000_001, 1_700_000_001);
         yield* git(cwd, ["add", "README.md"]);
         yield* driver.statusDetailsLocal(cwd);
         assert.strictEqual(refreshes, 2);

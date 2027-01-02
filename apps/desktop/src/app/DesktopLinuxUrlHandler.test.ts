@@ -240,14 +240,14 @@ describe("DesktopLinuxUrlHandler", () => {
         assert.equal(recorded.files.length, 1);
         assert.equal(
           recorded.files[0]?.path,
-          "/home/alice/.local/share/applications/com.supaterm.desktop.desktop",
+          `/home/alice/.local/share/applications/com.supaterm.desktop.desktop.${process.pid}.tmp`,
         );
         assert.include(recorded.files[0]?.content, `Exec=${HANDLER_PATH} %U`);
         assert.include(recorded.files[0]?.content, "MimeType=x-scheme-handler/supaterm;");
         assert.deepEqual(recorded.renames, [
           {
             from: recorded.files[0]?.path,
-            to: "/home/alice/.local/share/applications/com.supaterm.Supaterm.desktop",
+            to: "/home/alice/.local/share/applications/com.supaterm.desktop.desktop",
           },
         ]);
         assert.deepEqual(recorded.commands, [

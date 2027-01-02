@@ -7,6 +7,7 @@ import {
 import { MobilePushError } from "@supaterm/contracts/rpc";
 import {
   type ActivityRow,
+  type ActivityWait,
   activityCounts,
   activityRows,
   compareActivity,
@@ -220,6 +221,8 @@ const alertItem = (
   model: bounded(row.thread.modelSelection.model, 64),
 });
 
+const waitAlertId = (wait: ActivityWait) => `wait|${wait.source}|${wait.id}`;
+
 /** Every wait and result on the rows, and which of them are fresh enough to alert. */
 function alertCandidates(
   rows: ReadonlyArray<ListedRow>,
@@ -233,7 +236,7 @@ function alertCandidates(
   let due = Infinity;
   for (const row of rows) {
     for (const wait of row.waits) {
-      const id = `wait|${wait.source}|${wait.id}`;
+      const id = waitAlertId(wait);
       present.add(id);
       if (wait.at >= serviceStart && now - wait.at <= waitFreshnessMs)
         fresh.push({ id, item: alertItem(row, wait.status, wait.at), readFrom: wait.at });
@@ -502,7 +505,8 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
   ) {
     const titles = new Map<ProjectId, string | null>();
     const rows: ListedRow[] = [];
-    for (const row of activityRows(known.values(), (id) => known.get(id), now)) {
+    const wasAnnounced = (wait: ActivityWait) => announced.has(waitAlertId(wait));
+    for (const row of activityRows(known.values(), (id) => known.get(id), now, wasAnnounced)) {
       const { projectId } = row.thread;
       if (!titles.has(projectId)) titles.set(projectId, yield* projectTitle(projectId));
       const project = titles.get(projectId);

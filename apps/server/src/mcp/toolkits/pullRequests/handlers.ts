@@ -1728,6 +1728,14 @@ const make = Effect.gen(function* () {
             ...stack,
           })
           .pipe(Effect.mapError(forgeFailure));
+        // The host merges later for `auto`, which is news to the thread.
+        const summary = yield* input.auto === true
+          ? merge
+          : agentEnds.trackMerge(
+              thread.id,
+              new Set(layers.map(({ number }) => threadPullRequestKeyOf({ ...target, number }))),
+              merge,
+            );
         const { markDone } = input;
         const saved = yield* commandId("merge-done", thread.id).pipe(
           Effect.flatMap((id) =>

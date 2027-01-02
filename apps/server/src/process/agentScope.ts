@@ -972,6 +972,7 @@ export const make = Effect.gen(function* () {
           shared === true,
           threadId,
         );
+      const avoidOomd = shared === true && (yield* scope.canSetManagedOomPreference());
       const systemdScope: AgentSystemdScope = {
         systemdRun: scope.systemdRun,
         runtimeDir: scope.runtimeDir,

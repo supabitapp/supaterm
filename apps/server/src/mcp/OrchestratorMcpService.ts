@@ -194,6 +194,7 @@ import {
   refuseAgentModePick,
   resolveRuntimeMode,
   taskPrompt,
+  taskReplayConflict,
 } from "./delegatedTaskModes.ts";
 import {
   assertSendableThread,
@@ -2256,55 +2257,92 @@ const make = Effect.gen(function* () {
       })
       .pipe(Effect.mapError(threadManagementFailure));
 
-  const resolveTargetRechecking = Effect.fn("OrchestratorMcpService.resolveTargetRechecking")(
-    function* (input: Parameters<typeof resolveTarget>[0] & { readonly cwd: string | undefined }) {
-      const instanceId =
-        input.target?.providerInstanceId ??
-        (input.target?.driverKind === undefined
-          ? input.parent.thread.modelSelection.instanceId
-          : undefined);
-      const resolved = resolveTarget({
-        ...input,
-        providers: withWorkspaceModels(input.providers, input.cwd),
-      });
-      if (instanceId === undefined) return yield* resolved;
-      const recheck = providerRegistry.awaitFirstCheck(instanceId).pipe(
-        Effect.flatMap(
-          Option.match({
-            onNone: () => providerRegistry.refreshInstance(instanceId),
-            onSome: Effect.succeed,
-          }),
-        ),
-      );
-      const cwd = input.cwd;
-      return yield* resolved.pipe(
-        // The folder can offer options, such as its own agents, that the machine's models lack.
-        Effect.catchIf(
-          (error) => error.code === "invalid_request" && input.target?.options !== undefined,
-          (error) =>
-            cwd === undefined
-              ? Effect.fail(error)
-              : scanWorkspace(instanceId, cwd, { modelLookup: "recheck" }).pipe(
-                  Effect.flatMap((providers) =>
-                    resolveTarget({ ...input, providers: withWorkspaceModels(providers, cwd) }),
-                  ),
-                ),
-        ),
-        Effect.catchIf(
-          (error) => error.code === "provider_unavailable" || error.code === "model_unavailable",
-          () =>
-            (input.cwd === undefined
-              ? recheck
-              : recheck.pipe(Effect.andThen(scanWorkspace(instanceId, input.cwd)))
-            ).pipe(
-              Effect.flatMap((providers) =>
-                resolveTarget({ ...input, providers: withWorkspaceModels(providers, input.cwd) }),
-              ),
-            ),
-        ),
-      );
-    },
-  );
+  type TargetInput = Parameters<typeof resolveTarget>[0];
+
+  const driverCandidates = (
+    input: TargetInput,
+    adapters: ReadonlySet<ServerProvider["instanceId"]>,
+  ) => {
+    const candidates = input.providers.filter(
+      (provider) =>
+        provider.driver === input.target?.driverKind && adapters.has(provider.instanceId),
+    );
+    const inherited = candidates.find(
+      (provider) => provider.instanceId === input.parent.thread.modelSelection.instanceId,
+    );
+    return inherited === undefined
+      ? candidates
+      : [inherited, ...candidates.filter((provider) => provider !== inherited)];
+  };
+
+  const enabledForProject = (input: TargetInput, instanceId: ServerProvider["instanceId"]) =>
+    input.replayingReceipt
+      ? Effect.succeed(true)
+      : threadManagement.isProviderInstanceEnabledForProject({
+          projectId: input.projectId ?? input.parent.thread.projectId,
+          instanceId,
+        });
+
+  /** Background agents miss foreground-only health probes; re-probe once before refusing. */
+  const resolveTargetRechecking = (input: TargetInput & { readonly cwd: string | undefined }) => {
+    const { cwd, target } = input;
+    const resolve = (providers: ReadonlyArray<ServerProvider>) =>
+      resolveTarget({ ...input, providers: withWorkspaceModels(providers, cwd) });
+    const recheck = Effect.fn("OrchestratorMcpService.recheckTarget")(function* (
+      error: OrchestratorMcpFailure,
+    ) {
+      const probe = (instanceId: ServerProvider["instanceId"]) => {
+        // A project can offer options, such as its own agents, that the machine's models lack.
+        if (error.code === "invalid_request" && cwd !== undefined) {
+          return scanWorkspace(instanceId, cwd, { modelLookup: "recheck" });
+        }
+        const refreshed = providerRegistry.awaitFirstCheck(instanceId).pipe(
+          Effect.flatMap(
+            Option.match({
+              onNone: () => providerRegistry.refreshInstance(instanceId),
+              onSome: Effect.succeed,
+            }),
+          ),
+        );
+        return cwd === undefined
+          ? refreshed
+          : refreshed.pipe(Effect.andThen(scanWorkspace(instanceId, cwd)));
+      };
+      if (target?.providerInstanceId !== undefined || target?.driverKind === undefined) {
+        return yield* resolve(
+          yield* probe(target?.providerInstanceId ?? input.parent.thread.modelSelection.instanceId),
+        );
+      }
+      const candidates = driverCandidates(input, yield* loadOrchestrationCapableInstanceIds());
+      // Only a health failure can require probing more than the selected account.
+      let lastFailure = error;
+      for (const candidate of candidates) {
+        if (!candidate.enabled || candidate.status === "disabled") continue;
+        if (!(yield* enabledForProject(input, candidate.instanceId))) continue;
+        if (error.code !== "provider_unavailable") {
+          if (providerConstraints(candidate, true).length > 0) continue;
+          return yield* resolve(yield* probe(candidate.instanceId));
+        }
+        const providers = yield* probe(candidate.instanceId);
+        const result = yield* Effect.result(resolve(providers));
+        if (Result.isSuccess(result)) return result.success;
+        if (result.failure.code !== "provider_unavailable") return yield* result.failure;
+        lastFailure = result.failure;
+      }
+      return yield* lastFailure;
+    });
+    return resolve(input.providers).pipe(
+      Effect.catchIf(
+        (error) =>
+          error.code === "invalid_request" && target?.options !== undefined && cwd !== undefined,
+        recheck,
+      ),
+      Effect.catchIf(
+        (error) => error.code === "provider_unavailable" || error.code === "model_unavailable",
+        recheck,
+      ),
+    );
+  };
 
   /**
    * The user's top starred model on this instance, else their top visible model. With every model
@@ -2352,21 +2390,8 @@ const make = Effect.gen(function* () {
       const healthyCandidates = candidates.filter(
         (candidate) => providerConstraints(candidate, true).length === 0,
       );
-      const inheritedCandidate = healthyCandidates.find(
-        (candidate) => candidate.instanceId === input.parent.thread.modelSelection.instanceId,
-      );
-      const orderedCandidates = [
-        ...(inheritedCandidate === undefined ? [] : [inheritedCandidate]),
-        ...healthyCandidates.filter((candidate) => candidate !== inheritedCandidate),
-      ];
-      for (const candidate of orderedCandidates) {
-        const enabledForProject =
-          input.replayingReceipt ||
-          (yield* threadManagement.isProviderInstanceEnabledForProject({
-            projectId: input.parent.thread.projectId,
-            instanceId: candidate.instanceId,
-          }));
-        if (enabledForProject) {
+      for (const candidate of healthyCandidates) {
+        if (yield* enabledForProject(input, candidate.instanceId)) {
           instanceId = candidate.instanceId;
           break;
         }
@@ -3502,6 +3527,17 @@ const make = Effect.gen(function* () {
               Stream.runHead,
             );
           }).pipe(
+            // A steer dismisses an open card. One the agent had not read yet came before the card.
+            // Closing leaves an answered card as it is, so its answer still counts.
+            Effect.raceFirst(
+              threadManagement.awaitUserSteer(threadId).pipe(
+                Effect.andThen(closeCard(false)),
+                Effect.andThen(readAnswer),
+                Effect.flatMap((answer) =>
+                  answer === undefined ? Effect.never : Effect.succeedSome(answer),
+                ),
+              ),
+            ),
             // The longest a provider lets one tool call run, so the card stays open until then.
             Effect.timeoutOption(Duration.millis(SECRET_REQUEST_TIMEOUT_MS)),
             Effect.map(Option.flatten),
@@ -3789,7 +3825,7 @@ const make = Effect.gen(function* () {
         projectId: otherProject?.id,
         target: input.target,
         providers,
-        cwd: yield* parentWorkspaceCwd(parent),
+        cwd: otherProject?.workspaceRoot ?? (yield* parentWorkspaceCwd(parent)),
         replayingReceipt: isRetryOfAcceptedDelegation,
         skipAdvertisedModelCheck: isRetryOfAcceptedDelegation,
       });
@@ -3836,7 +3872,9 @@ const make = Effect.gen(function* () {
         workspaceStrategy = {
           ...(yield* scheduledTaskWorkspaceStrategy(false, otherProject.id)),
           // In a plain folder, `HEAD` starts each repository from its own default branch.
-          ...((yield* threadLaunch.isNonGitProject(otherProject.id)) ? { baseRef: "HEAD" } : {}),
+          ...((yield* threadLaunch.isPlainFolderProject(otherProject.id))
+            ? { baseRef: "HEAD" }
+            : {}),
           ...(yield* childRepositories()),
         };
       } else if (

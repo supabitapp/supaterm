@@ -80,7 +80,8 @@ const withFakeSystemd = <A, E>(
     for (const name of ["systemd-run", "systemctl", "agent"]) {
       NodeFS.writeFileSync(NodePath.join(bin, name), "", { mode: 0o755 });
     }
-    const units = new Map<string, FakeUnit>();
+    const units = new Map<string, FakeUnit>(userUnits);
+    const systemUnits = new Map<string, FakeUnit>(initialSystemUnits);
     const calls: Array<ReadonlyArray<string>> = [];
     const failingVerbs = new Set<string>();
     const completed: Array<ReadonlyArray<string>> = [];
@@ -129,7 +130,7 @@ const withFakeSystemd = <A, E>(
           return output(
             state === undefined
               ? "LoadState=not-found\nActiveState=inactive\nResult=success\n"
-              : `LoadState=loaded\nActiveState=${state.activeState}\nResult=${state.result}\n` +
+              : `LoadState=${state.loadState ?? "loaded"}\nActiveState=${state.activeState}\nResult=${state.result}\n` +
                   `OOMPolicy=${state.oomPolicy ?? ""}\nControlGroup=${state.controlGroup ?? `/${unit}`}\n`,
           );
         }).pipe(

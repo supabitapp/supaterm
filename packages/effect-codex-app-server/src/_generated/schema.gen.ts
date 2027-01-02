@@ -11764,8 +11764,6 @@ export type ThreadSettingsUpdateParams = {
   readonly model?: string | null;
   readonly effort?: string | null;
   readonly serviceTier?: string | null;
-  readonly model?: string;
-  readonly effort?: string;
 };
 export const ThreadSettingsUpdateParams = Schema.suspend(() =>
   Schema.Struct({
@@ -11773,8 +11771,6 @@ export const ThreadSettingsUpdateParams = Schema.suspend(() =>
     model: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
     effort: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
     serviceTier: Schema.optionalKey(Schema.Union([Schema.String, Schema.Null])),
-    model: Schema.optionalKey(Schema.String),
-    effort: Schema.optionalKey(Schema.String),
   }).annotate({ title: "ThreadSettingsUpdateParams", identifier: "ThreadSettingsUpdateParams" }),
 );
 
