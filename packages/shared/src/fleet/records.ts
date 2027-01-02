@@ -6,11 +6,11 @@ import {
   FleetEnrollmentId,
   FleetItemBody,
   FleetItemId,
+  FleetPairingId,
   FleetPublicKey,
   FleetSignature,
   type FleetId,
   type FleetItem,
-  type FleetPairingId,
   type FleetProfileBody,
   type FleetProofPurpose,
   type FleetRecordBody,
@@ -27,6 +27,7 @@ import { type FleetFact, linkFleetFacts } from "./membership.ts";
 // Each kind of signed or hashed text starts with its own line, so none can stand in for another.
 const ITEM_DOMAIN = "supaterm-fleet-item-v1\n";
 const PROOF_DOMAIN = "supaterm-fleet-proof-v1\n";
+const PAIRING_DOMAIN = "supaterm-fleet-pairing-v1\n";
 const SUBJECT_DOMAIN = "supaterm-fleet-subject-v1\n";
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
@@ -58,6 +59,10 @@ export const verifyFleetBytes = (
 };
 
 type SubjectKey = { readonly publicKey: FleetPublicKey; readonly pairingId: FleetPairingId };
+
+/** One invitation is one pairing, so a computer that retries it asks for the same enrollment. */
+export const fleetInvitationPairingId = (fleetId: FleetId, credential: string) =>
+  FleetPairingId.make(digestText(PAIRING_DOMAIN + JSON.stringify([fleetId, credential])));
 
 const enrollmentIdOf = (fields: ReadonlyArray<string>) =>
   FleetEnrollmentId.make(digestText(SUBJECT_DOMAIN + JSON.stringify(fields)));
@@ -130,6 +135,14 @@ export interface FleetProfileFact {
 export interface SignedFleetFact extends FleetFact {
   readonly item: FleetItem;
 }
+
+/** An item this computer verified before it stored it. */
+export const openStoredFleetItem = (item: FleetItem) => {
+  const body = Option.getOrUndefined(decodeBody(item.body));
+  if (body === undefined) return undefined;
+  const id = fleetItemId(item);
+  return body.type === "profile" ? { id, item, body } : { id, item, body };
+};
 
 const signedBy = (item: FleetItem, publicKey: FleetPublicKey) =>
   verifyFleetBytes(publicKey, utf8(ITEM_DOMAIN + item.body), item.signature);

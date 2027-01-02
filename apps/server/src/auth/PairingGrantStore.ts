@@ -229,6 +229,13 @@ export class PairingGrantStore extends Context.Service<
     readonly streamChanges: Stream.Stream<BootstrapCredentialChange>;
     readonly revoke: (id: string) => Effect.Effect<boolean, BootstrapCredentialInternalError>;
     readonly revokeUnspent: () => Effect.Effect<void, BootstrapCredentialInternalError>;
+    /** The link `credential` belongs to, spent or not, without spending it. */
+    readonly inspect: (
+      credential: string,
+    ) => Effect.Effect<
+      Option.Option<AuthPairingLinks.AuthPairingLinkRecord>,
+      BootstrapCredentialInternalError
+    >;
     readonly consume: (
       credential: string,
       input?: {
@@ -250,6 +257,17 @@ const PAIRING_TOKEN_PATTERN = new RegExp(
   `^[${PAIRING_CODE_ALPHABET}]{${PAIRING_CODE_LENGTH}}$`,
   "i",
 );
+
+/**
+ * Only credentials in the issued pairing-code formats are case-insensitive.
+ * People type codes in groups such as XXXX-XXXX-XXXX.
+ */
+const normalizeCredential = (credential: string) => {
+  const compact = credential.replace(/[\s-]/g, "");
+  return PAIRING_TOKEN_PATTERN.test(compact)
+    ? compact.toUpperCase()
+    : (parseMcpApprovalCode(credential)?.code ?? credential);
+};
 
 const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
@@ -435,12 +453,7 @@ const make = Effect.gen(function* () {
           }),
         } satisfies BootstrapGrant;
       }
-      // Only credentials in the issued pairing-code formats are case-insensitive.
-      // People type codes in groups such as XXXX-XXXX-XXXX.
-      const compactCredential = credential.replace(/[\s-]/g, "");
-      const pairingCredential = PAIRING_TOKEN_PATTERN.test(compactCredential)
-        ? compactCredential.toUpperCase()
-        : (parseMcpApprovalCode(credential)?.code ?? credential);
+      const pairingCredential = normalizeCredential(credential);
       // The scope check is part of the UPDATE's WHERE clause so a rejected
       // request cannot consume a one-time link. The re-check below only
       // explains why nothing matched.
@@ -510,6 +523,11 @@ const make = Effect.gen(function* () {
     },
     revoke,
     revokeUnspent,
+    inspect: Effect.fn("PairingGrantStore.inspect")((credential) =>
+      pairingLinks
+        .getByCredential({ credential: normalizeCredential(credential) })
+        .pipe(Effect.mapError((cause) => new BootstrapCredentialLookupError({ cause }))),
+    ),
     consume,
   });
 });
