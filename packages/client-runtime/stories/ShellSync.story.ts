@@ -292,12 +292,18 @@ describe("Spec: Environment Shell Synchronization", () => {
 
   it.effect("saves HTTP rows as soon as their links are in when the app was left before", () => {
     const relay = Shell.familyBox("env-shell-left-links");
+    const saved = Deferred.makeUnsafe<void>();
     return Story.make({
       name: "shell-left-links",
       hosts: [relay],
     })(
       Shell.setClock(NOW),
-      Story.do("the app is left", (state) => state.platform.appState.set("background")),
+      Story.do("the app is left", (state) => {
+        state.storage.afterSaveShell = (id) => {
+          if (id === relay.environmentId) Deferred.doneUnsafe(saved, Effect.void);
+        };
+        return state.platform.appState.set("background");
+      }),
       Shell.open(relay, {
         transport: "relay",
         http: {
@@ -311,7 +317,7 @@ describe("Spec: Environment Shell Synchronization", () => {
       }),
       // No clock moves from here: Android stops its timers.
       Shell.acceptSub(relay, { match: { afterSequence: HTTP_SEQUENCE } }),
-      Story.settle(40),
+      Story.do("wait for the HTTP rows to reach disk", () => Deferred.await(saved)),
       Shell.expectDiskCache(relay, {
         sequence: HTTP_SEQUENCE,
         threadPullRequests: [TEST_PR_LINK],

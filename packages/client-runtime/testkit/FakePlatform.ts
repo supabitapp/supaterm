@@ -104,6 +104,7 @@ export interface InMemoryStorage {
   beforeLoadQuery?:
     | ((environmentId: EnvironmentId, key: string) => Effect.Effect<void>)
     | undefined;
+  afterSaveShell?: (environmentId: EnvironmentId) => void;
   beforeSaveShell?:
     | ((
         environmentId: EnvironmentId,
@@ -341,6 +342,7 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
                 ...snapshot,
                 ...(origin === undefined ? {} : { origin }),
               });
+              storage.afterSaveShell?.(environmentId);
             },
           ),
           loadThread: Effect.fn("InMemoryCacheStore.loadThread")(
