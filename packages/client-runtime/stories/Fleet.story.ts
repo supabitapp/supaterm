@@ -329,6 +329,22 @@ describe("Spec: Fleet", () => {
       ),
     );
 
+    it.effect(
+      "learns of removal when the computer refuses a session before the app can subscribe",
+      () =>
+        world("removed-before-sign-in", 2, (fleet) =>
+          Effect.gen(function* () {
+            const { inviter, second } = yield* joined(fleet);
+            second.apply(inviter.items);
+            second.remove(yield* appSubject(fleet.state));
+            yield* turnOn(fleet, second);
+            yield* awaitRef(fleet.state.registry().entries, (entries) => entries.size === 0);
+            expect(fleet.state.storage.ownedDataCleared).toEqual([]);
+            expect(second.requestCount("/api/fleet/session")).toBe(1);
+          }),
+        ),
+    );
+
     it.effect("asks a host that refuses it once, and says why", () =>
       world("refused", 2, (fleet) =>
         Effect.gen(function* () {

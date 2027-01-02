@@ -7,6 +7,7 @@ import {
   type FleetExchangeRequest,
   type FleetId,
   FleetPairingId,
+  isFleetError,
   type FleetProofPurpose,
 } from "@supaterm/contracts/fleet";
 import { exchangeFleetItems, fleetPage } from "@supaterm/shared/fleet/exchange";
@@ -248,6 +249,36 @@ const make = Effect.gen(function* () {
     return { fleet, challenge: met.challenge };
   });
 
+  const catchUp = Effect.fn("FleetClient.catchUp")(function* (
+    fleetId: FleetId,
+    computer: FleetComputerAddress,
+  ) {
+    const met = yield* meet(computer);
+    let next = met.challenge;
+    const send = Effect.fnUntraced(function* (exchange: FleetExchangeRequest) {
+      const proof = yield* prove("sync", fleetId, met.fleet.app, computer.environmentId, next).pipe(
+        Effect.mapError(keyError(computer.label)),
+      );
+      const answer = yield* fleetRequest(computer.httpBaseUrl, "sync", (client) =>
+        client.sync({ payload: { proof, exchange } }),
+      ).pipe(Effect.mapError(fleetAttemptError(computer.label, computer.method)));
+      next = answer.challenge;
+      return answer.exchange;
+    });
+    yield* exchangeFleetItems({
+      fleetId,
+      cursor: met.fleet.cursors[computer.enrollmentId] ?? null,
+      local: Effect.map(
+        SubscriptionRef.get(records.fleets),
+        (fleets) => fleets.get(fleetId) ?? met.fleet,
+      ),
+      send,
+      receive: (items) =>
+        records.receive(fleetId, items).pipe(Effect.mapError(keyError(computer.label))),
+      idOf: fleetItemId,
+    });
+  }, overHttp);
+
   const session = Effect.fn("FleetClient.session")(function* (
     input: FleetComputerAddress & { readonly rejected?: string | undefined },
   ) {
@@ -272,6 +303,13 @@ const make = Effect.gen(function* () {
             payload: { proof, evidence: appEvidence(fleet), client: presentation.metadata },
           }),
         ).pipe(
+          // A removal closes the socket before its final update. Ask for the signed records
+          // while this computer is still reachable and let them decide what to hide.
+          Effect.tapError((error) =>
+            isFleetError(error) && (error.reason === "removed" || error.reason === "suspended")
+              ? catchUp(fleet.fleetId, input).pipe(Effect.ignore())
+              : Effect.void,
+          ),
           Effect.mapError(fleetAttemptError(input.label, input.method)),
           Effect.tapError((error) =>
             Effect.sync(() => {
@@ -438,36 +476,6 @@ const make = Effect.gen(function* () {
         ),
       );
     return { fleetId, host: inviter.subject, pairedInClear, token: result.session?.accessToken };
-  }, overHttp);
-
-  const catchUp = Effect.fn("FleetClient.catchUp")(function* (
-    fleetId: FleetId,
-    computer: FleetComputerAddress,
-  ) {
-    const met = yield* meet(computer);
-    let next = met.challenge;
-    const send = Effect.fnUntraced(function* (exchange: FleetExchangeRequest) {
-      const proof = yield* prove("sync", fleetId, met.fleet.app, computer.environmentId, next).pipe(
-        Effect.mapError(keyError(computer.label)),
-      );
-      const answer = yield* fleetRequest(computer.httpBaseUrl, "sync", (client) =>
-        client.sync({ payload: { proof, exchange } }),
-      ).pipe(Effect.mapError(fleetAttemptError(computer.label, computer.method)));
-      next = answer.challenge;
-      return answer.exchange;
-    });
-    yield* exchangeFleetItems({
-      fleetId,
-      cursor: met.fleet.cursors[computer.enrollmentId] ?? null,
-      local: Effect.map(
-        SubscriptionRef.get(records.fleets),
-        (fleets) => fleets.get(fleetId) ?? met.fleet,
-      ),
-      send,
-      receive: (items) =>
-        records.receive(fleetId, items).pipe(Effect.mapError(keyError(computer.label))),
-      idOf: fleetItemId,
-    });
   }, overHttp);
 
   return FleetClient.of({ session, readInvitation, enroll, catchUp });

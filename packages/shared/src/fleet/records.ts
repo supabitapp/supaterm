@@ -131,6 +131,15 @@ export interface FleetProfileFact {
   readonly body: FleetProfileBody;
 }
 
+/** A profile's own counter orders them. Every holder breaks a tie alike, so digests agree. */
+export const isNewerFleetProfile = (
+  next: Pick<FleetProfileFact, "id" | "body">,
+  current: Pick<FleetProfileFact, "id" | "body"> | undefined,
+) =>
+  current === undefined ||
+  next.body.revision > current.body.revision ||
+  (next.body.revision === current.body.revision && next.id > current.id);
+
 export interface SignedFleetFact extends FleetFact {
   readonly item: FleetItem;
 }

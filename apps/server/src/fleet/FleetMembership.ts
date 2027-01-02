@@ -30,6 +30,7 @@ import {
   admitFleetItemsInTurns,
   fleetComputerSubject,
   fleetDigest,
+  isNewerFleetProfile,
   fleetItemId,
   openStoredFleetItem,
   sealFleetBody,
@@ -321,15 +322,9 @@ const make = Effect.gen(function* () {
     );
     const profiles = new Map<FleetEnrollmentId, FleetProfileFact>();
     for (const profile of admission.profiles) {
-      const { enrollmentId, revision } = profile.body;
+      const { enrollmentId } = profile.body;
       const known = profiles.get(enrollmentId) ?? held?.profiles.get(enrollmentId);
-      if (
-        known === undefined ||
-        revision > known.body.revision ||
-        (revision === known.body.revision && profile.id > known.id)
-      ) {
-        profiles.set(enrollmentId, profile);
-      }
+      if (isNewerFleetProfile(profile, known)) profiles.set(enrollmentId, profile);
     }
     if (admission.rejected > 0) {
       yield* Effect.logWarning("Refused fleet items that do not check out", {

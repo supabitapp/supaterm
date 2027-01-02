@@ -167,7 +167,7 @@ export class FakeFleetComputer {
    */
   remove(subject: Pick<FleetSubject, "enrollmentId">, options?: { readonly unseen: boolean }) {
     const known = [...this.facts.values()].flatMap(({ id, body }) =>
-      options?.unseen !== true && body.type === "approval" && body.issuer === subject.enrollmentId
+      options?.unseen !== true && body.type !== "creation" && body.issuer === subject.enrollmentId
         ? [id]
         : [],
     );

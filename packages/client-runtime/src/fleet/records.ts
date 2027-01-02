@@ -5,27 +5,17 @@ import {
   type FleetEnrollmentId,
   type FleetId,
   type FleetItem,
-  FleetItemBody,
   type FleetItemId,
   type FleetPairingId,
 } from "@supaterm/contracts/fleet";
 import {
-  type FleetFact,
-  fleetSupportChain,
-  linkFleetFacts,
-} from "@supaterm/shared/fleet/membership";
-import {
-  admitFleetItems,
-  type FleetAdmission,
+  admitFleetItemsInTurns,
   fleetItemId,
-  type FleetProfileFact,
   type SignedFleetFact,
 } from "@supaterm/shared/fleet/records";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
@@ -52,70 +42,11 @@ const MAX_WAITING = 256;
 export type HeldFleets = ReadonlyMap<FleetId, HeldFleet>;
 const NO_FLEETS: HeldFleets = new Map();
 
-const decodeBody = Schema.decodeUnknownOption(Schema.fromJsonString(FleetItemBody));
-
-/**
- * `admitFleetItems`, one signature at a time. A phone takes tens of milliseconds for each, so
- * the app gets a turn in between.
- */
-export const verifyFleetItems = Effect.fn("fleet.verifyItems")(function* (
+export const verifyFleetItems = (
   fleetId: FleetId,
   held: ReadonlyMap<FleetItemId, SignedFleetFact>,
   items: ReadonlyArray<FleetItem>,
-) {
-  const copies = new Map<FleetItemId, Array<FleetItem>>();
-  const facts: Array<FleetFact> = [];
-  const profiles: Array<{ readonly id: FleetItemId; readonly enrollmentId: FleetEnrollmentId }> =
-    [];
-  for (const item of items) {
-    const id = fleetItemId(item);
-    if (held.has(id)) continue;
-    const known = copies.get(id);
-    if (known !== undefined) {
-      known.push(item);
-      continue;
-    }
-    const body = Option.getOrUndefined(decodeBody(item.body));
-    if (body === undefined) continue;
-    copies.set(id, [item]);
-    if (body.type === "profile") profiles.push({ id, enrollmentId: body.enrollmentId });
-    else facts.push({ id, body });
-  }
-  const known = new Map(held);
-  const admit = (id: FleetItemId, support: ReadonlyArray<SignedFleetFact>) =>
-    Effect.sync((): FleetAdmission =>
-      admitFleetItems(
-        fleetId,
-        new Map(support.map((fact) => [fact.id, fact])),
-        copies.get(id) ?? [],
-      ),
-    ).pipe(Effect.tap(() => yieldToHostTimer));
-  const admittedRecords: Array<SignedFleetFact> = [];
-  const admittedProfiles: Array<FleetProfileFact> = [];
-  const { linked, waiting } = linkFleetFacts(fleetId, [...held.values(), ...facts]);
-  for (const { id, body } of linked) {
-    if (held.has(id)) continue;
-    const support = body.type === "creation" ? [] : fleetSupportChain(known, body.support);
-    const { records } = yield* admit(id, support);
-    for (const fact of records) {
-      known.set(fact.id, fact);
-      admittedRecords.push(fact);
-    }
-  }
-  const supportOf = new Map<FleetEnrollmentId, FleetItemId>();
-  for (const { id, body } of known.values())
-    if (body.type !== "removal") supportOf.set(body.subject.enrollmentId, id);
-  const waitingItems = waiting.flatMap(({ id }) => copies.get(id) ?? []);
-  for (const { id, enrollmentId } of profiles) {
-    const support = supportOf.get(enrollmentId);
-    if (support === undefined) {
-      waitingItems.push(...(copies.get(id) ?? []));
-      continue;
-    }
-    admittedProfiles.push(...(yield* admit(id, fleetSupportChain(known, support))).profiles);
-  }
-  return { records: admittedRecords, profiles: admittedProfiles, waiting: waitingItems };
-});
+) => admitFleetItemsInTurns(fleetId, held, items, yieldToHostTimer);
 
 export interface JoinedFleet {
   readonly fleetId: FleetId;
@@ -243,7 +174,10 @@ const make = Effect.gen(function* () {
       ...(waiting.get(fleetId) ?? []),
       ...items.filter((item) => !held.items.has(fleetItemId(item))),
     ]);
-    waiting.set(fleetId, verified.waiting.slice(-MAX_WAITING));
+    waiting.set(
+      fleetId,
+      verified.waiting.slice(-MAX_WAITING).map(({ item }) => item),
+    );
     const added = [...verified.records, ...verified.profiles];
     if (added.length === 0) return;
     yield* edit((document) =>

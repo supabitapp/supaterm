@@ -14,6 +14,7 @@ import {
 import { decideFleet, type FleetEnrollment } from "@supaterm/shared/fleet/membership";
 import {
   fleetDigest,
+  isNewerFleetProfile,
   type FleetProfileFact,
   type SignedFleetFact,
 } from "@supaterm/shared/fleet/records";
@@ -95,15 +96,6 @@ export const withPairingAttempt = (
   ...document,
   attempts: [...document.attempts, attempt].slice(-MAX_ATTEMPTS),
 });
-
-/** A profile's own counter orders them. Every holder breaks a tie alike, so digests agree. */
-const isNewerFleetProfile = (
-  next: Pick<FleetProfileFact, "id" | "body">,
-  current: Pick<FleetProfileFact, "id" | "body"> | undefined,
-) =>
-  current === undefined ||
-  next.body.revision > current.body.revision ||
-  (next.body.revision === current.body.revision && next.id > current.id);
 
 /** Each item's body, decoded once for as long as it is held. */
 export type FleetBodies = Map<FleetItemId, FleetItemBody | null>;
