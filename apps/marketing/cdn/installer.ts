@@ -4,7 +4,7 @@ export const RELEASES_API_URL = `https://api.github.com/repos/${REPO}/releases`;
 export const INSTALLER_HOST = "cdn.supaterm.com";
 
 const installerPath =
-  /^\/(v\d+\.\d+\.\d+(-nightly\.\d+\.\d+)?)\/(supaterm-[\w.-]+\.(?:dmg|exe|deb|AppImage|tar\.gz|zip)(?:\.blockmap)?)$/;
+  /^\/(v\d+\.\d+\.\d+(-nightly\.\d+\.\d+)?)\/(supaterm-[\w.-]+\.(?:(?:dmg|exe|deb|AppImage|tar\.gz|zip)(?:\.blockmap)?|patch))$/;
 
 export function parseInstaller(path: string, sha256: string | null) {
   const match = installerPath.exec(path);
