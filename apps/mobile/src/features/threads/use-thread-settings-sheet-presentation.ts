@@ -1,6 +1,6 @@
 import { useRef, useState, type RefObject } from "react";
 import { Keyboard } from "react-native";
-import { KeyboardController } from "react-native-keyboard-controller";
+import { KeyboardController, useKeyboardContext } from "react-native-keyboard-controller";
 
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
 
@@ -19,13 +19,14 @@ const NATIVE_DISMISSAL_ECHO_WINDOW_MS = 150;
 /** Blur/focus costs two keyboard animations; inputView overrides also replay show when removed. */
 export function useThreadSettingsSheetPresentation(input: {
   readonly editorRef: RefObject<ComposerEditorHandle | null>;
-  readonly onKeyboardHeightHold: (height: number | null) => void;
+  readonly onKeyboardHold: (held: boolean) => void;
   /** Starts the sheet presentation alongside keyboard dismissal. */
   readonly onPresent: (page: "models" | "reasoning") => void;
 }) {
   // Destructured so the compiler keys memoized handlers on the stable editor ref, not on
   // the fresh input object: the finishTransitioning listener re-subscribes on every change.
-  const { editorRef, onPresent, onKeyboardHeightHold } = input;
+  const { editorRef, onPresent, onKeyboardHold } = input;
+  const { progress } = useKeyboardContext().reanimated;
   const [phase, setPhase] = useState<PresentationPhase>("closed");
   const isActiveRef = useRef(false);
   // Written by the editor's focus handlers; read when restoring focus after dismissal.
@@ -47,7 +48,7 @@ export function useThreadSettingsSheetPresentation(input: {
     restorePendingRef.current = false;
     clearDismissRestoreTimer();
     focusRestoreIdRef.current += 1;
-    onKeyboardHeightHold(null);
+    onKeyboardHold(false);
     setPhase("closed");
   };
 
@@ -64,7 +65,7 @@ export function useThreadSettingsSheetPresentation(input: {
       const height = KeyboardController.state().height;
       const restoreFocus = isEditorFocusedRef.current || KeyboardController.isVisible();
       restoreTargetRef.current = height > 0 ? "keyboard" : restoreFocus ? "focus" : null;
-      onKeyboardHeightHold(height);
+      onKeyboardHold(true);
     }
     setPhase("opening");
 
@@ -96,10 +97,10 @@ export function useThreadSettingsSheetPresentation(input: {
       if (focusRestoreIdRef.current !== focusRestoreId) {
         return;
       }
-      // Focus returns before the keyboard finishes rising. RN's visibility follows didShow.
+      // Android reports the IME visible before it finishes rising. iOS sets progress at the start.
       const restored =
         isEditorFocusedRef.current &&
-        (restoreTargetRef.current !== "keyboard" || Keyboard.isVisible());
+        (restoreTargetRef.current !== "keyboard" || (Keyboard.isVisible() && progress.get() >= 1));
       if (restored || attemptsRemaining <= 0) {
         finishPresentation();
         return;
@@ -161,7 +162,7 @@ export function useThreadSettingsSheetPresentation(input: {
   // Called when the composer unmounts: cancels a queued presentation frame, the
   // dismissal restore timer, and any focus-restore retries still in flight.
   const dispose = () => {
-    onKeyboardHeightHold(null);
+    onKeyboardHold(false);
     isActiveRef.current = false;
     openingIdRef.current += 1;
     focusRestoreIdRef.current += 1;

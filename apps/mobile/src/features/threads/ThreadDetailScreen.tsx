@@ -736,7 +736,6 @@ function ThreadDetailBody(
   const insets = useSafeAreaInsets();
   const isKeyboardVisible = useKeyboardState((state) => state.isVisible);
   const liveKeyboardHeight = useKeyboardState((state) => state.height);
-  const [settingsKeyboardHeight, setSettingsKeyboardHeight] = useState<number | null>(null);
   // Android can swallow IME hide callbacks when backgrounded mid-hide, freezing the keyboard's
   // height and visibility open. An input that kept focus is exempt, since Android restores its
   // keyboard and no event would lift the quarantine; so Back then Home mid-hide still strands it.
@@ -1463,7 +1462,23 @@ function ThreadDetailBody(
     );
   };
   const screenAreaHeight = screenHeight ?? windowHeight;
-  const draftKeyboardHeight = settingsKeyboardHeight ?? liveKeyboardHeight;
+  const { height: keyboardTranslation, progress: keyboardProgress } =
+    useReanimatedKeyboardAnimation();
+  const [settingsKeyboard, setSettingsKeyboard] = useState<{ height: number; lift: number } | null>(
+    null,
+  );
+  const handleSettingsKeyboardHold = (held: boolean) => {
+    if (!held) {
+      setSettingsKeyboard(null);
+      return;
+    }
+    const height = -keyboardTranslation.get();
+    setSettingsKeyboard({
+      height,
+      lift: keyboardStickyEnabled ? height - keyboardProgress.get() * composerKeyboardOffset : 0,
+    });
+  };
+  const draftKeyboardHeight = settingsKeyboard?.height ?? liveKeyboardHeight;
   const draftViewportHeight = screenAreaHeight - navigationHeaderHeight - draftKeyboardHeight;
   const composerLift =
     keyboardStickyEnabled && isKeyboardVisible ? liveKeyboardHeight - composerKeyboardOffset : 0;
@@ -1477,8 +1492,6 @@ function ThreadDetailBody(
     commandMenuViewportHeight - composerBottomInset - COMPOSER_EXPANDED_CHROME;
   const [draftControlsHeight, setDraftControlsHeight] = useState(0);
   const draftRoom = props.draftMode ? commandMenuRoom - draftControlsHeight : null;
-  const { height: keyboardTranslation, progress: keyboardProgress } =
-    useReanimatedKeyboardAnimation();
   const commandMenuMaxHeight = useDerivedValue(() => {
     const keyboardOffset = keyboardStickyEnabled
       ? keyboardTranslation.value + keyboardProgress.value * composerKeyboardOffset
@@ -1514,7 +1527,8 @@ function ThreadDetailBody(
   const pendingUserInputMaxHeight = useDerivedValue(() =>
     derivePendingUserInputMaxHeight({
       windowHeight: screenAreaHeight,
-      keyboardHeight: keyboardStickyEnabled ? -keyboardTranslation.value : 0,
+      keyboardHeight:
+        settingsKeyboard?.height ?? (keyboardStickyEnabled ? -keyboardTranslation.value : 0),
       navigationHeaderHeight,
       composerOverlapHeight: composerBottomInset + inFlowControlReserve,
       // Reserved even while no control shows: resizing when scroll-to-end appears could loop.
@@ -1534,7 +1548,8 @@ function ThreadDetailBody(
   const approvalHeightStyle = useAnimatedStyle(() => ({
     maxHeight: derivePendingUserInputMaxHeight({
       windowHeight: screenAreaHeight,
-      keyboardHeight: keyboardStickyEnabled ? -keyboardTranslation.value : 0,
+      keyboardHeight:
+        settingsKeyboard?.height ?? (keyboardStickyEnabled ? -keyboardTranslation.value : 0),
       navigationHeaderHeight,
       composerOverlapHeight,
       growthReserve: null,
@@ -1600,7 +1615,8 @@ function ThreadDetailBody(
   const userInputCardTop = useSharedValue(0);
   const composerPopoverHeight = useSharedValue(0);
   const { freeze, scrollMessageToEnd } = useKeyboardScrollToEnd({ listRef });
-  const freezeFeed = useDerivedValue(() => settingsKeyboardHeight !== null || freeze.get());
+  // LegendList keys scroll-to-end coordination by the identity of its freeze value.
+  const pickerFreeze = useSharedValue(true);
   const reduceMotion = useReducedMotion();
   const floatingCoverageTarget = showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : 0;
   const floatingControlCoverage = useSharedValue(floatingCoverageTarget);
@@ -2119,7 +2135,7 @@ function ThreadDetailBody(
                   activeWorkStartedAt={props.activeWorkStartedAt}
                   runlessWorkActive={props.runlessWorkActive ?? false}
                   listRef={listRef}
-                  freeze={freezeFeed}
+                  freeze={settingsKeyboard === null ? freeze : pickerFreeze}
                   anchorMessageId={anchorMessageId}
                   openAtLastUserMessage={openAtLastUserMessage}
                   contentInsetEndAdjustment={combinedContentInsetEndAdjustment}
@@ -2177,7 +2193,7 @@ function ThreadDetailBody(
 
       {showContent ? (
         <KeyboardStickyView
-          enabled={keyboardStickyEnabled && settingsKeyboardHeight === null}
+          enabled={keyboardStickyEnabled && settingsKeyboard === null}
           pointerEvents="box-none"
           style={
             questionInFlow
@@ -2189,10 +2205,7 @@ function ThreadDetailBody(
               : { position: "absolute", bottom: 0, left: 0, right: 0, top: 0 }
           }
           offset={{
-            closed:
-              keyboardStickyEnabled && settingsKeyboardHeight
-                ? composerKeyboardOffset - settingsKeyboardHeight
-                : 0,
+            closed: settingsKeyboard === null ? 0 : -settingsKeyboard.lift,
             opened: composerKeyboardOffset,
           }}
         >
@@ -2608,7 +2621,7 @@ function ThreadDetailBody(
                         canSwitchProvider={props.canSwitchThreadProvider}
                         onUpdateModelSelection={props.onUpdateThreadModelSelection}
                         onExpandedChange={setComposerExpanded}
-                        onSettingsKeyboardHeightHold={setSettingsKeyboardHeight}
+                        onSettingsKeyboardHold={handleSettingsKeyboardHold}
                         onHeightChange={handleComposerHeightChange}
                         onEditorFocusChange={handleOwnedInputFocusChange}
                         onCommandMenuOpenChange={setComposerMenuOpen}

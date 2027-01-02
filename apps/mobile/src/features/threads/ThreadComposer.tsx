@@ -246,7 +246,7 @@ export interface ThreadComposerProps {
   readonly canSwitchProvider: boolean;
   readonly onUpdateModelSelection: (modelSelection: ModelSelection) => void;
   readonly onExpandedChange?: (expanded: boolean) => void;
-  readonly onSettingsKeyboardHeightHold: (height: number | null) => void;
+  readonly onSettingsKeyboardHold: (held: boolean) => void;
   readonly onHeightChange?: (height: number) => void;
   readonly onEditorFocusChange?: (focused: boolean) => void;
   /** Fires when the command popover opens or closes; hosts clear chrome it would overlap. */
@@ -349,7 +349,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const settingsRoutePresentedRef = useRef(false);
   const settingsSheetPresentation = useThreadSettingsSheetPresentation({
     editorRef: inputRef,
-    onKeyboardHeightHold: props.onSettingsKeyboardHeightHold,
+    onKeyboardHold: props.onSettingsKeyboardHold,
     onPresent: (page) => {
       if (settingsRoutePresentedRef.current) return;
       settingsRoutePresentedRef.current = true;
