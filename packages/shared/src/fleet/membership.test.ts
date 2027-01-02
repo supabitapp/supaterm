@@ -144,6 +144,23 @@ const scenarios: Record<
     events: [remove("A", "mac", "linux", "founding"), remove("B", "linux", "mac", "L", ["L"])],
     active: [],
   },
+  "a removed key cannot remove unrelated fleet members": {
+    events: [
+      approve("O", "mac", "office", "founding"),
+      remove("X", "mac", "linux", "founding"),
+      remove("Y", "linux", "mac", "L", ["L", "O"]),
+      remove("Z", "linux", "office", "L"),
+    ],
+    active: ["office"],
+  },
+  "a removal the sponsor's retirement recorded still counts": {
+    events: [
+      approve("O", "mac", "office", "founding"),
+      remove("X", "mac", "linux", "founding", ["Z"]),
+      remove("Z", "linux", "office", "L"),
+    ],
+    active: ["mac"],
+  },
   "a new member retires its own sponsor": {
     events: [approve("A", "mac", "mini", "founding"), remove("B", "mini", "mac", "A", ["L", "A"])],
     active: ["linux", "mini"],
@@ -182,11 +199,20 @@ function everyOutcome(facts: ReadonlyArray<FleetFact>) {
   );
   return subsets
     .filter((counted) =>
-      removals.every(
-        (removal) =>
-          removal.body.type === "removal" &&
-          counted.includes(removal) === standsUnder(removal.body.support, counted),
-      ),
+      removals.every((removal) => {
+        const { id, body } = removal;
+        if (body.type !== "removal") return false;
+        const blocked =
+          body.enrollmentId !== body.issuer &&
+          counted.some(
+            ({ body: other }) =>
+              other.type === "removal" &&
+              other.enrollmentId === body.issuer &&
+              other.issuer !== body.enrollmentId &&
+              !other.known.includes(id),
+          );
+        return counted.includes(removal) === (!blocked && standsUnder(body.support, counted));
+      }),
     )
     .map(
       (counted) =>

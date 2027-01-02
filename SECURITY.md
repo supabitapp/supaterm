@@ -95,9 +95,9 @@ once it has one.
   more pairing links and sessions. They appear in Sharing & access, and Revoke
   others removes them.
 - A computer that is asleep honors a fleet member until the removal reaches it. A
-  removed computer keeps its key, so it can sign a conflicting removal and hand it
-  to a member that has not heard yet. That suspends the members it names and
-  grants nothing.
+  removed computer keeps its key and can still sign a reciprocal removal of the
+  computer that removed it. Both lose access. Once the first removal is known,
+  new decisions from that key cannot approve or remove unrelated members.
 - `filesystem:read` reads anything the server's OS user can read, including
   paths outside projects.
 - Plain HTTP on a LAN or tailnet is the user's choice. `supaterm serve` warns when

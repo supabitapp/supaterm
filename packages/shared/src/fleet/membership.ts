@@ -105,38 +105,57 @@ export function decideFleet(
   }> = [];
   const removals: Array<{
     readonly target: FleetEnrollmentId;
+    readonly issuer: FleetEnrollmentId;
+    readonly known: Set<FleetItemId>;
+    readonly blockers: Array<number>;
     readonly support: number;
     readonly departure: boolean;
   }> = [];
   const positions = new Map<FleetItemId, number>();
-  const issued = new Map<FleetEnrollmentId, Array<number>>();
+  const issued = new Map<
+    FleetEnrollmentId,
+    Array<{
+      readonly id: FleetItemId;
+      readonly target?: FleetEnrollmentId;
+      readonly blockers: Array<number>;
+    }>
+  >();
   for (const { id, body } of linked) {
-    if (body.type === "removal") continue;
-    const position = approvals.length;
-    positions.set(id, position);
-    approvals.push({
-      id,
-      subject: body.subject,
-      support: body.type === "creation" ? -1 : positions.get(body.support)!,
-      issuedAt: body.issuedAt,
-      blockers: [],
-    });
-    if (body.type === "creation") continue;
-    const siblings = issued.get(body.issuer);
-    if (siblings === undefined) issued.set(body.issuer, [position]);
-    else siblings.push(position);
-  }
-  for (const { body } of linked) {
-    if (body.type !== "removal") continue;
-    const known = new Set(body.known);
-    for (const position of issued.get(body.enrollmentId) ?? []) {
-      if (!known.has(approvals[position]!.id)) approvals[position]!.blockers.push(removals.length);
+    const blockers: Array<number> = [];
+    if (body.type !== "creation") {
+      const siblings = issued.get(body.issuer) ?? [];
+      siblings.push(
+        body.type === "approval" ? { id, blockers } : { id, blockers, target: body.enrollmentId },
+      );
+      issued.set(body.issuer, siblings);
     }
-    removals.push({
-      target: body.enrollmentId,
-      support: positions.get(body.support)!,
-      departure: body.issuer === body.enrollmentId,
-    });
+    if (body.type === "removal") {
+      removals.push({
+        target: body.enrollmentId,
+        issuer: body.issuer,
+        known: new Set(body.known),
+        support: positions.get(body.support)!,
+        departure: body.issuer === body.enrollmentId,
+        blockers,
+      });
+    } else {
+      positions.set(id, approvals.length);
+      approvals.push({
+        id,
+        subject: body.subject,
+        support: body.type === "creation" ? -1 : positions.get(body.support)!,
+        issuedAt: body.issuedAt,
+        blockers,
+      });
+    }
+  }
+  for (const [index, removal] of removals.entries()) {
+    for (const act of issued.get(removal.target) ?? []) {
+      // A departure is final, and two computers can retire one another. Neither may then
+      // use its old key to remove a third member the other computer still trusted.
+      if (act.target === removal.target || act.target === removal.issuer) continue;
+      if (!removal.known.has(act.id)) act.blockers.push(index);
+    }
   }
 
   /** Which approvals stand if exactly the `counted` removals do. Support always comes first. */
@@ -149,16 +168,20 @@ export function decideFleet(
     }
     return stands;
   };
-  const counting = (stands: ReadonlyArray<boolean>) =>
-    removals.map(({ support }) => stands[support]!);
+  const counting = (counted: ReadonlyArray<boolean>) => {
+    const stands = standing(counted);
+    return removals.map(
+      ({ support, blockers }) => stands[support]! && !blockers.some((index) => counted[index]),
+    );
+  };
   const size = (counted: ReadonlyArray<boolean>) => counted.filter(Boolean).length;
 
   // `certain` counts whatever else does; `possible` could. Access has to survive all of `possible`.
   let certain = removals.map(() => false);
   let possible = removals.map(() => true);
   for (;;) {
-    const nextCertain = counting(standing(possible));
-    const nextPossible = counting(standing(certain));
+    const nextCertain = counting(possible);
+    const nextPossible = counting(certain);
     if (size(nextCertain) === size(certain) && size(nextPossible) === size(possible)) break;
     certain = nextCertain;
     possible = nextPossible;

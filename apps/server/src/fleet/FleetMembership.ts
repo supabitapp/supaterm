@@ -554,7 +554,7 @@ const make = Effect.gen(function* () {
     type: "removal" as const,
     enrollmentId,
     known: [...view.records.values()].flatMap(({ id, body }) =>
-      body.type === "approval" && body.issuer === enrollmentId ? [id] : [],
+      body.type !== "creation" && body.issuer === enrollmentId ? [id] : [],
     ),
   });
 

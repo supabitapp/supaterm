@@ -89,7 +89,7 @@ If two members have the same name, use the ID from `supaterm fleet list`.
 
 A computer that is asleep or offline learns about changes when it is back and reaches another computer or one of your apps. Until then it can still accept an app or computer you removed elsewhere. If you lose a device, check that the computers it could reach are awake.
 
-If two computers remove each other before they hear from one another, Supaterm doesn't pick a winner. The members in dispute are put on hold and lose fleet access at once, while the rest of the fleet keeps working. Access comes back by itself if later changes settle the conflict. If it doesn't, leave the fleet on the computer that is on hold and join again, or pair the app again. Work on the computer itself isn't affected.
+When two computers remove each other, both lose fleet access. If they were the only computers, create a new fleet and pair again. Other conflicting decisions can put the affected members on hold while the rest of the fleet keeps working. Access comes back by itself if later changes settle the conflict. If it doesn't, leave the fleet on the computer that is on hold and join again, or pair the app again. Work on the computer itself isn't affected.
 
 ### What stays the same
 

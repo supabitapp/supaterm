@@ -21,8 +21,10 @@ in it has the same authority, and the founder can leave.
 
 ## Deciding who is in
 
-- **A removal names the approvals it knew of.** Those stand after the sponsor is gone. One it never
-  saw needs another computer's approval, or pairing again.
+- **A removal records what its target had already signed.** Those decisions can stand after the
+  sponsor is gone. An unobserved approval needs another sponsor or a new pairing. An unobserved
+  removal cannot cut off a third device. Two computers can still remove each other, and a
+  computer can always leave.
 - **A record waits until its whole chain of support is here.** A removal from an unknown issuer must
   not pause anyone.
 - **Nobody picks a winner.** Removals that contradict each other have no right answer, and choosing by

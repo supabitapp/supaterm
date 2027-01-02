@@ -89,7 +89,7 @@ const FleetRemovalBody = Schema.Struct({
   enrollmentId: FleetEnrollmentId,
   issuer: FleetEnrollmentId,
   support: FleetItemId,
-  /** The approvals the removed computer had issued that the issuer knew of. They stand. */
+  /** The approvals and removals known to the computer retiring their issuer. */
   known: Schema.Array(FleetItemId).check(Schema.isMaxLength(FLEET_MAX_RECORDS)),
   issuedAt: IssuedAt,
 });
