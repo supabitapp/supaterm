@@ -15,7 +15,6 @@ import {
 import {
   CONNECTION_ROUTE_ICONS,
   connectionRouteStatus,
-  isReachedPastTunnel,
 } from "@supaterm/client-runtime/environment-page";
 import {
   dropIndex,
@@ -23,8 +22,6 @@ import {
   type RowPlace,
   sameRowOrder,
 } from "@supaterm/client-runtime/grouped-row-drag";
-import { Discovery } from "@supaterm/client-runtime/relay";
-import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Haptics from "expo-haptics";
 import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react-native";
@@ -73,9 +70,12 @@ export function EnvironmentRoutesSection(props: {
   const footnote = useScaledTextRole("footnote");
   const lines = body.lineHeight + footnote.lineHeight * (fontScale >= 1.5 ? 2 : 1);
   const rowHeight = Math.max(68, Math.ceil(lines * fontScale) + 26);
-  const [drag, setDrag] = useState<{ readonly place: Place; readonly translation: number } | null>(
-    null,
-  );
+  const [drag, setDrag] = useState<{
+    readonly place: Place;
+    readonly translation: number;
+    /** The order it started from, or null once that changed and the drop no longer counts. */
+    readonly order: ReadonlyArray<string> | null;
+  } | null>(null);
   if (drag !== null && !order.includes(drag.place.row.id)) setDrag(null);
   else if (drag !== null && drag.order !== null && !sameRowOrder(drag.order, order)) {
     setDrag({ ...drag, order: null });

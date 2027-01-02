@@ -284,6 +284,7 @@ export function UsageLimitRunway({
   used,
   clock,
   reveal,
+  showOtherModels,
   wide,
   environmentIds,
 }: {
@@ -292,6 +293,7 @@ export function UsageLimitRunway({
   readonly used: boolean;
   readonly clock: boolean;
   readonly reveal: boolean;
+  readonly showOtherModels: boolean;
   readonly wide: boolean;
   readonly environmentIds: readonly string[] | null;
 }) {
@@ -303,7 +305,13 @@ export function UsageLimitRunway({
   const { headline, detail, lanes, descriptions } = runwayDisplay(
     pools,
     now,
-    { reveal, showUsed: used, times: { clock }, providerLabel: limitProviderLabel },
+    {
+      reveal,
+      showUsed: used,
+      showOtherModels,
+      times: { clock },
+      providerLabel: limitProviderLabel,
+    },
     m,
   );
   const searchable =

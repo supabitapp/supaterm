@@ -189,7 +189,7 @@ describe("React Compiler coverage", () => {
   // render, so each update of a launch went through every visible row.
   it("caches Home's row renderer", () => {
     expect(
-      compilerCachedCalls("src/features/home/HomeScreen.tsx", "renderThreadListProjectFolderRow"),
+      compilerCachedCalls("src/features/home/HomeScreen.tsx", "threadGroupHeadingPermissions"),
     ).toEqual([true]);
   });
 

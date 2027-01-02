@@ -4,11 +4,11 @@ import {
 } from "@supaterm/contracts/assets";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
-import { pullRequestMediaResource } from "@supaterm/client-runtime/pull-request-markdown";
 import {
+  pullRequestMediaResource,
   resolveChangeRequestMediaUrl,
   withHttpsScheme,
-} from "@supaterm/client-runtime/pull-request-references";
+} from "@supaterm/client-runtime/pull-request-markdown";
 import type { FilePreviewItem } from "../../components/ui/FilePreviewModal.types";
 import type { AssetUrlState } from "../../state/asset-url-state";
 

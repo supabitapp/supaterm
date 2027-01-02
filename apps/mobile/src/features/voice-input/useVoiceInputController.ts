@@ -99,7 +99,12 @@ export function useVoiceInputController(input: {
     const { ownerKey } = captured;
     if (!ownerKey || captured.disabled) return;
     // A voice message waits in the queue for its machine, so only dictation needs it now.
-    if (disconnectedDestination !== null && !captured.voiceMessage?.accepts()) {
+    // A kept recording is retried; choosing another place, as the alert suggests, would discard it.
+    if (
+      disconnectedDestination !== null &&
+      !captured.voiceMessage?.accepts() &&
+      !retriesKeptDictation(session.getSnapshot(), ownerKey)
+    ) {
       // Never another machine or this device: the person chose where their audio goes.
       const openVoice = () => navigation.navigate("SettingsVoice");
       Dialog.alert(
@@ -237,6 +242,8 @@ export function useVoiceInputController(input: {
     blocksSubmission: isBusy,
     canSendVoiceMessage: input.voiceMessage?.accepts,
     start,
+    /** Sends the kept recording again; undefined when `start` would record a new one. */
+    retry: state.hasRetainedRetry && isAvailable && !input.disabled ? start : undefined,
     stop,
     stopAndSubmit,
     dismissShownError: () => session.controller.dismissTransientError(state),

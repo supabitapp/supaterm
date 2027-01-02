@@ -17,7 +17,6 @@ import { createContext, useContext, useMemo, useState } from "react";
 import {
   changeRequestReferenceAutolinker,
   resolveRelativeArtifactLink,
-  withHttpsScheme,
 } from "@supaterm/client-runtime/pull-request-markdown";
 import {
   changeRequestMediaHost,
@@ -30,7 +29,7 @@ import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
-import { markdownImageSources } from "../../lib/markdownImageSources";
+import { normalizeNativeMarkdownUrl } from "../../lib/markdownLinks";
 import { FilePreviewGallery, useFilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import {
   pullRequestImageGallery,
@@ -145,8 +144,12 @@ export function PullRequestMarkdown(props: {
   const changeRequest = useContext(ChangeRequestContext);
   const segments = useMemo(
     () =>
-      splitPullRequestBody(props.markdown, (url) => resolvePullRequestMediaUrl(url, changeRequest)),
-    [props.markdown, changeRequest],
+      splitPullRequestBody(
+        props.markdown,
+        (url) => resolvePullRequestMediaUrl(url, changeRequest),
+        mediaContext?.host,
+      ),
+    [props.markdown, changeRequest, mediaContext?.host],
   );
   const [undoneTicks, setUndoneTicks] = useState(0);
   const gallery = pullRequestImageGallery(

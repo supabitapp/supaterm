@@ -2,8 +2,6 @@ import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-g
 import { useMobileThreadGrouping } from "../../state/thread-grouping";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
-import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import type { SidebarProjectGroupingMode } from "@supaterm/contracts/settings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,14 +12,14 @@ import {
   resolveMobileProjectGroupingSettings,
 } from "../../state/project-grouping";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
-import { useEnvironments } from "../../state/environments";
-import { serverEnvironment } from "../../state/server";
-import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsSection } from "./components/SettingsSection";
-import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
-import { NewThreadSettingsSection } from "./ThreadSettingsSections";
+import {
+  MachineBetaSwitch,
+  NewThreadSettingsSection,
+  useBetaMachines,
+} from "./ThreadSettingsSections";
 import { LanguageSettingsSection } from "./SettingsLanguageRouteScreen";
 import { msg, useGT, useMessages } from "gt-react-native";
 
@@ -103,49 +101,23 @@ export function SettingsProjectGroupingRouteScreen() {
   );
 }
 
-/** One switch per connected machine that offers the beta, since each machine's own setting decides. */
 function ThreadGroupsBetaSection() {
   const gt = useGT();
-  const { environments } = useEnvironments();
-  const supported = environments.filter(
-    (environment) =>
-      environment.connection.phase === "connected" &&
-      environment.serverConfig?.environment.capabilities.threadGroups === true,
-  );
-  const writable = useEnvironmentsWithScope(supported, AuthSettingsWriteScope);
-  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
-    label: "threadGroupsEnabled beta update",
-    reportFailure: true,
-  });
-  if (supported.length === 0) return null;
+  const machines = useBetaMachines("threadGroups");
+  if (machines.length === 0) return null;
   return (
     <SettingsSection
       title={gt`Beta: ${{ feature: gt`Thread groups` }}`}
       footer={gt`Group related threads together by long-pressing any thread. Turn this on per machine to let its agents read and change groups.`}
     >
-      {supported.map((environment) => {
-        const policy = environment.serverConfig?.managedPolicy;
-        const managed = isManagedSettingPath(policy, "threadGroupsEnabled");
-        return (
-          <SettingsSwitchRow
-            key={environment.environmentId}
-            label={environment.label}
-            {...(managed
-              ? {
-                  subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
-                }
-              : {})}
-            value={environment.serverConfig?.settings.threadGroupsEnabled === true}
-            disabled={managed || !writable.has(environment.environmentId)}
-            onValueChange={(value) =>
-              void updateSettings({
-                environmentId: environment.environmentId,
-                input: { patch: { threadGroupsEnabled: value } },
-              })
-            }
-          />
-        );
-      })}
+      {machines.map(({ machine, canWrite }) => (
+        <MachineBetaSwitch
+          key={machine.environmentId}
+          machine={machine}
+          canWrite={canWrite}
+          setting="threadGroupsEnabled"
+        />
+      ))}
     </SettingsSection>
   );
 }

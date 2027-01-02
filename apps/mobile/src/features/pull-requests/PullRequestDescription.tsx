@@ -9,7 +9,7 @@ import { PullRequestSectionHeading } from "./PullRequestSectionHeading";
 import { useContext, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import { PullRequestBodyToggle } from "./PullRequestBodyToggle";
-import { pullRequestImageSource } from "./pullRequestMediaSource";
+import { pullRequestImageSource, resolvePullRequestMediaUrl } from "./pullRequestMediaSource";
 import { parseMarkdownDocument } from "../../lib/markdownDocument";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -46,7 +46,7 @@ export function PullRequestDescription(props: {
     const resolveUrl = (url: string) => resolvePullRequestMediaUrl(url, changeRequest);
     const content = pullRequestDescriptionContent(
       document,
-      splitPullRequestBody(props.markdown, resolveUrl),
+      splitPullRequestBody(props.markdown, resolveUrl, mediaContext?.host),
       messages,
       resolveUrl,
     );

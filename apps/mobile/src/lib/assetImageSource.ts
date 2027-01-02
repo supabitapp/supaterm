@@ -17,7 +17,7 @@ export function assetImageCacheKey(
     case "attachment":
       return `supaterm-attachment:${JSON.stringify([environmentId, resource.attachmentId])}`;
     case SOURCE_CONTROL_MEDIA_ASSET: {
-      const media = sourceControlClients.mediaUrl(resource.url);
+      const media = sourceControlClients.mediaUrl(resource.url, resource.host);
       return media?.immutable
         ? `supaterm-media:${JSON.stringify([environmentId, media.fetchUrl])}`
         : undefined;

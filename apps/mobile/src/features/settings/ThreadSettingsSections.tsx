@@ -3,11 +3,16 @@ import { ListRowSeparator } from "../../components/ui/ListSection";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { AutoMarkDoneDaysField } from "./components/AutoMarkDoneDaysField";
 import { useAtomValue } from "@effect/atom-react";
+import { AuthSettingsWriteScope } from "@supaterm/contracts/auth";
+import { isManagedSettingPath } from "@supaterm/contracts/managedPolicy";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { Fragment } from "react";
 import { View } from "react-native";
 
 import { DEFAULT_SERVER_SETTINGS } from "@supaterm/contracts/settings";
+import { useEnvironments } from "../../state/environments";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -16,11 +21,13 @@ import {
   planAutoMarkDoneSettingsSync,
   type AutoMarkDoneSettings,
 } from "./autoMarkDoneSettingsSync";
+import type { SettingsTarget } from "./settings-environment-filter";
 import {
   managedSettingReason,
   uniformMobileSetting,
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
+import { useEnvironmentSettingSave } from "./useSettingsWriter";
 import { T, useGT, useMessages } from "gt-react-native";
 
 const AUTO_MARK_DONE_DEFAULT_DAYS = DEFAULT_SERVER_SETTINGS.sidebarAutoMarkDoneAfterDays ?? 7;
@@ -148,8 +155,46 @@ export function ThreadBehaviorSettingsRows(props: {
   );
 }
 
+/** The connected machines that offer a beta, and whether this device may switch it there. */
+export function useBetaMachines(capability: "captainClaims" | "threadGroups") {
+  const { environments } = useEnvironments();
+  const machines = environments.filter(
+    (environment): environment is SettingsTarget =>
+      environment.connection.phase === "connected" &&
+      environment.serverConfig?.environment.capabilities[capability] === true,
+  );
+  const writable = useEnvironmentsWithScope(machines, AuthSettingsWriteScope);
+  return machines.map((machine) => ({ machine, canWrite: writable.has(machine.environmentId) }));
+}
+
+/** One machine's switch for a beta, since each machine's own setting decides. */
+export function MachineBetaSwitch(props: {
+  readonly machine: SettingsTarget;
+  readonly canWrite: boolean;
+  readonly setting: "captainsEnabled" | "threadGroupsEnabled";
+  /** Names the beta where its section does not. */
+  readonly label?: string;
+}) {
+  const gt = useGT();
+  const { machine, setting, label } = props;
+  const saveSetting = useEnvironmentSettingSave(`${setting} beta update`);
+  const policy = machine.serverConfig.managedPolicy;
+  const managed = isManagedSettingPath(policy, setting);
+  const reason = managed ? gt`Managed by ${{ organization: policy?.organization }}.` : undefined;
+  return (
+    <SettingsSwitchRow
+      label={label ?? machine.label}
+      subtitle={label ? [machine.label, reason].filter(Boolean).join(" · ") : reason}
+      value={machine.serverConfig.settings[setting] === true}
+      disabled={managed || !props.canWrite}
+      onValueChange={(value) => void saveSetting(machine, { [setting]: value })}
+    />
+  );
+}
+
 export function NewThreadSettingsSection() {
   const gt = useGT();
+  const captainMachines = useBetaMachines("captainClaims");
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const useLastProject =
@@ -157,7 +202,14 @@ export function NewThreadSettingsSection() {
 
   return (
     <>
-      <SettingsSection title={gt`Labs`}>
+      <SettingsSection
+        title={gt`Labs`}
+        footer={
+          captainMachines.length > 0
+            ? gt`Captains let one thread run your other threads for you. Turning captains off keeps the ones you have.`
+            : undefined
+        }
+      >
         <SettingsSwitchRow
           label={gt`Fold background updates`}
           value={
@@ -165,6 +217,17 @@ export function NewThreadSettingsSection() {
           }
           onValueChange={(value) => void savePreferences({ foldBackgroundUpdates: value })}
         />
+        {captainMachines.map(({ machine, canWrite }) => (
+          <Fragment key={machine.environmentId}>
+            <ListRowSeparator />
+            <MachineBetaSwitch
+              machine={machine}
+              canWrite={canWrite}
+              setting="captainsEnabled"
+              label={gt`Captains`}
+            />
+          </Fragment>
+        ))}
       </SettingsSection>
       <SettingsSection title={gt`New threads`}>
         <SettingsSwitchRow

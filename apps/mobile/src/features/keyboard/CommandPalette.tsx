@@ -78,6 +78,11 @@ import { requestThreadMessageJump } from "@supaterm/client-runtime/thread-messag
 import { pickTriageEnvironment } from "@supaterm/client-runtime/state/triage-target";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import {
+  createNewTaskDraft,
+  updateComposerDraftSettings,
+  waitForComposerDraftsLoaded,
+} from "../../state/use-composer-drafts";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -459,6 +464,28 @@ function PaletteContent(
         },
       });
     }
+    if (
+      activeProject &&
+      serverConfigs.get(activeProject.environmentId)?.settings.captainsEnabled === true
+    ) {
+      actions.splice(1, 0, {
+        key: "newCaptain",
+        kind: "action",
+        offline: activeProject.offline,
+        title: gt`New captain in ${{ project: activeProject.title }}`,
+        searchTerms: ["new captain", "orchestrate", "delegate", "agents", "threads"],
+        run: async () => {
+          const project = readNewThreadProject(activeProject);
+          await waitForComposerDraftsLoaded();
+          const draftId = createNewTaskDraft({
+            environmentId: project.environmentId,
+            projectId: project.id,
+          });
+          updateComposerDraftSettings(draftId, { captain: true });
+          selectDetail({ name: "Thread", params: { draft: { draftId, title: project.title } } });
+        },
+      });
+    }
     if (activeThreadRef) {
       const threadActions = [
         ["files", gt`Go to file`, ["open", "files", "browse", "search"]],
@@ -587,6 +614,7 @@ function PaletteContent(
     threadsOnly,
     triageEnvironmentId,
     gt,
+    serverConfigs,
   ]);
   const rankedMessageKeys = useMemo(() => {
     if (threadsOnly) return [];

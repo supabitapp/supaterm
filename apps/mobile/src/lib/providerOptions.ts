@@ -1,6 +1,7 @@
 import {
   isReasoningControl,
   isReasoningSelect,
+  replaceDescriptorCurrentValue,
   selectableProviderOptionChoices,
 } from "@supaterm/client-runtime/model-traits";
 import type {

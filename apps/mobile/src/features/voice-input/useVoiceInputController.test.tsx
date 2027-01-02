@@ -241,6 +241,42 @@ describe("dictation submission", () => {
     expect(harness.alert).not.toHaveBeenCalled();
   });
 
+  it("retries a kept recording while its destination is not connected", async () => {
+    using voice = setup();
+    await voice.start();
+    expect(voice.control().retry).toBeUndefined();
+    await voice.send();
+    await voice.fail();
+    harness.disconnectedDestination = "Studio";
+    harness.alert.mockClear();
+    voice.update();
+
+    voice.transcribe.mockResolvedValue("spoken words");
+    await act(async () => voice.control().retry!());
+    expect(harness.alert).not.toHaveBeenCalled();
+    expect(voice.transcribe).toHaveBeenCalledTimes(2);
+    expect(voice.drafts.get("first")).toBe("Draft spoken words");
+    expect(voice.sends).not.toHaveBeenCalled();
+    expect(voice.control().retry).toBeUndefined();
+  });
+
+  it("transcribes a voice message that could not be saved when it is retried", async () => {
+    using voice = setup();
+    voice.drafts.set("first", "");
+    voice.update();
+    voice.voiceSends.mockRejectedValueOnce(new Error("Storage is full"));
+    await voice.start();
+    act(() => voice.control().stopAndSubmit());
+    await voice.settled();
+    expect(voice.control().state.phase).toBe("error");
+
+    voice.transcribe.mockResolvedValue("spoken words");
+    await act(async () => voice.control().retry!());
+    expect(voice.voiceSends).toHaveBeenCalledOnce();
+    expect(voice.transcribe).toHaveBeenCalledOnce();
+    expect(voice.drafts.get("first")).toBe("spoken words");
+  });
+
   it.each(["same", "remounted"] as const)(
     "stops for review without sending in the %s composer",
     async (composer) => {

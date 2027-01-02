@@ -4,7 +4,6 @@ import { msg } from "gt-react-native";
 import { shouldRetryVoiceTranscription } from "@supaterm/client-runtime/thread-outbox";
 import {
   VoiceTranscriptionError,
-  keepUnlessRefused,
   throwIfVoiceTranscriptionAborted,
   type VoiceTranscriber,
 } from "@supaterm/client-runtime/voice-input";

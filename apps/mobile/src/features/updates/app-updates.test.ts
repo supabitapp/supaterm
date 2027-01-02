@@ -17,8 +17,10 @@ const voice = vi.hoisted(() => ({
   attempt: Promise.withResolvers<PromiseWithResolvers<string>>(),
 }));
 
-vi.mock("../../native/voiceTranscription", () => ({ getLocalVoiceTranscriber: vi.fn() }));
 vi.mock("../../native/voiceRecorder", () => ({ createVoiceRecorder: vi.fn() }));
+vi.mock("../../persistence/mobile-preferences", () => ({
+  DEFAULT_DICTATION_AUDIO_MODE: "doNotMix",
+}));
 vi.mock("../../state/preferences", async () => {
   const Atom = await import("effect/reactivity/Atom");
   const AsyncResult = await import("effect/reactivity/AsyncResult");
@@ -31,8 +33,12 @@ vi.mock("../voice-input/voiceDestination", async () => {
   const Atom = await import("effect/reactivity/Atom");
   return {
     cloudVoiceKeysAtom: vi.fn(),
+    dictationActiveAtom: Atom.make(false),
     disconnectedVoiceDestinationAtom: Atom.make(null),
+    localVoiceTranscriberAtom: Atom.make(null),
+    prewarmVoiceDestination: vi.fn(),
     voiceGrantAtom: Atom.make(null),
+    voicePrewarmConnectionAtom: Atom.make(null),
     voiceSpeechStatusAtom: vi.fn(),
     voiceRouteAtom: Atom.make({
       transcriber: {
@@ -67,8 +73,18 @@ vi.mock("expo-audio", () => ({
       getAvailableInputs = () => [];
     },
   },
+  AudioQuality: { MAX: 127 },
+  IOSOutputFormat: { LINEARPCM: "lpcm" },
   RecordingPresets: { HIGH_QUALITY: {} },
   requestRecordingPermissionsAsync: async () => ({ granted: true, canAskAgain: true }),
+}));
+vi.mock("../voice-input/voiceInputCues", () => ({ playVoiceInputCue: async () => {} }));
+vi.mock("@react-navigation/native", () => ({ useFocusEffect: () => {} }));
+vi.mock("expo-haptics", () => ({
+  impactAsync: async () => {},
+  notificationAsync: async () => {},
+  ImpactFeedbackStyle: {},
+  NotificationFeedbackType: {},
 }));
 vi.mock("expo-file-system", () => ({
   File: class {
@@ -210,6 +226,34 @@ describe("runAppUpdateCheck", () => {
 
     await runAppUpdateCheck({ applyMode: "immediate", client, deferral, environment });
     expect(environment.setInstallOffered).toHaveBeenLastCalledWith(false);
+  });
+
+  it.each([
+    { name: "dictation is saved", check: async () => true },
+    {
+      name: "the dictation check works again",
+      check: async () => {
+        throw new Error("unavailable");
+      },
+    },
+  ])("holds a rollback until $name", async ({ check }) => {
+    const rollback = { isAvailable: false, isNew: false, isRollBackToEmbedded: true };
+    const reloaded = Promise.withResolvers<void>();
+    const client = makeUpdateClient({
+      checkForUpdateAsync: vi.fn(async () => rollback),
+      fetchUpdateAsync: vi.fn(async () => rollback),
+      reloadAsync: vi.fn(async () => reloaded.resolve()),
+    });
+    const { backgroundCallbacks, environment } = makeUpdateEnvironment({
+      hasUnsavedDictation: vi.fn(async () => false).mockImplementationOnce(check),
+    });
+
+    await runAppUpdateCheck({ client, deferral: createAppUpdateDeferral(), environment });
+    expect(client.reloadAsync).not.toHaveBeenCalled();
+
+    backgroundCallbacks[0]!();
+    await reloaded.promise;
+    expect(client.reloadAsync).toHaveBeenCalledOnce();
   });
 
   it("coalesces overlapping launch and manual checks", async () => {

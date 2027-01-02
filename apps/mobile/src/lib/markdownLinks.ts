@@ -1,6 +1,7 @@
 import { fileBasename } from "@supaterm/shared/path";
 import { fileLinkLabel } from "@supaterm/shared/fileLinks";
 import {
+  INLINE_CODE_POSITION_PATTERN,
   normalizeMarkdownLinkDestination,
   parseMarkdownFileLink,
 } from "@supaterm/shared/markdownLinks";
@@ -8,8 +9,6 @@ import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import { videoMimeType } from "@supaterm/shared/video";
 
 import type { MARKDOWN_FILE_ICON_SOURCES } from "./markdownFileIcons.generated";
-
-const POSITION_SUFFIX_PATTERN = /:\d+(?::\d+)?$/;
 
 export type MarkdownLinkPresentation =
   | {
@@ -288,7 +287,7 @@ export function normalizeNativeMarkdownUrl(value: string): string {
 }
 
 export function resolveMarkdownFileIcon(value: string): MarkdownFileIcon {
-  const basename = fileBasename(value).replace(POSITION_SUFFIX_PATTERN, "").toLowerCase();
+  const basename = fileBasename(value).replace(INLINE_CODE_POSITION_PATTERN, "").toLowerCase();
   if (videoMimeType({ name: basename, mimeType: "" }) !== null) return "video";
   if (Object.hasOwn(FILE_ICON_BY_NAME, basename)) return FILE_ICON_BY_NAME[basename]!;
   if (basename.startsWith("tsconfig.") && basename.endsWith(".json")) {

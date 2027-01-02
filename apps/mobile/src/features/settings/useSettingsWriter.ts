@@ -35,7 +35,10 @@ export function useEnvironmentSettingSave(commandLabel: string) {
     label: commandLabel,
     reportFailure: false,
   });
-  return async (environment: SettingsTarget, patch: ServerSettingsPatch) => {
+  return async (
+    environment: Pick<SettingsTarget, "environmentId" | "label" | "serverConfig">,
+    patch: ServerSettingsPatch,
+  ) => {
     const { environmentId, label, serverConfig } = environment;
     const result = await updateSettings({ environmentId, input: { patch } });
     reportSave({ label, previous: serverConfig.settings, patch }, result, m);

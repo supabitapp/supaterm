@@ -2,7 +2,7 @@ import { addMessageReference } from "../../state/messageReference";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { formatFilePathForClipboard } from "@supaterm/client-runtime/media-actions";
 import { projectEntryPath, projectPanelPath } from "@supaterm/client-runtime/project-entry-path";
-import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
+import { resolveLiteralFilePath } from "@supaterm/shared/fileLinks";
 import { resolveFilesystemReadAccess } from "@supaterm/client-runtime/state/filesystem";
 import { environmentSession } from "../../state/session";
 import {
@@ -1069,7 +1069,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
                 copyTextWithHaptic(
                   formatFilePathForClipboard(
                     relativePath,
-                    resolvePathLinkTarget(relativePath, cwd ?? ""),
+                    resolveLiteralFilePath(relativePath, cwd ?? ""),
                   ),
                 ),
             } as const,

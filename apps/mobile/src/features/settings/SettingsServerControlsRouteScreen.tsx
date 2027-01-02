@@ -70,7 +70,7 @@ import { SaveTextsOnLeave, useWorktreeTexts } from "./useWorktreeTexts";
 import { WorktreeCleanupSection, WorktreeLocationRow } from "./WorktreeSettings";
 import { TextSettingRow, TextSettingSheet } from "./TextSetting";
 import { useScopedSettingsTargets } from "./useScopedSettingsTargets";
-import { useEnvironmentSettingSave, useSettingsWriter } from "./useSettingsWriter";
+import { useSettingsWriter } from "./useSettingsWriter";
 import {
   managedSettingReason,
   planMobileScopedSettingsClear,

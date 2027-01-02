@@ -137,7 +137,9 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Unarchive project"),
   ],
   SettingsOrganization: [
+    msg("Labs"),
     msg("Fold background updates"),
+    msg("Captains"),
     msg({ context: "settings search keyword" })`language`,
     msg({ context: "settings search keyword" })`locale`,
     msg({ context: "settings search keyword" })`translation`,

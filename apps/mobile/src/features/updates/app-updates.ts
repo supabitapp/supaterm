@@ -267,7 +267,10 @@ async function performAppUpdateCheck(
   }
 
   if (fetched.value.isRollBackToEmbedded) logDiagnostic("update.rollback");
-  if (options.applyMode === "immediate" || fetched.value.isRollBackToEmbedded) {
+  if (
+    options.applyMode === "immediate" ||
+    (fetched.value.isRollBackToEmbedded && !(await mayLoseDictation(environment)))
+  ) {
     const outcome = await installAppUpdate(
       client,
       environment,

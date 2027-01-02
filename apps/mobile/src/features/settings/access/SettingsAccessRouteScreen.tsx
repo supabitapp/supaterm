@@ -59,6 +59,7 @@ import { AccessRow } from "./AccessRow";
 import { SessionPermissions } from "./SessionPermissions";
 import { useEnvironmentAccess } from "./useEnvironmentAccess";
 import { SharedThreadsSection } from "../SharedThreadsSection";
+import { useEnvironmentSettingSave } from "../useSettingsWriter";
 
 const CLIENT_ICONS: Record<ReturnType<typeof clientSessionDeviceType>, AppSymbolName> = {
   desktop: "desktopcomputer",
@@ -391,15 +392,13 @@ function ThreadLinksSection({ environmentId }: { readonly environmentId: Environ
   const gt = useGT();
   const { presentation } = useEnvironmentPresentation(environmentId);
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
-    label: "threadLinksOpenApp update",
-    reportFailure: true,
-  });
-  const config =
-    presentation?.entry.enabled === true && presentation.connection.phase === "connected"
-      ? presentation.serverConfig
-      : null;
+  const saveSetting = useEnvironmentSettingSave("threadLinksOpenApp update");
+  if (presentation?.entry.enabled !== true || presentation.connection.phase !== "connected") {
+    return null;
+  }
+  const config = presentation.serverConfig;
   if (!config?.environment.capabilities.threadLinksSetting) return null;
+  const { label } = presentation.entry.target;
   const managed = isManagedSettingPath(config.managedPolicy, "threadLinksOpenApp");
   const subtitle = gt`Links that outside agents get for threads go through app.supaterm.com, which opens Supaterm where it is installed. Turn off to use this environment's web address.`;
   const reason = gt`Managed by ${{ organization: config.managedPolicy?.organization }}.`;
@@ -411,7 +410,10 @@ function ThreadLinksSection({ environmentId }: { readonly environmentId: Environ
         value={config.settings.threadLinksOpenApp}
         disabled={managed || !canWrite}
         onValueChange={(value) =>
-          void updateSettings({ environmentId, input: { patch: { threadLinksOpenApp: value } } })
+          void saveSetting(
+            { environmentId, label, serverConfig: config },
+            { threadLinksOpenApp: value },
+          )
         }
       />
     </SettingsSection>

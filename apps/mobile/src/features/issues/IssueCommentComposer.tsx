@@ -132,6 +132,7 @@ export function IssueCommentComposer(props: {
             floating
             error={voice.state.error}
             code={voice.state.errorCode}
+            onRetry={voice.retry}
             onDismiss={voice.cancel}
           />
         </View>

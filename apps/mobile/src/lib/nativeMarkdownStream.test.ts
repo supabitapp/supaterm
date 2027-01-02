@@ -86,6 +86,12 @@ describe("nativeMarkdown", () => {
     }
   });
 
+  it("keeps a link to a thread, which the app opens itself", () => {
+    const reply = "Started [Fix login](supaterm-thread://v2/env-1/thread-1).";
+    const options = { fileLink, math: false, fileEmbedLabel: undefined };
+    expect(wholeNativeMarkdown(reply, options).markdown).toBe(reply);
+  });
+
   it("prepares a finished block once while the reply grows", () => {
     let labelled = 0;
     const options: NativeMarkdownOptions = {

@@ -27,7 +27,12 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn<typeof fetch>(),
   voiceM4a: undefined as "decode" | "passthrough" | undefined,
 }));
-vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
+// null takes a host offline; each number is one established connection to it.
+const link = await vi.hoisted(async () => {
+  const { Atom } = await import("effect/reactivity");
+  return Atom.family((_id: string) => Atom.make<number | null>(0));
+});
+vi.mock("../../lib/launchSettled", () => ({ whenLaunchSettled: async () => {} }));
 vi.mock("expo", () => ({
   requireOptionalNativeModule: () => ({ decodeRecording: async () => new Uint8Array([0, 0]) }),
 }));
@@ -83,20 +88,23 @@ vi.mock("../../state/session", async () => {
   return {
     environmentSession: {
       preparedConnectionValueAtom: Atom.family((environmentId: string) =>
-        Atom.make(
-          Option.some({
-            environmentId,
-            httpBaseUrl: `https://${environmentId}.test`,
-            httpAuthorization: { _tag: "Bearer", token: "fixture" },
-            descriptor: {
-              capabilities: {
-                get voiceM4a() {
-                  return mocks.voiceM4a;
+        Atom.make((get) => {
+          const connection = get(link(environmentId));
+          return connection === null
+            ? Option.none()
+            : Option.some({
+                environmentId,
+                httpBaseUrl: `https://${environmentId}.test`,
+                httpAuthorization: { _tag: "Bearer", token: `fixture-${connection}` },
+                descriptor: {
+                  capabilities: {
+                    get voiceM4a() {
+                      return mocks.voiceM4a;
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        ),
+              });
+        }),
       ),
       sessionStateAtom: Atom.family((_id: string) => Atom.make(true)),
       transportSessionAtom: Atom.family((id: string) =>
@@ -284,23 +292,7 @@ it("uploads M4A only when the server connected at transcription time can read it
   const uploaded = async (provider: "xai" | undefined, mode: typeof mocks.voiceM4a) => {
     chooseVoiceDestination(host, provider);
     mocks.fetch.mockResolvedValueOnce(
-      Response.json(
-        provider
-          ? { openai: false, xai: true }
-          : {
-              supported: true,
-              state: "ready",
-              modelId: "fixture",
-              model: "Fixture",
-              size: 1,
-              supportsStreaming: false,
-              supportsTranslation: false,
-              acceleration: "cpu",
-              modelUnloadTimeout: "never",
-              gpuDevices: [],
-              benchmarkTier: "cpu",
-            },
-      ),
+      provider ? Response.json({ openai: false, xai: true }) : readyStatus(),
     );
     mocks.voiceM4a = undefined;
     const recording = await appAtomRegistry.get(voiceRouteAtom)!.transcriber!.prepare(options);
@@ -429,3 +421,35 @@ it("ends a stalled upload when the connection drops, not when a permission reche
     appAtomRegistry.reset();
   }
 });
+
+it.each(["before", "after"])(
+  "sends a recording whose connection dropped %s the host was checked on the next one",
+  async (when) => {
+    const unmount = appAtomRegistry.mount(voiceRouteAtom);
+    const host = EnvironmentId.make(`flaky-host-${when}`);
+    const options = { signal: new AbortController().signal };
+    mocks.fetch.mockReset();
+    try {
+      appAtomRegistry.set(link(host), 1);
+      chooseVoiceDestination(host);
+      if (when === "before") mocks.fetch.mockRejectedValueOnce(new Error("network lost"));
+      else mocks.fetch.mockResolvedValueOnce(readyStatus());
+      const recording = await appAtomRegistry.get(voiceRouteAtom)!.transcriber!.prepare(options);
+      await expect(recording.start!("file:///voice.m4a", options)).resolves.toBeNull();
+      appAtomRegistry.set(link(host), null);
+      await expect(recording.transcribe("file:///voice.m4a", options)).rejects.toMatchObject({
+        code: "disconnected",
+      });
+      appAtomRegistry.set(link(host), 2);
+      if (when === "before") mocks.fetch.mockResolvedValueOnce(readyStatus());
+      mocks.fetch.mockResolvedValueOnce(Response.json({ text: "kept" }));
+      await expect(recording.transcribe("file:///voice.m4a", options)).resolves.toBe("kept");
+      expect(new Headers(mocks.fetch.mock.lastCall![1]?.headers).get("authorization")).toBe(
+        "Bearer fixture-2",
+      );
+    } finally {
+      unmount();
+      appAtomRegistry.reset();
+    }
+  },
+);

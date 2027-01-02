@@ -61,7 +61,12 @@ describe("mobile project icon thumbnails", () => {
 
 describe("saved project icons at a launch", () => {
   const environmentId = EnvironmentId.make("environment-1");
-  const target = { environmentId, cwd: "/repo", faviconPath: null };
+  const target = {
+    environmentId,
+    cwd: "/repo",
+    faviconPath: null,
+    appearance: "light",
+  } as const;
   const launch = Promise.withResolvers<void>();
   const load = async () => {
     vi.resetModules();
@@ -89,7 +94,7 @@ describe("saved project icons at a launch", () => {
     expect(shown.listCache).not.toHaveBeenCalled();
 
     launch.resolve();
-    expect(await icon).toBe(shown.dataUrl);
+    expect(await icon).toEqual({ url: shown.dataUrl, tile: false });
     expect(shown.listCache).toHaveBeenCalledOnce();
   });
 });

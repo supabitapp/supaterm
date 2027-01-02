@@ -21,11 +21,6 @@ const shellDoneAtom = Atom.family((environmentId: EnvironmentId) =>
   }),
 );
 
-/**
- * Connected environments whose thread list has loaded. A refresh re-probes every provider on
- * the host and first asks it for this client's session, so on a cold start it waits until it cannot
- * compete with the thread lists of any environment.
- */
 /** Every connected environment has loaded its thread list, so a usage scan cannot compete with it. */
 export const environmentsSettledAtom = Atom.make((get) => {
   const connected = [...get(environmentPresentations.presentationsAtom)].filter(
@@ -36,12 +31,20 @@ export const environmentsSettledAtom = Atom.make((get) => {
   );
 });
 
+/**
+ * Connected environments whose thread list has loaded. A refresh re-probes every provider on
+ * the host and first asks it for this client's session, so on a cold start it waits until it cannot
+ * compete with the thread lists of any environment.
+ */
 export const refreshableEnvironmentsAtom = Atom.make((get) =>
-  [...get(environmentPresentations.presentationsAtom)].flatMap(([environmentId, presentation]) =>
-    presentation.connection.phase === "connected" && get(shellDoneAtom(environmentId))
-      ? [environmentId]
-      : [],
-  ),
+  get(launchFreshAtom)
+    ? [...get(environmentPresentations.presentationsAtom)].flatMap(
+        ([environmentId, presentation]) =>
+          presentation.connection.phase === "connected" && get(shellDoneAtom(environmentId))
+            ? [environmentId]
+            : [],
+      )
+    : [],
 );
 
 /**

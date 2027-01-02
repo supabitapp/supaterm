@@ -22,6 +22,7 @@ export interface CommandPaletteItem {
   readonly key: string;
   readonly kind: "action" | "project" | "thread";
   readonly project?: EnvironmentProject;
+  readonly offline?: boolean | undefined;
   readonly threadRef?: ScopedThreadRef;
   /** The machine a thread runs on, badged on its icon when there are several. */
   readonly machine?: EnvironmentMachineKind;

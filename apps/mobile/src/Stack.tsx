@@ -780,7 +780,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     Thread: createNativeStackScreen({
       screen: ThreadRouteScreen,
-      linking: { path: "threads/:environmentId?/:threadId?", alias: ["new/draft"] },
+      linking: { path: THREAD_LINK_PATH, alias: ["new/draft"] },
       options: { ...pageRoute({ duoMinimize: "onScrollUp" }), headerTitleStyle: undefined },
     }),
     SideChatDraft: createNativeStackScreen({

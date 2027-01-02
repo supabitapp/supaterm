@@ -84,6 +84,9 @@ vi.mock("../../state/server", () => ({
     settingsValueAtom: () => Atom.make(DEFAULT_SERVER_SETTINGS),
   },
 }));
+vi.mock("../../state/environments", () => ({
+  useEnvironments: () => ({ environments: mocks.targets }),
+}));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => mocks.updateSettings,
 }));
@@ -252,7 +255,7 @@ import {
   SettingsThreadsRouteScreen,
   SettingsWorktreesRouteScreen,
 } from "./SettingsServerControlsRouteScreen";
-import { SettingsLabsRouteScreen } from "./ThreadSettingsSections";
+import { NewThreadSettingsSection } from "./ThreadSettingsSections";
 
 function environment(environmentId: string, label: string) {
   return {
@@ -266,7 +269,7 @@ function environment(environmentId: string, label: string) {
         sidebarAutoMarkDoneOnMerge: false,
       },
       environment: {
-        capabilities: {},
+        capabilities: {} as { captainClaims?: boolean },
       },
       observability: {},
     },
@@ -296,15 +299,23 @@ describe("SettingsServerControlsRouteScreen", () => {
   it("shows one alert at a time when two machines silently drop a Labs change", async () => {
     mocks.targets = [environment("local", "Local"), environment("remote", "Remote")];
     mocks.updateSettings.mockResolvedValue(AsyncResult.success(DEFAULT_SERVER_SETTINGS));
-    act(() => root.render(<SettingsLabsRouteScreen />));
+    const captainSwitches = () =>
+      [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].filter(
+        (button) => button.textContent === "Captains",
+      );
+    act(() => root.render(<NewThreadSettingsSection />));
+    expect(captainSwitches()).toHaveLength(0);
 
-    const switches = [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')];
+    for (const target of mocks.targets) {
+      target.serverConfig.environment.capabilities.captainClaims = true;
+    }
+    act(() => root.render(<NewThreadSettingsSection key="supported" />));
     await act(async () => {
-      for (const { label, environmentId } of mocks.targets) {
-        switches.find((button) => button.textContent === label)!.click();
+      for (const [index, { environmentId }] of mocks.targets.entries()) {
+        captainSwitches()[index]!.click();
         expect(mocks.updateSettings).toHaveBeenLastCalledWith({
           environmentId,
-          input: { patch: { backgroundCompactionEnabled: true } },
+          input: { patch: { captainsEnabled: true } },
         });
       }
     });

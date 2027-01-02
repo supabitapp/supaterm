@@ -1,4 +1,3 @@
-import { Platform } from "react-native";
 import { whenLaunchSettled } from "../../lib/launchSettled";
 import { translatableMessage } from "@supaterm/client-runtime/errors";
 import { msg } from "gt-react-native";
@@ -248,7 +247,7 @@ function environmentTranscriber(
         await request(signal, (prepared) =>
           provider
             ? transcribeCloudPcm(
-                connection(),
+                prepared,
                 provider,
                 pcm,
                 DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
@@ -256,7 +255,7 @@ function environmentTranscriber(
                 model,
               )
             : transcribeEnvironmentPcm(
-                connection(),
+                prepared,
                 pcm,
                 DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
                 canSend,
@@ -351,14 +350,17 @@ export const voiceRouteAtom = Atom.make((get) => {
   };
 });
 
-/** "checking" until the first availability probe settles; re-probed on foreground. */
+/**
+ * "checking" until the first availability probe settles; re-probed on foreground. The probe asks
+ * the system's speech service, so it waits until the launch splash is gone.
+ */
 export const localVoiceTranscriberAtom = makePermissionStatusAtom<
   VoiceTranscriber | null | "checking"
 >({
   label: "mobile:voice-input:transcriber",
   initial: "checking",
   read: async () => {
-    if (Platform.OS === "android") await whenLaunchSettled();
+    await whenLaunchSettled();
     return getLocalVoiceTranscriber().catch(() => null);
   },
 }).pipe(Atom.keepAlive);

@@ -64,6 +64,7 @@ import { leaveSettingsPage } from "./settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
 import { DEFAULT_SETTINGS_PAGE } from "../layout/workspace/workspace-tab-navigation";
 import { readUnloadedThreadCount } from "../../state/olderDoneShelf";
+import { captainDeletionNote } from "../threads/captainDeletion";
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 
 export function SettingsProjectOverviewRouteScreen() {
@@ -374,7 +375,7 @@ function ProjectOverviewContent(props: {
     return false;
   };
 
-  const removeMembers = (members: readonly EnvironmentProject[]) => {
+  const removeMembers = async (members: readonly EnvironmentProject[]) => {
     if (!checkRemovalAccess(members) || !startRemoval()) return;
     const projectKey = props.projectKey;
     const threads = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
@@ -399,9 +400,20 @@ function ProjectOverviewContent(props: {
       },
       messages,
     );
+    const isRemoved = (environmentId: string, projectId: string) =>
+      members.some((member) => member.environmentId === environmentId && member.id === projectId);
+    const captains = threads
+      .filter(
+        (thread) => thread.captain != null && isRemoved(thread.environmentId, thread.projectId),
+      )
+      .map(({ environmentId, id }) => ({ environmentId, threadId: id }));
+    // A captain's threads can be in other projects, and go with it all the same.
+    const captainNote = await captainDeletionNote(captains, messages, (worker, captain) =>
+      isRemoved(captain.environmentId, worker.projectId),
+    );
     Dialog.confirm({
       title: plan.targetKind === "checkout" ? gt`Remove checkout` : gt`Remove project`,
-      message: plan.confirmationMessage,
+      message: [plan.confirmationMessage, captainNote].filter(Boolean).join("\n\n"),
       confirmText: plan.targetKind === "checkout" ? gt`Remove checkout` : gt`Remove project`,
       destructive: true,
       onCancel: finishRemoval,
@@ -582,7 +594,7 @@ function ProjectOverviewContent(props: {
                   <RemoveCheckoutAction
                     member={member}
                     disabled={isRemoving}
-                    onPress={() => removeMembers([member])}
+                    onPress={() => void removeMembers([member])}
                   />
                 ) : undefined
               }
@@ -629,7 +641,7 @@ function ProjectOverviewContent(props: {
           tone="danger"
           disabled={!canRemoveGroup || isRemoving}
           loading={isRemoving}
-          onPress={() => removeMembers(props.members)}
+          onPress={() => void removeMembers(props.members)}
         />
       </SettingsSection>
     </>
