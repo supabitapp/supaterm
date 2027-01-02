@@ -81,6 +81,13 @@ export const SCENARIOS = [
     file: "./dev-replay/delegate_remote_transcript.ndjson",
   },
   {
+    id: "captain",
+    name: "Captain",
+    file: "./dev-replay/captain_transcript.ndjson",
+    // Each report from a thread is a prompt; starting over would delegate the work again.
+    holdsLastTurn: true,
+  },
+  {
     id: "remote-child",
     name: "E2E suite run",
     file: "./dev-replay/remote_child_transcript.ndjson",
@@ -312,6 +319,7 @@ function runAgent(): void {
     readonly id: string;
     readonly name: string;
     readonly file: string;
+    readonly holdsLastTurn?: boolean;
   }> = PROTOCOL_V2 ? V2_SCENARIOS : SCENARIOS;
   const defaultScenario = scenarios[0]!;
   const turnsByScenario = new Map<string, ReadonlyArray<ReplayTurn>>();
@@ -383,11 +391,30 @@ function runAgent(): void {
           process.stderr.write(`dev replay agent has no Supaterm MCP server for ${call.name}\n`);
           continue;
         }
+        // Real agents report the tools they call, and a captain's chat is built from those reports.
+        const toolCallId = NodeCrypto.randomUUID();
+        sendUpdate(sessionId, {
+          sessionUpdate: "tool_call",
+          toolCallId,
+          title: `mcp__supaterm__${call.name}`,
+          kind: "other",
+          status: "in_progress",
+          rawInput: call.arguments ?? {},
+        });
         const result = await callSupatermTool(session.mcp, call.name, call.arguments ?? {}).catch(
           (error: unknown) => ({ error: String(error) }),
         );
-        const failed = result as { error?: unknown; result?: { isError?: boolean } } | undefined;
-        if (failed?.error !== undefined || failed?.result?.isError === true) {
+        const answer = result as
+          | { error?: unknown; result?: { isError?: boolean; structuredContent?: unknown } }
+          | undefined;
+        const failed = answer?.error !== undefined || answer?.result?.isError === true;
+        sendUpdate(sessionId, {
+          sessionUpdate: "tool_call_update",
+          toolCallId,
+          status: failed ? "failed" : "completed",
+          rawOutput: answer?.result?.structuredContent ?? answer?.result ?? answer,
+        });
+        if (failed) {
           process.stderr.write(
             `dev replay agent: ${call.name} failed: ${JSON.stringify(result)}\n`,
           );
@@ -531,7 +558,13 @@ function runAgent(): void {
         const session = sessions.get(sessionId);
         if (session === undefined) throw new Error(`Unknown session ${sessionId}`);
         const turns = loadTurns(session.model);
-        const turn = turns[session.promptCount % Math.max(turns.length, 1)];
+        const holdsLastTurn = scenarios.find(({ id }) => id === session.model)?.holdsLastTurn;
+        const turn =
+          turns[
+            holdsLastTurn
+              ? Math.min(session.promptCount, turns.length - 1)
+              : session.promptCount % Math.max(turns.length, 1)
+          ];
         session.promptCount += 1;
         const controller = new AbortController();
         session.cancel = () => controller.abort();

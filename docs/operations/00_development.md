@@ -62,7 +62,9 @@ Each minute and on clean shutdown, the server appends one aggregate to `debug/hi
 
 `vp run dev` registers `Replay (dev)` ([dev-replay-agent.ts](../../apps/server/scripts/dev-replay-agent.ts)), a local ACP agent that streams recorded transcripts without calling a paid model. Add scenarios under `SCENARIOS` pointing at a generic ACP fixture (`registry_transcript.ndjson`) or a file in `apps/server/scripts/dev-replay`.
 
-A `supaterm/mcp_call` request frame (`{ name, arguments }`) makes the agent call that Supaterm tool itself over its MCP session, and `<var:name>` in any frame is filled from the JSON file at `SUPATERM_DEV_REPLAY_VARS`.
+A `supaterm/mcp_call` request frame (`{ name, arguments }`) makes the agent call that Supaterm tool itself over its MCP session and report the call like a real agent, and `<var:name>` in any frame is filled from the JSON file at `SUPATERM_DEV_REPLAY_VARS`.
+
+To see a captain, turn on **Captains** in Settings → Labs, start one with the `Captain` model in **Supervised**, and send anything. It starts five threads, one of which needs an approval and one an answer, then asks a question of its own.
 
 Subagents and background shells only exist on ACP v2. To see them, add another local ACP agent in Settings → Providers with command `node` and arguments `apps/server/scripts/dev-replay-agent.ts --acp-v2` (absolute path), then pick its `Subagents` or `Background shell` model.
 
