@@ -23,6 +23,11 @@ export const PeerLink = Schema.Struct({
   lastError: Schema.NullOr(Schema.String),
   /** The relays its relay addresses go through, when they are not Supaterm's. */
   irohRelayUrls: Schema.optionalKey(IrohRelayUrls),
+  /**
+   * The peer is a computer of this environment's fleet and nobody linked it by hand. It cannot be
+   * unlinked, and its access and addresses come from the fleet.
+   */
+  fleet: Schema.optionalKey(Schema.Literal(true)),
 });
 export type PeerLink = typeof PeerLink.Type;
 
@@ -43,6 +48,8 @@ export type PeerLinkSummary = typeof PeerLinkSummary.Type;
 export const PeerLinkName = Schema.Struct({
   environmentId: EnvironmentId,
   label: Schema.String,
+  /** As on `PeerLink`. Only a client with full access is told of these. */
+  fleet: Schema.optionalKey(Schema.Literal(true)),
 });
 export type PeerLinkName = typeof PeerLinkName.Type;
 

@@ -1530,6 +1530,7 @@ const make = Effect.gen(function* () {
             }
             const offer =
               link.access === "full-access" &&
+              link.fleet !== true &&
               !link.automaticThreadMoves &&
               !records.thread.lineage.sideChat
                 ? { rememberLink: link.linkedAt }

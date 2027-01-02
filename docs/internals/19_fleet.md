@@ -48,7 +48,8 @@ in it has the same authority, and the founder can leave.
   itself otherwise. "Revoke all others" does the same for every member known there.
 - **Nothing else gains fleet access.** Existing links, limited invitations, share links and SSH
   connections stay as they were, and a removal ends only what the fleet granted. A peer link someone
-  made by hand keeps its own limits and is used before the fleet's.
+  made by hand keeps its own limits and is used before the fleet's. A client without full access is
+  not told of the fleet's computers and cannot read their threads through this one.
 - **A lost key is reported, never replaced.** A new key would be a member nobody approved. The
   computer forgets its fleet and joins again, which retires the old enrollment.
 - **Changing membership is for people.** Settings and the CLI can do it. This is a deliberate

@@ -60,15 +60,10 @@ export default Effect.gen(function* () {
       environment_id TEXT PRIMARY KEY,
       enrollment_id TEXT NOT NULL,
       secret_name TEXT NOT NULL,
-      label TEXT NOT NULL,
-      urls_json TEXT NOT NULL,
-      access TEXT NOT NULL,
       linked_at TEXT NOT NULL,
-      automatic_thread_moves INTEGER NOT NULL DEFAULT 0,
       expires_at TEXT NOT NULL,
       last_reached_at TEXT,
-      last_error TEXT,
-      iroh_relay_urls_json TEXT
+      last_error TEXT
     )
   `;
   yield* sql`ALTER TABLE auth_sessions ADD COLUMN fleet_enrollment_id TEXT`;

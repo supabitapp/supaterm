@@ -1944,6 +1944,8 @@ const make = Effect.gen(function* () {
     if (!local) {
       const link = yield* links.get(environmentId);
       if (Option.isNone(link) || link.value.access === "read-only") return false;
+      // Fleets are newer than the claims this looks for, and nobody asked to reach the computer.
+      if (link.value.fleet === true) return true;
       // An older peer has neither the tool nor a way to answer it without renewing the link.
       const peer = yield* links.resolve(environmentId);
       if (peer.capabilities.delegationClaims !== true) return false;

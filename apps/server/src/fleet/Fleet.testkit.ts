@@ -12,6 +12,7 @@ import {
   type FleetProofPurpose,
 } from "@supaterm/contracts/fleet";
 import type { ManagedPolicyDocument } from "@supaterm/contracts/managedPolicy";
+import type { IrohRelayUrls } from "@supaterm/contracts/relay";
 import {
   fleetAppSubject,
   fleetProofBytes,
@@ -29,6 +30,7 @@ import * as Scope from "effect/Scope";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
+import type * as McpServer from "effect/ai/McpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -40,6 +42,8 @@ import * as NodeHttp from "node:http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as AuthHttp from "../auth/http.ts";
+import * as McpOAuth from "../auth/McpOAuth.ts";
+import * as McpOAuthHttp from "../auth/mcpOAuthHttp.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -48,6 +52,11 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerHttp from "../http.ts";
 import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as IrohHelperTestkit from "../iroh/IrohHelper.testkit.ts";
+import * as McpHttpServer from "../mcp/McpHttpServer.ts";
+import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
+import * as McpSessionRegistryTestkit from "../mcp/McpSessionRegistry.testkit.ts";
+import * as PeerHttp from "../peer/http.ts";
+import * as PeerClientPairing from "../peer/PeerClientPairing.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as PairingWords from "../relay/PairingWords.ts";
@@ -61,9 +70,13 @@ import * as FleetSync from "./FleetSync.ts";
 import * as FleetTransport from "./FleetTransport.ts";
 import * as FleetHttp from "./http.ts";
 
+const OWN_RELAYS: IrohRelayUrls = ["https://relay.example/"];
+
 class FleetTestApi extends HttpApi.make("environment")
   .add(EnvironmentHttpApi.groups.metadata)
   .add(EnvironmentHttpApi.groups.auth)
+  .add(EnvironmentHttpApi.groups.mcpOAuth)
+  .add(EnvironmentHttpApi.groups.peerLink)
   .add(EnvironmentHttpApi.groups.fleet) {}
 
 export interface ComputerOptions {
@@ -73,6 +86,21 @@ export interface ComputerOptions {
   /** What the four words open, for a computer that joins with them. */
   readonly words?: () => Promise<string>;
   readonly capabilities?: Partial<ExecutionEnvironmentDescriptor["capabilities"]>;
+  /** What agents of other computers can call on its `/mcp`. */
+  readonly tools?: Layer.Layer<
+    never,
+    never,
+    | McpServer.McpServer
+    | McpServer.McpRequest<"Requires", McpInvocationContext.McpInvocationContext>
+  >;
+  /** More of its HTTP routes, whose handlers get the same auth. */
+  readonly routes?: Layer.Layer<
+    never,
+    never,
+    HttpRouter.HttpRouter | HttpRouter.Request<"Requires", EnvironmentAuth.EnvironmentAuth>
+  >;
+  /** The relay address it tells its fleet, in place of the one its socket listens at. */
+  readonly relay?: string;
 }
 
 /** A computer with its own database, keys, sessions and HTTP socket on 127.0.0.1. */
@@ -84,12 +112,14 @@ export const startComputer = Effect.fn("Fleet.testkit.startComputer")(function* 
   const { words } = options;
   const asleep = yield* Ref.make(false);
   const requests = yield* Ref.make<ReadonlyArray<string>>([]);
+  const socket = NodeHttp.createServer();
   const server = yield* Layer.buildWithScope(
-    NodeHttpServer.layer(() => NodeHttp.createServer(), { port: 0, host: "127.0.0.1" }).pipe(
-      Layer.fresh,
-    ),
+    NodeHttpServer.layer(() => socket, { port: 0, host: "127.0.0.1" }).pipe(Layer.fresh),
     scope,
   );
+  if (options.relay !== undefined) {
+    yield* IrohHelperTestkit.serveTunnel(socket, options.relay, OWN_RELAYS);
+  }
   const { address } = Context.get(server, HttpServer.HttpServer);
   if (address._tag === "UnixPathAddress") return yield* Effect.die("expected a TCP address");
   const url = `http://127.0.0.1:${address.port}`;
@@ -100,6 +130,9 @@ export const startComputer = Effect.fn("Fleet.testkit.startComputer")(function* 
     platform: { os: "linux", arch: "x64" },
     serverVersion: "0.0.0-test",
     orchestrationProtocolVersion: 2,
+    ...(options.relay === undefined
+      ? {}
+      : { relayEndpoint: options.relay, irohRelayUrls: OWN_RELAYS }),
     capabilities: {
       fleetComputers: true,
       fleetApps: true,
@@ -140,7 +173,10 @@ export const startComputer = Effect.fn("Fleet.testkit.startComputer")(function* 
     ),
     Layer.provide(
       Layer.succeed(DirectEndpoints.DirectEndpoints, {
-        resolveAvailable: () => Effect.succeed([{ kind: "lan", httpBaseUrl: url }]),
+        resolveAvailable: () =>
+          Effect.succeed(
+            options.relay === undefined ? [{ kind: "lan" as const, httpBaseUrl: url }] : [],
+          ),
         resolve: () => Effect.succeed([{ kind: "lan", httpBaseUrl: url }]),
       }),
     ),
@@ -182,8 +218,17 @@ export const startComputer = Effect.fn("Fleet.testkit.startComputer")(function* 
     { global: true },
   );
   yield* HttpRouter.serve(
-    HttpApiBuilder.layer(FleetTestApi).pipe(
+    Layer.mergeAll(
+      options.routes ?? Layer.empty,
+      HttpApiBuilder.layer(FleetTestApi),
+      McpHttpServer.layerMcpTransport(options.tools ?? Layer.empty).pipe(
+        Layer.provide(McpSessionRegistryTestkit.layer),
+        Layer.provide(McpOAuth.layerMcpClientAuthenticator),
+      ),
+    ).pipe(
       Layer.provide(FleetHttp.layer),
+      Layer.provide(PeerHttp.layer.pipe(Layer.provide(PeerClientPairing.layerIssuer))),
+      Layer.provide(McpOAuthHttp.layer.pipe(Layer.provide(McpOAuth.layer))),
       Layer.provide(AuthHttp.layer),
       Layer.provide(ServerHttp.layerServerEnvironmentHttpApi),
       Layer.provide(AuthHttp.layerAuthenticatedAuth),

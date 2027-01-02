@@ -62,6 +62,7 @@ const threadViewKey = ({ environmentId, input }: LinkedThreadViewTarget) =>
 const LIST_CHANGES_SETTLE = "1 second";
 
 export const canConfigureAutomaticMoves = (link: PeerLinkSummary) =>
+  link.fleet !== true &&
   link.access === "full-access" &&
   link.status !== "expired" &&
   link.automaticThreadMoves !== undefined;

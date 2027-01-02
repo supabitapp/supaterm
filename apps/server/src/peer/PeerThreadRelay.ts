@@ -8,6 +8,7 @@ import {
   PEER_LINK_THREAD_ITEM_ROUTE,
   PEER_LINK_THREAD_STREAM_ROUTE,
   PeerLinkThreadReadError,
+  type PeerLink,
   type PeerLinkError,
   type PeerLinkSubscribeThreadInput,
   type PeerLinkThreadHistoryInput,
@@ -83,11 +84,13 @@ const unreachable = (label: string, cause?: unknown) =>
 const fromLinkError = (error: PeerLinkError, label: string) =>
   new PeerLinkThreadReadError({
     reason:
-      error.reason === "unknown_link" ||
-      error.reason === "expired" ||
-      error.reason === "incompatible"
-        ? error.reason
-        : "unreachable",
+      error.reason === "pairing_rejected"
+        ? "rejected"
+        : error.reason === "unknown_link" ||
+            error.reason === "expired" ||
+            error.reason === "incompatible"
+          ? error.reason
+          : "unreachable",
     label,
     message: error.message,
     ...(error.reason === "storage" || error.reason === "disabled" ? { serverError: true } : {}),
@@ -133,6 +136,9 @@ const make = Effect.gen(function* () {
   const links = yield* PeerLinks.PeerLinks;
   const httpClient = yield* HttpClient.HttpClient;
 
+  const refused = (link: PeerLink, label: string) =>
+    links.refused(link).pipe(Effect.mapError((error) => fromLinkError(error, label)));
+
   /**
    * Asks the linked environment for `route` of the thread. The response stays open until the
    * scope closes, which is what ends a stream the client stopped listening to.
@@ -141,6 +147,7 @@ const make = Effect.gen(function* () {
     input: PeerLinkThreadInput,
     route: string,
     params: Record<string, string>,
+    renew = true,
   ): Effect.fn.Return<
     {
       readonly label: string;
@@ -190,6 +197,9 @@ const make = Effect.gen(function* () {
         Effect.timeout(timeout),
         Effect.mapError((error) => unreachable(label, error)),
       );
+    if (response.status === 401 && renew && (yield* refused(resolved.link, label))) {
+      return yield* open(input, route, params, false);
+    }
     if (response.status !== 200) {
       // A refusal whose body never arrives is still the refusal its status names.
       const refusal = yield* response.json.pipe(

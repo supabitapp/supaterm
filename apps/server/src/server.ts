@@ -105,6 +105,7 @@ import * as FleetAccess from "./fleet/FleetAccess.ts";
 import * as FleetCommands from "./fleet/FleetCommands.ts";
 import * as FleetHttp from "./fleet/http.ts";
 import * as FleetMembership from "./fleet/FleetMembership.ts";
+import * as FleetPeerAccess from "./fleet/FleetPeerAccess.ts";
 import * as FleetStore from "./fleet/FleetStore.ts";
 import * as FleetSync from "./fleet/FleetSync.ts";
 import * as FleetTransport from "./fleet/FleetTransport.ts";
@@ -670,7 +671,15 @@ const layerFleet = Layer.merge(
   Layer.provide(layerFleetTransport),
   Layer.provide(layerFleetMembership),
 );
+// `PeerLinks.layer` is built once, by whichever of its two sites comes first, so both get this.
+const layerFleetPeers = FleetPeerAccess.layer.pipe(
+  Layer.provide(FleetSync.layer),
+  Layer.provide(FleetStore.layer),
+  Layer.provide(layerFleetTransport),
+  Layer.provide(layerFleetMembership),
+);
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
+  Layer.provide(layerFleetPeers),
   Layer.provide(layerRelayCompanion),
   Layer.provide(ManagedPolicy.layer),
   Layer.provide(
@@ -1055,6 +1064,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provideMerge(PeerMcpClient.layer),
       Layer.provideMerge(
         PeerLinks.layer.pipe(
+          Layer.provide(layerFleetPeers),
           Layer.provide(layerRelayCompanion),
           Layer.provide(ManagedPolicy.layer),
         ),
