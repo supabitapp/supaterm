@@ -15,6 +15,7 @@ import {
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigationState } from "@react-navigation/native";
 import { use, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
@@ -23,6 +24,7 @@ import { deriveProjectGroupLabel } from "@supaterm/client-runtime/state/project-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
+import { fleetAvailableAtom } from "../../state/fleet";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
@@ -119,7 +121,7 @@ function SettingsListContent() {
   const workspace = useWorkspaceTabControls();
   const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
   const overflowRows = useOverflowRows();
-  const indexSections = useSettingsIndexSections();
+  const indexSections = useSettingsIndexSections(query.trim() !== "");
   const sections = filterSettingsSections([{ rows: overflowRows }, ...indexSections], query, m);
 
   return (
@@ -162,8 +164,9 @@ function SettingsListContent() {
   );
 }
 
-function useSettingsIndexSections(): SettingsListSection[] {
+function useSettingsIndexSections(searching: boolean): SettingsListSection[] {
   const gt = useGT();
+  const hasFleet = useAtomValue(fleetAvailableAtom);
   const { savedConnectionsById } = useSavedRemoteConnections();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
@@ -197,6 +200,16 @@ function useSettingsIndexSections(): SettingsListSection[] {
           value: String(Object.keys(savedConnectionsById).length),
           valuePosition: "trailing",
         }),
+        // Fleet opens from Environments, so the list names it only to someone looking for it.
+        ...(searching && hasFleet
+          ? [
+              page(
+                "SettingsFleet",
+                "point.3.connected.trianglepath.dotted",
+                gt({ context: "a group of the user's own computers" })`Fleet`,
+              ),
+            ]
+          : []),
         page("SettingsAccess", "person.2", gt`Sharing & access`, {
           disabled: Object.keys(savedConnectionsById).length === 0,
         }),

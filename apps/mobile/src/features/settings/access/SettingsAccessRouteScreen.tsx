@@ -212,6 +212,11 @@ function EnvironmentAccess({
   }
 
   const { lists } = access;
+  const fleetSessions = new Set(
+    access.snapshot?.clientSessions.flatMap(({ sessionId, fleetEnrollmentId }) =>
+      fleetEnrollmentId === undefined ? [] : [sessionId],
+    ),
+  );
   const revoke = async <A,>(
     id: string,
     failureTitle: string,
@@ -246,7 +251,9 @@ function EnvironmentAccess({
   const confirmRevokeClient = (session: AccessClientSession) =>
     void Dialog.confirm({
       title: gt`Revoke ${{ name: clientSessionName(session) }}?`,
-      message: revokeClientConsequence(messages),
+      message: fleetSessions.has(session.sessionId)
+        ? gt`This ends its access to this computer only. To take it off every computer, use Settings → Environments → Fleet.`
+        : revokeClientConsequence(messages),
       confirmText: gt`Revoke`,
       destructive: true,
       onConfirm: () =>
@@ -346,6 +353,9 @@ function EnvironmentAccess({
                         : undefined
                   }
                   description={[
+                    ...(fleetSessions.has(clientSession.sessionId)
+                      ? [gt({ context: "a group of the user's own computers" })`Fleet`]
+                      : []),
                     ...clientSessionDetails(clientSession, messages),
                     accessScopeCountLabel(clientSession.scopes, messages),
                   ].join(" · ")}

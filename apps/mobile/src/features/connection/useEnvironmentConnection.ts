@@ -4,6 +4,7 @@ import {
   hasSavedBearerRoute,
   hostFreezeNotice,
 } from "@supaterm/client-runtime/connection";
+import { isFleetEntry, turnsOnWhenOpened } from "@supaterm/client-runtime/state/fleet";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -59,6 +60,7 @@ export function useEnvironmentConnection(environment: ConnectedEnvironmentSummar
   const { diagnosis } = useConnectionDiagnosis(environment.environmentId, presentation);
   const unsupported = environment.connectionState === "unsupported";
   const enabled = environment.isEnabled && !unsupported;
+  const inFleet = presentation !== null && isFleetEntry(presentation.entry);
   const failed = enabled && (diagnosis?.isError ?? environment.connectionState === "error");
   return {
     serverConfig,
@@ -70,7 +72,12 @@ export function useEnvironmentConnection(environment: ConnectedEnvironmentSummar
     enabled,
     canRetry: presentation !== null && hasSavedBearerRoute(presentation.entry),
     diagnosis,
-    statusLabel: diagnosis?.isError ? diagnosis.headline : connectionStatusLabel(environment, m),
+    inFleet,
+    statusLabel: diagnosis?.isError
+      ? diagnosis.headline
+      : !unsupported && turnsOnWhenOpened(presentation?.entry)
+        ? m(msg("Ready to turn on"))
+        : connectionStatusLabel(environment, m),
     statusTraceId: failed && !diagnosis ? environment.connectionErrorTraceId : null,
     failed,
     freeze:

@@ -14,6 +14,7 @@ import { SettingsSection } from "./components/SettingsSection";
 import { useEnvironmentActions } from "./environmentActions";
 import { EnvironmentEmptyState } from "./EnvironmentEmptyState";
 import { EnvironmentListRow, useOpenSwipe } from "./EnvironmentListRows";
+import { FleetSection } from "./fleet/FleetSection";
 import { refreshServerUpdates, UpdateAllServersSection } from "./UpdateAllServersSection";
 
 export function SettingsEnvironmentsRouteScreen() {
@@ -102,6 +103,7 @@ export function SettingsEnvironmentsRouteScreen() {
               {others.map(row)}
             </SettingsSection>
           )}
+          <FleetSection />
           <LinkSeveralEnvironmentsAction />
         </ScrollView>
       </SwipeableScrollGateProvider>

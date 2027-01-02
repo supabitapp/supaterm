@@ -64,6 +64,7 @@ export function ConnectionEnvironmentRow(props: {
     serverConfig,
     address: connectionAddress,
     relayPath,
+    inFleet,
     unsupported,
     enabled,
     canRetry,
@@ -155,7 +156,14 @@ export function ConnectionEnvironmentRow(props: {
           accessibilityRole="button"
           accessibilityLabel={toggleLabel}
           accessibilityValue={{
-            text: [address, statusLabel, freeze?.title].filter(Boolean).join(", "),
+            text: [
+              inFleet ? gt({ context: "a group of the user's own computers" })`Fleet` : null,
+              address,
+              statusLabel,
+              freeze?.title,
+            ]
+              .filter(Boolean)
+              .join(", "),
           }}
         >
           <View className="size-6 items-center justify-center">
@@ -240,7 +248,12 @@ export function ConnectionEnvironmentRow(props: {
               numberOfLines={1}
               ellipsizeMode="middle"
             >
-              {address}
+              {[
+                inFleet ? gt({ context: "a group of the user's own computers" })`Fleet` : null,
+                address,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </Text>
           </View>
         ) : null}

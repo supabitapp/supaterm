@@ -206,6 +206,7 @@ vi.mock("../features/threads/useLiveThreadLinkLabels", () => ({
 vi.mock("../state/entities", () => ({
   useEnvironmentPreviewTunnelOff: () => false,
 }));
+vi.mock("../state/fleet", () => ({ turnOnFleetComputer: () => undefined }));
 vi.mock("../state/peerLinks", () => ({
   useLinkedEnvironments: () => new Map(),
   useLinkedThreadLinkNames: () => undefined,

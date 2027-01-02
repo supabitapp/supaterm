@@ -93,6 +93,7 @@ import {
   resolvePendingNewTaskPromptLink,
   takeNewTaskPromptLink,
 } from "./features/prompt-links/newTaskPromptLink";
+import { turnOnLinkedFleetComputer } from "./state/fleet";
 import {
   resolvePendingThreadPromptLink,
   takeThreadPromptLink,
@@ -175,6 +176,7 @@ function getAppStateFromPath(path: string, options: Parameters<typeof getStateFr
     withoutPairingTarget,
     startDevAutoConnect,
     takeScheduledTaskNewLink,
+    turnOnLinkedFleetComputer,
   );
 }
 

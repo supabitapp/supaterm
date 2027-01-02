@@ -97,6 +97,7 @@ import {
 import { parseActiveThreadPath, type HardwareKeyboardCommand } from "./hardwareKeyboardCommands";
 import { threadJumpIndex, threadPickerSource } from "./threadKeyboardShortcuts";
 import { openSettings } from "../settings/settings-navigation";
+import { fleetAvailableAtom } from "../../state/fleet";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { resolveThreadActivityTimestamp } from "@supaterm/client-runtime/state/thread-sort";
@@ -218,6 +219,7 @@ function PaletteContent(
   const hasMcpGatewayEnvironment = searchEnvironmentIds.some((environmentId) =>
     hasMcpGateway({ serverConfig: serverConfigs.get(environmentId) ?? null }),
   );
+  const hasFleet = useAtomValue(fleetAvailableAtom);
   const { startTriage } = useStartTriage();
   const draftEnvironmentId = props.draftEnvironmentId;
   const triageEnvironmentId = pickTriageEnvironment({
@@ -390,6 +392,17 @@ function PaletteContent(
         searchTerms: ["connections", "server", "remote"],
         run: () => openSettings(navigation, "SettingsEnvironments"),
       },
+      ...(hasFleet
+        ? [
+            {
+              key: "fleet",
+              kind: "action" as const,
+              title: gt({ context: "a group of the user's own computers" })`Fleet`,
+              searchTerms: ["pair once", "all computers", "devices", "sign out"],
+              run: () => openSettings(navigation, "SettingsFleet"),
+            },
+          ]
+        : []),
       {
         key: "scheduledTasks",
         kind: "action",
@@ -593,6 +606,7 @@ function PaletteContent(
     activeThreadRef,
     canFork,
     hasMcpGatewayEnvironment,
+    hasFleet,
     sideChat.disabledReason,
     sideChat.openDraft,
     canTriage,

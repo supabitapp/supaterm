@@ -60,6 +60,7 @@ import {
   useConnectionDiagnosis,
 } from "../connection/ConnectionDiagnosisDetails";
 import { environmentStatusText } from "../connection/environmentStatusText";
+import { FleetComputersToTurnOn } from "../connection/FleetComputersToTurnOn";
 import { msg, mSource, T, useGT, Var, useMessages } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
 
@@ -248,6 +249,11 @@ export function NewTaskEnvironmentPickerRouteScreen() {
           ) : (
             renderSection(flow.environments)
           )}
+          <FleetComputersToTurnOn
+            listed={new Set(flow.environments.map(({ environmentId }) => environmentId))}
+            unusable={gt`This project isn't on it`}
+            disabled={flow.switchingToEnvironmentId !== null}
+          />
         </ScrollView>
       </ScreenContent>
     </View>

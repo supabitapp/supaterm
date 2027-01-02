@@ -29,6 +29,13 @@ const SETTINGS_SEARCH_TERMS = {
     msg("Automatic thread moves"),
     msg({ context: "settings search keyword" })`link machine`,
   ],
+  SettingsFleet: [
+    msg("Join a fleet"),
+    msg({ context: "settings search keyword" })`pair once`,
+    msg({ context: "settings search keyword" })`all computers`,
+    msg({ context: "settings search keyword" })`devices`,
+    msg({ context: "settings search keyword" })`sign out`,
+  ],
   SettingsAccess: [
     msg({ context: "settings search keyword" })`pair`,
     msg({ context: "settings search keyword" })`pairing link`,

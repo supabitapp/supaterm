@@ -2,6 +2,7 @@ import { logDiagnostic } from "../lib/diagnosticLog";
 import * as Dialog from "../components/ui/Dialog";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
+import type { PairingFleetOutcome } from "@supaterm/client-runtime/connection";
 import type { EnvironmentId } from "@supaterm/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -44,6 +45,8 @@ export interface PairingOutcome {
   readonly ok: boolean;
   /** Shown beside the pairing form; null when the failure got its own dialog. */
   readonly error: string | null;
+  /** What a fleet invitation did. Absent for a link that pairs one computer. */
+  readonly fleet?: PairingFleetOutcome;
 }
 
 /** Pairs with the environment behind a pairing link and saves it. */
@@ -61,7 +64,8 @@ export async function pairEnvironment(
   logDiagnostic(AsyncResult.isSuccess(result) ? "pairing.connected" : "pairing.failed");
   if (AsyncResult.isSuccess(result)) {
     appAtomRegistry.set(connectionPairingUrlAtom, "");
-    return { ok: true, error: null };
+    const { fleet } = result.value;
+    return { ok: true, error: null, ...(fleet === undefined ? {} : { fleet }) };
   }
   const error = Cause.squash(result.cause);
   const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));

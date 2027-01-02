@@ -1,16 +1,12 @@
 import { logDiagnostic } from "../../lib/diagnosticLog";
-import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import {
   findPairingLink,
   PAIRING_WORDS_FAILURE_MESSAGES,
 } from "@supaterm/client-runtime/pairingWords";
-import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import {
   StackActions,
-  useIsFocused,
   useNavigation,
   useRoute,
   type StaticScreenProps,
@@ -20,24 +16,26 @@ import type { IrohRelayUrls } from "@supaterm/contracts/relay";
 import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
 import { MOBILE_SHAPE } from "../../lib/designTokens";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
-import { Button } from "../../components/ui/Button";
-import { FrostedCutout } from "../../components/ui/FrostedCutout";
 import { ListRowSeparator } from "../../components/ui/ListSection";
 import { RowAction } from "../../components/ui/RowActions";
 import { readPairingAppLink } from "@supaterm/shared/remote";
-import { ENCRYPTED_RELAY_LABEL } from "@supaterm/client-runtime/connection";
+import {
+  ENCRYPTED_RELAY_LABEL,
+  type PairingFleetOutcome,
+} from "@supaterm/client-runtime/connection";
 import { isRelayAddress } from "@supaterm/shared/relay/protocol";
-import { pairingUrlForFields, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
+import { pairingUrlForFields, parsePairingUrl } from "./pairing";
 import { irohClient } from "../../lib/irohClient";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
+import { PairedFleetScreen } from "./PairedFleetScreen";
+import { PairingScanner } from "./PairingScanner";
 import { autoConnectReport, devAutoConnectAttemptAtom, linkedPairingUrl } from "./devAutoConnect";
 import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import { leaveSettingsPage } from "../settings/settings-navigation";
@@ -121,11 +119,8 @@ function PairingForm({
   );
   const connecting = isSubmitting || autoConnect.connecting;
   const pairingConnectionError = submitError ?? autoConnect.error;
-  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
-  const screenFocused = useIsFocused();
-  const scannerLockedRef = useRef(false);
 
-  const [scanComplete, setScanComplete] = useState(false);
+  const [pairedFleet, setPairedFleet] = useState<PairingFleetOutcome | null>(null);
 
   const headerIconColor = useUniwindTheme()["--color-icon"];
 
@@ -169,23 +164,15 @@ function PairingForm({
     clearError();
   };
 
-  const handleScanPress = async () => {
-    if (connecting) return;
-    const permission = await requestCameraPermission();
-    if (permission.granted) {
-      scannerLockedRef.current = false;
-      setScanComplete(false);
-      return;
+  const leave = () => {
+    // Return to whatever opened the sheet. Replacing it with Home would
+    // nest Home inside any sheet still below it.
+    if (!navigation.canGoBack()) {
+      navigation.dispatch(StackActions.replace("Home"));
+    } else {
+      // Added from the Settings list, the new environment shows on Environments.
+      leaveSettingsPage(navigation, workspaceHasColumns(), "SettingsEnvironments");
     }
-    if (permission.canAskAgain) return;
-    Dialog.alert(
-      gt`Camera access needed`,
-      gt`Camera access was denied for this app. Open Settings to enable it.`,
-      [
-        { text: gt`Cancel`, style: "cancel" },
-        { text: gt`Open Settings`, onPress: () => void Linking.openSettings() },
-      ],
-    );
   };
 
   const connectAndClose = async (pairingUrl: string) => {
@@ -199,52 +186,16 @@ function PairingForm({
       const outcome = await onConnectPress(pairingUrl, routeFor);
       if (currentAttemptRef.current !== attempt) return;
       setSubmitError(outcome.error);
+      if (outcome.fleet !== undefined) setPairedFleet(outcome.fleet);
       if (!navigation.isFocused()) return;
       void Haptics.notificationAsync(
         outcome.ok
           ? Haptics.NotificationFeedbackType.Success
           : Haptics.NotificationFeedbackType.Error,
       );
-      if (outcome.ok) {
-        // Return to whatever opened the sheet. Replacing it with Home would
-        // nest Home inside any sheet still below it.
-        if (!navigation.canGoBack()) {
-          navigation.dispatch(StackActions.replace("Home"));
-        } else {
-          // Added from the Settings list, the new environment shows on Environments.
-          leaveSettingsPage(navigation, workspaceHasColumns(), "SettingsEnvironments");
-        }
-      }
+      if (outcome.ok && outcome.fleet === undefined) leave();
     };
     await connect().finally(() => setIsSubmitting(false));
-  };
-
-  const handleQrScan = ({ data }: { readonly data: string }) => {
-    if (scannerLockedRef.current || connecting) {
-      return;
-    }
-
-    scannerLockedRef.current = true;
-
-    try {
-      const pairingUrl = extractPairingUrlFromQrPayload(data);
-      setAddress(pairingAddress(pairingUrl));
-      setEntry("address");
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setScanComplete(true);
-      void connectAndClose(pairingUrl);
-    } catch (error) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Dialog.alert(
-        gt`Invalid QR code`,
-        error instanceof Error
-          ? (errorDisplayMessage(error, m) ?? error.message)
-          : gt`Scanned QR code was not recognized.`,
-      );
-      setTimeout(() => {
-        scannerLockedRef.current = false;
-      }, 600);
-    }
   };
 
   const joinWithWords = async (client: NonNullable<typeof irohClient>, words: string) => {
@@ -289,6 +240,10 @@ function PairingForm({
   const submitFromKeyboard = () => {
     if (!connectDisabled) void handleSubmit();
   };
+
+  if (pairedFleet !== null) {
+    return <PairedFleetScreen outcome={pairedFleet} inSheet={inSheet} onDone={leave} />;
+  }
 
   return (
     <SettingsScreen
@@ -405,13 +360,12 @@ function PairingForm({
           </View>
 
           <View className="gap-2">
-            <PairingScanCard
-              cameraActive={
-                cameraPermission?.granted === true && screenFocused && !scanComplete && !connecting
-              }
-              onScan={handleQrScan}
-              onScanPress={() => {
-                void handleScanPress();
+            <PairingScanner
+              paused={connecting}
+              onScan={(pairingUrl) => {
+                setAddress(pairingAddress(pairingUrl));
+                setEntry("address");
+                void connectAndClose(pairingUrl);
               }}
             />
             {wordsOffered && address.kind === "manual" ? (
@@ -440,63 +394,6 @@ function PairingForm({
         </View>
       </ScrollView>
     </SettingsScreen>
-  );
-}
-
-const SCAN_CARD_HEIGHT = 192;
-const SCAN_RETICLE_SIZE = 150;
-const SCAN_RETICLE_TOP = (SCAN_CARD_HEIGHT - SCAN_RETICLE_SIZE) / 2;
-const SCAN_RETICLE_RADIUS = 28;
-
-function PairingScanCard(props: {
-  readonly cameraActive: boolean;
-  readonly onScan: (result: { readonly data: string }) => void;
-  readonly onScanPress: () => void;
-}) {
-  const gt = useGT();
-  const light = useAppearancePreferences().themeAppearance === "light";
-  if (!props.cameraActive) {
-    return (
-      <Button
-        fullWidth
-        icon="qrcode.viewfinder"
-        label={gt`Scan QR code`}
-        onPress={props.onScanPress}
-      />
-    );
-  }
-
-  return (
-    <View
-      className="items-center justify-center overflow-hidden border-continuous bg-grouped-card"
-      style={{ height: SCAN_CARD_HEIGHT, borderRadius: MOBILE_SHAPE.group.compact }}
-    >
-      <CameraView
-        active
-        barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-        onBarcodeScanned={props.onScan}
-        style={StyleSheet.absoluteFill}
-      />
-      <FrostedCutout
-        cutoutTop={SCAN_RETICLE_TOP}
-        cutoutWidth={SCAN_RETICLE_SIZE}
-        cutoutHeight={SCAN_RETICLE_SIZE}
-        cutoutRadius={SCAN_RETICLE_RADIUS}
-        appearance={light ? "light" : "dark"}
-      />
-      <View
-        pointerEvents="none"
-        className={cn(
-          "border-continuous border-[3px]",
-          light ? "border-black/70" : "border-white/80",
-        )}
-        style={{
-          borderRadius: SCAN_RETICLE_RADIUS,
-          height: SCAN_RETICLE_SIZE,
-          width: SCAN_RETICLE_SIZE,
-        }}
-      />
-    </View>
   );
 }
 

@@ -110,6 +110,7 @@ import {
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
 import { environmentStatusText } from "../connection/environmentStatusText";
+import { FleetComputersToTurnOn } from "../connection/FleetComputersToTurnOn";
 import {
   type AddProjectPaths,
   addProjectPathFor,
@@ -528,6 +529,10 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
           ))}
         </ListSection>
       ) : null}
+      <FleetComputersToTurnOn
+        listed={new Set(environmentOptions.map(({ environmentId }) => environmentId))}
+        unusable={gt`Projects can't be added there`}
+      />
 
       {selectedEnvironment ? (
         <>

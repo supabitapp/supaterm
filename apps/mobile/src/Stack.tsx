@@ -128,6 +128,9 @@ import {
   SettingsSourceControlHostRouteScreen,
   SettingsSourceControlProviderRouteScreen,
 } from "./features/settings/SettingsSourceControlDetailRouteScreens";
+import { SettingsFleetAddComputerRouteScreen } from "./features/settings/fleet/SettingsFleetAddComputerRouteScreen";
+import { SettingsFleetJoinRouteScreen } from "./features/settings/fleet/SettingsFleetJoinRouteScreen";
+import { SettingsFleetRouteScreen } from "./features/settings/fleet/SettingsFleetRouteScreen";
 import { SettingsEnvironmentsRouteScreen } from "./features/settings/SettingsEnvironmentsRouteScreen";
 import { SettingsConnectionRouteScreen } from "./features/settings/SettingsConnectionRouteScreen";
 import {
@@ -209,6 +212,9 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsNotifications: msg("Notifications"),
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
+  SettingsFleet: msg({ context: "a group of the user's own computers" })`Fleet`,
+  SettingsFleetAddComputer: msg("Add computer"),
+  SettingsFleetJoin: msg("Join a fleet"),
   SettingsAccess: msg("Sharing & access"),
   SettingsAccessPermissions: msg("Your permissions"),
   SettingsPairingLink: msg("New pairing link"),
@@ -315,6 +321,19 @@ const SETTINGS_SCREENS = {
   SettingsEnvironmentDetail: createNativeStackScreen({
     screen: SettingsEnvironmentDetailRouteScreen,
     linking: "settings/environments/:environmentId",
+    options: settingsPage(),
+  }),
+  SettingsFleet: createNativeStackScreen({
+    screen: SettingsFleetRouteScreen,
+    linking: "settings/fleet",
+    options: settingsPage(),
+  }),
+  SettingsFleetAddComputer: createNativeStackScreen({
+    screen: SettingsFleetAddComputerRouteScreen,
+    options: settingsPage(),
+  }),
+  SettingsFleetJoin: createNativeStackScreen({
+    screen: SettingsFleetJoinRouteScreen,
     options: settingsPage(),
   }),
   SettingsAccess: createNativeStackScreen({
