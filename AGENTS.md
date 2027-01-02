@@ -85,6 +85,7 @@ Read the matching doc before changing code in that area.
 - Auth, MCP, assets, security: [04_environment-auth.md](docs/internals/04_environment-auth.md), [SECURITY.md](SECURITY.md)
 - Remote routes, peer links, previews: [05_remote.md](docs/internals/05_remote.md)
 - Encrypted Relay: [06_encrypted-relay.md](docs/internals/06_encrypted-relay.md)
+- Fleet membership & access: [19_fleet.md](docs/internals/19_fleet.md)
 - Server updates & crash recovery: [07_server-updates.md](docs/internals/07_server-updates.md)
 - Client connection & sync runtime: [09_connection-runtime.md](docs/internals/09_connection-runtime.md)
 - Web UI primitives, styles & React Compiler: [10_web-ui.md](docs/internals/10_web-ui.md)

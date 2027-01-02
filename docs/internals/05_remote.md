@@ -25,7 +25,9 @@ A [peer link](../../apps/server/src/peer/PeerLinks.ts) lets one environment's ag
 by signing in to the target's `/mcp` as an ordinary OAuth client (`supaterm-peer-link`). The
 receiving side lists, renews and revokes it like any other session.
 
-- **No setting gates links.** The pairing code minted on the receiving environment is its consent and
+- **A [fleet](./19_fleet.md) links its computers without a code.** The grant is obtained on first use
+  and ends with the membership behind it. The rest of this section applies to it too.
+- **No setting gates other links.** The pairing code minted on the receiving environment is its consent and
   carries the access the link gets. Only a session that may create pairing links there can mint one.
 - **Mode ceilings only narrow.** Calls carry the agent's modes in `Supaterm-Mode-Limit`, which the
   receiving `/mcp` intersects with the link's approved access.
