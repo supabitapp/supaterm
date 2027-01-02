@@ -299,6 +299,8 @@ const make = Effect.fn("ServerEnvironment.make")(function* <R>(
       phoneAlertHold: true,
       peerLinks: true,
       peerLinkChanges: true,
+      fleetComputers: true,
+      fleetApps: true,
       threadHandoffBlocked: true,
       threadGroups: true,
       workflows: true,
