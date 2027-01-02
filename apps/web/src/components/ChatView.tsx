@@ -1138,6 +1138,7 @@ function ChatViewContent(props: ChatViewProps) {
   const composerExpandedHeightRef = useRef(0);
   const composerRestingRef = useRef(false);
   const [scrollToEndClearance, setScrollToEndClearance] = useState(0);
+  const [sideChatsHeight, setSideChatsHeight] = useState(0);
   const [timelineOverflows, setTimelineOverflows] = useState(false);
   const fanoutSelectionsAtom = draftFanoutSelectionsAtom(routeThreadKey);
   const { sendInFlight: sendInFlightRef, checkingDestination: checkingDestinationRef } =
@@ -2785,6 +2786,8 @@ function ChatViewContent(props: ChatViewProps) {
     shortcuts: timelineFollowShortcuts,
     showScrollToBottom,
     timelineLiveFollowEnabled,
+    userScrolledAway,
+    onConversationTap,
     isTimelineAtLogicalEndStable,
     onComposerPageScrollKeyDownStable,
     onComposerPageScrollKeyUpStable,
@@ -3034,6 +3037,10 @@ function ChatViewContent(props: ChatViewProps) {
           })
         : nextHeight;
     setScrollToEndClearance(clearance);
+    setSideChatsHeight(
+      composerOverlayElement?.querySelector<HTMLElement>('[data-composer-side-chats="true"]')
+        ?.offsetHeight ?? 0,
+    );
   };
   const publishComposerOverlayHeightStable = useStableCallback(publishComposerOverlayHeight);
   // The composer reports its resting flag from a layout effect, which runs
@@ -3203,6 +3210,7 @@ function ChatViewContent(props: ChatViewProps) {
     attentionNow,
     workNow,
     childInputNow,
+    childThreadInputs,
     goalNow,
     handleSwitchCheckoutToThreadStable,
     isRestoringThreadBranch,
@@ -4136,6 +4144,13 @@ function ChatViewContent(props: ChatViewProps) {
         .some((entry) => entry.scope === routeThreadKey && entry.status !== "delivered") ||
       backgroundWorkHoldsCompletion(pendingBackgroundTasks),
   );
+  const reading =
+    isMobileViewport &&
+    userScrolledAway &&
+    showScrollToBottom &&
+    (activeCaptain === null
+      ? childThreadInputs.length === 0
+      : !activeCaptainCounts.asks && activeCaptainCounts.needsYou === 0);
   const scrollToEndSummary =
     [
       childInputNow?.waitingLabel ?? null,
@@ -4581,6 +4596,7 @@ function ChatViewContent(props: ChatViewProps) {
                 if (!event.isPrimary || event.button !== 0) return;
                 lockSelectionDuringTimelineDrag(composerOverlayElement, ownerWindow);
               }}
+              onClick={isMobileViewport ? onConversationTap : undefined}
               className="relative flex min-h-0 flex-1 flex-col bg-background"
             >
               <ChatBannerLane
@@ -4755,6 +4771,7 @@ function ChatViewContent(props: ChatViewProps) {
                 key={routeThreadKey}
                 show={showScrollToBottom}
                 bottom={scrollToEndClearance + 4}
+                loweredBy={reading ? sideChatsHeight : 0}
                 summary={scrollToEndSummary}
                 composerOverlay={composerOverlayElement}
                 onScrollToEnd={() => {
@@ -4788,12 +4805,12 @@ function ChatViewContent(props: ChatViewProps) {
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
                 <div
                   data-chat-composer-stack="true"
-                  className="pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
+                  className="relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
                 >
                   <div
                     ref={draftHeroComposerAnchorRef}
                     className={cn(
-                      "relative z-10",
+                      "relative z-10 *:pointer-events-auto",
                       // Only while the transition runs: the name stops the glass inside from blurring.
                       forceExpandedMobileComposer &&
                         "in-data-[mobile-composer-route-transition=true]:[view-transition-name:supaterm-mobile-composer]",
@@ -4813,7 +4830,16 @@ function ChatViewContent(props: ChatViewProps) {
                       />
                     )}
                     {isServerThread && !isSideChat && activeThreadRef ? (
-                      <ThreadSideChatsRow threadRef={activeThreadRef} />
+                      <div
+                        data-composer-side-chats="true"
+                        inert={reading}
+                        className={cn(
+                          "flow-root transition-opacity duration-200 ease-drawer motion-reduce:transition-none",
+                          reading && "opacity-0",
+                        )}
+                      >
+                        <ThreadSideChatsRow threadRef={activeThreadRef} />
+                      </div>
                     ) : null}
                     <ComposerSurface.Shell bottomStrip={showComposerModelStrip}>
                       <ComposerSurface.Host

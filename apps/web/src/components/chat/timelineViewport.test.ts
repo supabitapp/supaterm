@@ -26,12 +26,22 @@ describe("nextListOpening", () => {
 });
 
 describe("transitionTimelineFollow", () => {
-  const releasedAtEnd: TimelineFollow = { mode: "released", atEnd: true };
-  const releasedAway: TimelineFollow = { mode: "released", atEnd: false };
+  const releasedAtEnd: TimelineFollow = { mode: "released", atEnd: true, userScrolled: true };
+  const releasedAway: TimelineFollow = { mode: "released", atEnd: false, userScrolled: true };
 
   it("releases on navigation and stays released", () => {
-    expect(transitionTimelineFollow(FOLLOWING, { type: "navigated" })).toEqual(releasedAtEnd);
-    expect(transitionTimelineFollow(releasedAway, { type: "navigated" })).toBe(releasedAway);
+    const navigated = { type: "navigated", by: { source: "touch" } } as const;
+    expect(transitionTimelineFollow(FOLLOWING, navigated)).toEqual(releasedAtEnd);
+    expect(transitionTimelineFollow(releasedAway, navigated)).toBe(releasedAway);
+  });
+
+  it("drops the reader's scroll on a tap or a command, not on the press that starts a swipe", () => {
+    const settled = { ...releasedAway, userScrolled: false };
+    expect(transitionTimelineFollow(releasedAway, { type: "tapped" })).toEqual(settled);
+    const command = { type: "navigated", by: { source: "command", releasesFollow: true } } as const;
+    expect(transitionTimelineFollow(releasedAway, command)).toEqual(settled);
+    const press = { type: "navigated", by: { source: "pointer", onScrollbar: false } } as const;
+    expect(transitionTimelineFollow(releasedAway, press)).toBe(releasedAway);
   });
 
   it("ignores the end band flicker while following", () => {

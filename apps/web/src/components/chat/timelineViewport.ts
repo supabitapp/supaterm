@@ -321,17 +321,17 @@ export function navigationReleasesFollow(
 }
 
 /**
- * Whether the timeline keeps the live end in view. An anchored new turn is
- * following with an anchor present (the anchor lives with the thread's
- * timeline state). `atEnd` only matters once released: while following, the
- * list is at its end by definition.
+ * Whether the timeline keeps the live end in view. An anchored new turn is following with an anchor
+ * present (it lives with the thread's timeline state). `atEnd` only matters once released.
+ * `userScrolled` tells the reader's own scroll from a position that was restored or jumped to.
  */
 export type TimelineFollow =
   | { readonly mode: "following" }
-  | { readonly mode: "released"; readonly atEnd: boolean };
+  | { readonly mode: "released"; readonly atEnd: boolean; readonly userScrolled: boolean };
 
 export type TimelineFollowEvent =
-  | { readonly type: "navigated" }
+  | { readonly type: "navigated"; readonly by: TimelineNavigation }
+  | { readonly type: "tapped" }
   | { readonly type: "followEnd" }
   | { readonly type: "reachedEnd" }
   | { readonly type: "leftEnd" };
@@ -339,7 +339,7 @@ export type TimelineFollowEvent =
 export const FOLLOWING: TimelineFollow = { mode: "following" };
 
 export function initialTimelineFollow(followEnd: boolean): TimelineFollow {
-  return followEnd ? FOLLOWING : { mode: "released", atEnd: false };
+  return followEnd ? FOLLOWING : { mode: "released", atEnd: false, userScrolled: false };
 }
 
 export function transitionTimelineFollow(
@@ -347,8 +347,20 @@ export function transitionTimelineFollow(
   event: TimelineFollowEvent,
 ): TimelineFollow {
   switch (event.type) {
-    case "navigated":
-      return state.mode === "released" ? state : { mode: "released", atEnd: true };
+    case "navigated": {
+      const wasScrolled = state.mode === "released" && state.userScrolled;
+      // A press starts both a tap and a swipe, so it settles nothing yet.
+      const userScrolled =
+        event.by.source === "pointer" && !event.by.onScrollbar
+          ? wasScrolled
+          : event.by.source !== "command";
+      if (state.mode === "following") return { mode: "released", atEnd: true, userScrolled };
+      return userScrolled === wasScrolled ? state : { ...state, userScrolled };
+    }
+    case "tapped":
+      return state.mode === "released" && state.userScrolled
+        ? { ...state, userScrolled: false }
+        : state;
     case "followEnd":
       return FOLLOWING;
     case "reachedEnd":
@@ -358,6 +370,6 @@ export function transitionTimelineFollow(
     case "leftEnd":
       // While following, the list leaves the end band for a frame on every
       // streamed chunk before the follow scroll catches up.
-      return state.mode === "released" && state.atEnd ? { mode: "released", atEnd: false } : state;
+      return state.mode === "released" && state.atEnd ? { ...state, atEnd: false } : state;
   }
 }

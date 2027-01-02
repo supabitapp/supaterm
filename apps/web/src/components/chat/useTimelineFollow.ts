@@ -274,6 +274,10 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     followStore.subscribe,
     () => followStore.read(visit).mode === "following",
   );
+  const userScrolledAway = useSyncExternalStore(followStore.subscribe, () => {
+    const follow = followStore.read(visit);
+    return follow.mode === "released" && follow.userScrolled;
+  });
   const readFollow = () => followStore.read(visit);
   // Async settles outlive their render; this reads the visit shown now.
   const readCurrentFollow = useStableCallback(readFollow);
@@ -304,8 +308,8 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   const anchorPending =
     timelineAnchorMessageId !== null && laidOutAnchor !== timelineAnchorMessageId;
   const viewportRef = useRef<TimelineViewport | null>(null);
-  const releaseFollowForNavigation = () => {
-    const { before } = followStore.dispatch(visit, { type: "navigated" });
+  const releaseFollowForNavigation = (navigation: TimelineNavigation) => {
+    const { before } = followStore.dispatch(visit, { type: "navigated", by: navigation });
     if (before.mode === "following") viewportRef.current?.followReleased();
     const scroll = visitScroll();
     stopAnchorPositioning(scroll);
@@ -496,7 +500,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     if (navigation.source === "key") {
       visitScroll().intent = navigation.direction === "down" ? "toward-end" : "away-from-end";
     }
-    if (releases) releaseFollowForNavigation();
+    if (releases) releaseFollowForNavigation(navigation);
     if (navigation.source === "key" && navigation.key !== " ") {
       if (navigation.direction === "up") {
         if (releases) composer?.collapseForTimelineScrollKey(navigation.key);
@@ -715,6 +719,8 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     shortcuts,
     showScrollToBottom,
     timelineLiveFollowEnabled,
+    userScrolledAway,
+    onConversationTap: () => void followStore.dispatch(visit, { type: "tapped" }),
     isTimelineAtLogicalEndStable,
     onComposerPageScrollKeyDownStable,
     onComposerPageScrollKeyUpStable,
