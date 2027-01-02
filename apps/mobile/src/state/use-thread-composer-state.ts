@@ -1018,7 +1018,11 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
       return;
     }
     selectThreadModel(
-      { environmentId: selectedThreadShell.environmentId, threadId: selectedThreadShell.id },
+      {
+        environmentId: selectedThreadShell.environmentId,
+        threadId: selectedThreadShell.id,
+        draftKey: activeComposerDraftKey(selectedThreadShell),
+      },
       value,
       resolve,
     );

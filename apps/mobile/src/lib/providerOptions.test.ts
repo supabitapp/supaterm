@@ -4,6 +4,7 @@ import type { ModelCapabilities } from "@supaterm/contracts/model";
 
 import {
   applyProviderOptionSelection,
+  quickEffortOptions,
   resolveReasoningControls,
   resolveProviderOptionDescriptors,
 } from "./providerOptions";
@@ -34,6 +35,24 @@ const CODEX_CAPABILITIES = {
 } as const satisfies ModelCapabilities;
 
 describe("mobile provider options", () => {
+  it("only offers quick effort for independent choices and leaves prompt and toggle controls on the sheet", () => {
+    const effort = {
+      ...CODEX_CAPABILITIES.optionDescriptors[0],
+      promptInjectedValues: ["ultrathink"],
+      options: [
+        ...CODEX_CAPABILITIES.optionDescriptors[0].options,
+        { id: "ultrathink", label: "Ultrathink" },
+      ],
+    };
+    expect(quickEffortOptions([effort], "")?.choices).toEqual(
+      CODEX_CAPABILITIES.optionDescriptors[0].options,
+    );
+    expect(quickEffortOptions([effort], "Ultrathink: review this")).toBeNull();
+    expect(
+      quickEffortOptions([effort, { id: "ultracode", type: "boolean", label: "Ultracode" }], ""),
+    ).toBeNull();
+  });
+
   it.each(["reasoningEffort", "effort", "reasoning", "variant", "thinking"])(
     "finds the %s reasoning option without selecting other model settings",
     (id) => {

@@ -79,6 +79,11 @@ function createPasteQueue() {
         update();
       };
     },
+    /** For text written elsewhere: the native editor must have it before a send reads it back. */
+    sendAfterCommit: () => {
+      held = {};
+      update();
+    },
     imagesPending: (delta: number) => {
       // iOS reports providers before it has URLs. A failed provider finishes without a URL.
       pendingImages += delta;

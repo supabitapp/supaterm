@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import { useCallback, useRef, useState } from "react";
 import {
   Platform,
@@ -11,6 +11,7 @@ import {
   type PressableProps,
   type StyleProp,
   type ViewStyle,
+  type ViewInstance,
 } from "react-native";
 
 import { cn } from "../lib/cn";
@@ -22,7 +23,11 @@ const COMPOSER_TOOLBAR_GAP = 8;
 const COMPOSER_TOOLBAR_FADE_WIDTH = 18;
 const COMPOSER_TOOLBAR_SCROLL_EPSILON = 4;
 
-export function ComposerInlineControl(props: {
+export function ComposerInlineControl({
+  ref,
+  ...props
+}: {
+  readonly ref?: Ref<ViewInstance>;
   readonly accessibilityHint?: string;
   readonly accessibilityLabel?: string;
   readonly compact?: boolean;
@@ -44,6 +49,7 @@ export function ComposerInlineControl(props: {
   const iconSlot = Platform.OS === "android" ? 14 * scale : 16;
   return (
     <Pressable
+      ref={ref}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityHint={props.accessibilityHint}
       accessibilityRole={props.static ? "text" : "button"}

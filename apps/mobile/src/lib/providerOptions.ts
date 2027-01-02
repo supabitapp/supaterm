@@ -1,4 +1,5 @@
 import {
+  getPromptControlledTraits,
   isReasoningControl,
   isReasoningSelect,
   replaceDescriptorCurrentValue,
@@ -42,6 +43,18 @@ export function resolveReasoningControls(descriptors: ReadonlyArray<ProviderOpti
   );
   const descriptor = select ?? switches.find(isReasoningControl);
   return descriptor ? { descriptor, switches } : null;
+}
+
+export function quickEffortOptions(
+  descriptors: readonly ProviderOptionDescriptor[],
+  prompt: string,
+) {
+  const controls = resolveReasoningControls(descriptors);
+  if (!controls || controls.switches.length || controls.descriptor.type !== "select") return null;
+  if (getPromptControlledTraits(descriptors, prompt).ultrathinkPromptControlled) return null;
+  const choices = selectableProviderOptionChoices(controls.descriptor);
+  if (choices.length > 8 || choices.some((choice) => choice.description)) return null;
+  return { descriptor: controls.descriptor, choices };
 }
 
 /** Spells out the Fast off the picker shows, or a provider such as Cursor applies its own default. */

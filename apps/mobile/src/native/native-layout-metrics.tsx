@@ -102,3 +102,9 @@ export function useDuoBottomBarInset() {
   const inset = metrics?.bottomBarInset;
   return isDuoDevice(deviceType) && inset !== undefined && inset > 0 ? inset : undefined;
 }
+
+/** The same line for an overlay drawn over the whole window, outside any column. */
+export function useDuoWindowBarInset() {
+  const inset = useNativeLayoutMetrics()?.bottomBarInset;
+  return isDuoDevice(useDeviceType()) && inset !== undefined && inset > 0 ? inset : undefined;
+}

@@ -1,7 +1,10 @@
 import { requestThreadMessageJump } from "@supaterm/client-runtime/thread-message-jump";
+import { missesTranscript } from "@supaterm/client-runtime/voice-input";
+import { assistantCitationCommentChanged } from "@supaterm/shared/assistantCitations";
 import {
   StackActions,
   useNavigation,
+  usePreventRemove,
   useRoute,
   type StaticScreenProps,
 } from "@react-navigation/native";
@@ -9,25 +12,28 @@ import * as Haptics from "expo-haptics";
 import { useGT, useMessages } from "gt-react-native";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View, type TextInputInstance } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
-import { ComposerSurface, useCompactComposerMetrics } from "../../components/ComposerSurface";
-import { ComposerActionButton } from "../../components/ComposerToolbar";
+import { ComposerActionButton, ComposerInlineControl } from "../../components/ComposerToolbar";
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { IconButton } from "../../components/ui/IconButton";
 import { linkedThreadStep } from "../../lib/android-workspace-navigation";
 import { scopedThreadKey } from "../../lib/scopedEntities";
+import { useDuoWindowBarInset } from "../../native/native-layout-metrics";
 import { SheetCloseButton } from "../../components/ui/SheetHeader";
 import type { AnnotationRejection } from "../../state/annotationDrafts";
+import { requestDraftSend, useCanSendDraft } from "../../state/composerDraftSend";
 import {
   ComposerDictationButton,
   ComposerDictationError,
-  ComposerDictationLevelPill,
-  DictationLevels,
+  ComposerDictationSession,
+  ComposerDictationToolbar,
+  composerDictationToolbarHeight,
+  useDictationAccessibilityFocus,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
@@ -35,6 +41,14 @@ import { saveAssistantAnnotation, type AssistantAnnotation } from "./annotateAss
 import { viewedCitation } from "./viewedCitation";
 
 type AssistantAnnotationOverlayProps = StaticScreenProps<AssistantAnnotation>;
+
+type SaveIntent = "save" | "send" | "source";
+
+/** With the resting inset, ends the card no higher than the thread's own composer, so it covers it. */
+const KEYBOARD_GAP = 6;
+
+/** Longer than the field takes to show a transcript; a real edit that looks stale is rare this soon. */
+const TRANSCRIPT_LANDING_MS = 1000;
 
 export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProps) {
   const gt = useGT();
@@ -55,13 +69,35 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
     setRejection(null);
   };
   const ownerKey = useRoute().key;
+  const inputRef = useRef<TextInputInstance>(null);
+  const intentAfterDictation = useRef<SaveIntent | null>(null);
+  const landed = useRef<{
+    readonly before: string;
+    readonly after: string;
+    readonly until: number;
+    readonly missed: boolean;
+  } | null>(null);
   const voice = useVoiceInputController({
     ownerKey,
     label: gt({ context: "noun, dialog title" })`Annotation`,
     readDraftMessage: () => commentRef.current,
     selection,
-    onChangeDraftMessage: changeComment,
+    // Typing while recording is kept: the transcript joins whatever the comment says by then.
+    readResetGeneration: () => 0,
+    onChangeDraftMessage: (after) => {
+      landed.current = {
+        before: commentRef.current,
+        after,
+        until: Date.now() + TRANSCRIPT_LANDING_MS,
+        missed: false,
+      };
+      changeComment(after);
+    },
     onChangeSelection: setSelection,
+    onSubmit: () => {
+      if (intentAfterDictation.current) submit(intentAfterDictation.current);
+    },
+    onReviewTranscript: () => inputRef.current?.focus(),
   });
   const presentation = resolveVoiceComposerPresentation(
     voice.state,
@@ -71,7 +107,15 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
   const discard = voice.discard;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a dismissed sheet must not keep recording into a comment that no longer exists
   useEffect(() => discard, [discard]);
-  const coversDraft = voice.levelDisplay === "inline";
+  const dictating = presentation.statusKind === "active";
+  const {
+    startRef: dictationStartRef,
+    finishRef: dictationFinishRef,
+    focusStart,
+    focusFinish,
+  } = useDictationAccessibilityFocus();
+  const canSend = useCanSendDraft(annotation.draftKey);
+  const changed = assistantCitationCommentChanged(comment, annotation.citation.comment);
 
   const closed = useRef(false);
   const close = () => {
@@ -79,126 +123,81 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
     closed.current = true;
     navigation.goBack();
   };
-  const submit = (showSource: boolean) => {
-    if (voice.blocksSubmission || closed.current) return;
-    const next =
-      showSource && commentRef.current === (annotation.citation.comment ?? "")
+  const cancel = () => {
+    if (!closed.current) navigation.goBack();
+  };
+  // Also holds back navigation from elsewhere, such as a tapped notification, until it is answered.
+  usePreventRemove(changed, ({ data }) => {
+    if (closed.current) {
+      navigation.dispatch(data.action);
+      return;
+    }
+    // A transcript that lands during the question waits for the answer.
+    intentAfterDictation.current = null;
+    Dialog.alert(gt`Discard your comment?`, undefined, [
+      { text: gt`Keep editing`, style: "cancel" },
+      {
+        text: gt`Discard`,
+        style: "destructive",
+        onPress: () => {
+          if (closed.current) return;
+          closed.current = true;
+          navigation.dispatch(data.action);
+        },
+      },
+    ]);
+  });
+  const submit = (intent: SaveIntent) => {
+    if (closed.current) return;
+    if (voice.blocksSubmission) {
+      if (voice.state.phase !== "recording") return;
+      intentAfterDictation.current = intent;
+      voice.stopAndSubmit();
+      return;
+    }
+    const rejected =
+      intent === "source" && !changed
         ? null
         : saveAssistantAnnotation(annotation, commentRef.current, messages, locale);
-    if (next === null) {
-      if (annotation.kind === "add") void Haptics.selectionAsync();
-      if (showSource) {
-        const { environmentId, threadId, messageId } = viewedCitation(
-          annotation.citation,
-          annotation.kind === "edit" ? annotation.threadRef : null,
-        );
-        const target = { environmentId, threadId };
-        requestThreadMessageJump(scopedThreadKey(environmentId, threadId), messageId);
-        const state = navigation.getState();
-        if (!state || linkedThreadStep(state, target) === "push") {
-          closed.current = true;
-          navigation.dispatch(StackActions.replace("Thread", target));
-          return;
-        }
-      }
-      close();
+    if (rejected?.retryable) {
+      setRejection(rejected);
       return;
     }
-    if (next.retryable) {
-      setRejection(next);
+    if (rejected) {
+      close();
+      Dialog.alert(rejected.title, rejected.message);
       return;
+    }
+    if (annotation.kind === "add") void Haptics.selectionAsync();
+    if (intent === "source") {
+      const { environmentId, threadId, messageId } = viewedCitation(
+        annotation.citation,
+        annotation.kind === "edit" ? annotation.threadRef : null,
+      );
+      const target = { environmentId, threadId };
+      requestThreadMessageJump(scopedThreadKey(environmentId, threadId), messageId);
+      const state = navigation.getState();
+      if (!state || linkedThreadStep(state, target) === "push") {
+        closed.current = true;
+        navigation.dispatch(StackActions.replace("Thread", target));
+        return;
+      }
     }
     close();
-    Dialog.alert(next.title, next.message);
+    if (intent === "send") requestDraftSend(annotation.draftKey);
+  };
+  // As on desktop, leaving by tapping elsewhere keeps what was written; only Cancel drops it.
+  const dismiss = () => {
+    if (dictating || changed) submit("save");
+    else close();
   };
 
-  const metrics = useCompactComposerMetrics();
+  const saveLabel = gt({ context: "verb, saves the comment" })`Save`;
+  const sendLabel = gt({
+    context: "verb, saves the citation comment and sends the message",
+  })`Send`;
   const insets = useSafeAreaInsets();
-  const controlSize = metrics.large ? "large" : "regular";
-  const confirmLabel =
-    annotation.kind === "add"
-      ? gt({ context: "verb, confirm button" })`Add`
-      : gt({ context: "verb, confirm button" })`Save`;
-
-  const composer = (
-    <View className="min-h-0 shrink">
-      {voice.levelDisplay === "floating" ? (
-        <View pointerEvents="none" className="absolute inset-x-0 bottom-full z-10 pb-1">
-          <ComposerDictationLevelPill audioLevels={voice.audioLevels} />
-        </View>
-      ) : null}
-      <ComposerSurface
-        style={{
-          flexShrink: 1,
-          borderRadius: metrics.radius,
-          overflow: "hidden",
-          paddingVertical: metrics.inset,
-        }}
-      >
-        <ComposerDictationError
-          error={voice.state.phase === "error" ? voice.state.error : null}
-          code={voice.state.errorCode}
-          onRetry={voice.retry}
-          onDismiss={voice.cancel}
-        />
-        {rejection ? (
-          <Text accessibilityRole="alert" className="px-4 pt-2 text-sm text-danger-foreground">
-            {rejection.message}
-          </Text>
-        ) : null}
-        <View className="min-h-0 shrink flex-row items-end">
-          <View className="min-h-0 min-w-0 flex-1">
-            <TextInput
-              accessibilityElementsHidden={coversDraft}
-              importantForAccessibility={coversDraft ? "no-hide-descendants" : "auto"}
-              style={{ opacity: coversDraft ? 0 : 1 }}
-              autoFocus
-              multiline
-              scrollEnabled
-              accessibilityLabel={gt({ context: "noun, field label" })`Comment`}
-              placeholder={gt`Add an optional comment`}
-              placeholderTextColorClassName="accent-foreground-muted"
-              textAlignVertical="top"
-              value={comment}
-              onChangeText={changeComment}
-              selection={selection}
-              onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
-              readOnly={voice.freezesEditor}
-              className="max-h-40 min-h-11 min-w-0 shrink px-4 py-2.5 font-sans text-base text-foreground"
-            />
-            {coversDraft ? (
-              <View pointerEvents="none" className="absolute inset-0 flex-row items-center px-4">
-                <DictationLevels audioLevels={voice.audioLevels} height={24} />
-              </View>
-            ) : null}
-          </View>
-          <View className="shrink-0 flex-row items-center">
-            <ComposerDictationButton
-              statusLabel={presentation.statusLabel}
-              onStop={voice.stop}
-              size={controlSize}
-              state={voice.state}
-              isAvailable={voice.isAvailable}
-              onStart={voice.start}
-              onCancel={voice.cancel}
-            />
-            <ComposerActionButton
-              size={controlSize}
-              accessibilityLabel={confirmLabel}
-              icon={annotation.kind === "add" ? "arrow.up" : "checkmark"}
-              variant="primary"
-              disabled={voice.blocksSubmission}
-              onPress={() => submit(false)}
-            />
-          </View>
-        </View>
-      </ComposerSurface>
-    </View>
-  );
-  const title =
-    annotation.kind === "add"
-      ? gt({ context: "verb, quotes selected code into the prompt" })`Quote`
-      : gt({ context: "noun, dialog title" })`Annotation`;
+  const restingInset = useDuoWindowBarInset() ?? Math.max(insets.bottom, 12);
 
   return (
     <View className="flex-1">
@@ -206,45 +205,133 @@ export function AssistantAnnotationOverlay(props: AssistantAnnotationOverlayProp
         accessible={false}
         importantForAccessibility="no"
         className="absolute inset-0 bg-backdrop"
-        onPress={close}
+        onPress={dismiss}
       />
       <KeyboardAvoidingView
         behavior="padding"
         className="flex-1 justify-end"
+        keyboardVerticalOffset={KEYBOARD_GAP - restingInset}
         pointerEvents="box-none"
         style={{ paddingTop: insets.top + 12 }}
       >
         <View
           className="max-h-full w-full max-w-[640px] self-center px-3"
-          style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+          pointerEvents="box-none"
+          style={{ paddingBottom: restingInset }}
         >
           <View
             accessibilityViewIsModal
-            className="min-h-0 shrink gap-3 rounded-[28px] bg-card p-3"
+            className="min-h-0 shrink overflow-hidden rounded-[28px] bg-sheet-solid p-2"
           >
-            <View className="flex-row items-center gap-2 pl-2">
-              <Text
-                accessibilityRole="header"
-                className="min-w-0 flex-1 text-sm font-supaterm-bold text-foreground"
-              >
-                {title}
-              </Text>
+            <View className="min-h-0 shrink flex-row items-start pl-3">
+              <View className="my-3 min-h-0 min-w-0 flex-1 shrink border-s-2 border-foreground-muted/40">
+                <ScrollView className="max-h-24 shrink">
+                  <Text className="ps-3 text-sm text-foreground-muted">
+                    {annotation.citation.text}
+                  </Text>
+                </ScrollView>
+              </View>
               {annotation.kind === "edit" ? (
                 <IconButton
                   icon="arrow.up.right"
                   accessibilityLabel={gt`Go to message`}
-                  disabled={voice.blocksSubmission}
-                  onPress={() => submit(true)}
+                  disabled={dictating}
+                  onPress={() => submit("source")}
                 />
               ) : null}
-              <SheetCloseButton onCancel={close} />
+              <SheetCloseButton disabled={dictating} onCancel={changed ? cancel : close} />
             </View>
-            <ScrollView className="max-h-40 shrink">
-              <Text className="px-2 text-base leading-normal text-foreground-muted">
-                {`“${annotation.citation.text}”`}
+            <TextInput
+              ref={inputRef}
+              autoFocus
+              multiline
+              scrollEnabled
+              accessibilityLabel={gt`Comment on selected text`}
+              placeholder={gt`Add an optional comment`}
+              placeholderTextColorClassName="accent-foreground-muted"
+              textAlignVertical="top"
+              value={comment}
+              // A read-only field would give up the keyboard, and the card would drop mid-dictation.
+              onChangeText={(text) => {
+                if (voice.freezesEditor) return;
+                const landing = landed.current;
+                if (landing && Date.now() < landing.until && missesTranscript(text, landing)) {
+                  // The field is still behind, so the next key builds on this text.
+                  landed.current = {
+                    ...landing,
+                    before: text,
+                    until: Date.now() + TRANSCRIPT_LANDING_MS,
+                    missed: true,
+                  };
+                  return;
+                }
+                landed.current = null;
+                changeComment(text);
+              }}
+              selection={selection}
+              onSelectionChange={({ nativeEvent }) => {
+                const landing = landed.current;
+                if (voice.freezesEditor || (landing?.missed && Date.now() < landing.until)) return;
+                setSelection(nativeEvent.selection);
+              }}
+              className="max-h-40 min-h-[52px] min-w-0 shrink px-3 py-2 font-sans text-base text-foreground"
+            />
+            <ComposerDictationError
+              error={voice.state.phase === "error" ? voice.state.error : null}
+              code={voice.state.errorCode}
+              onRetry={voice.retry}
+              onDismiss={voice.cancel}
+            />
+            {rejection ? (
+              <Text accessibilityRole="alert" className="px-3 pb-2 text-sm text-danger-foreground">
+                {rejection.message}
               </Text>
-            </ScrollView>
-            {composer}
+            ) : null}
+            {/* Sized for the taller dictation row, so the card keeps its height when they swap. */}
+            <View
+              className="shrink-0 justify-end"
+              style={{ height: composerDictationToolbarHeight(true) }}
+            >
+              <ComposerDictationToolbar
+                showsDictation={dictating}
+                onShown={focusFinish}
+                onHidden={focusStart}
+              >
+                {dictating ? (
+                  <ComposerDictationSession
+                    finishRef={dictationFinishRef}
+                    presentation={presentation}
+                    voice={voice}
+                    {...(canSend ? { onSubmit: () => submit("send") } : {})}
+                  />
+                ) : (
+                  <View className="flex-row items-center pl-1">
+                    {canSend ? (
+                      <ComposerInlineControl
+                        emphasized
+                        label={saveLabel}
+                        maxWidth="100%"
+                        showChevron={false}
+                        onPress={() => submit("save")}
+                      />
+                    ) : null}
+                    <View className="flex-1" />
+                    <ComposerDictationButton
+                      ref={dictationStartRef}
+                      state={voice.state}
+                      isAvailable={voice.isAvailable}
+                      onStart={voice.start}
+                      onCancel={voice.cancel}
+                    />
+                    <ComposerActionButton
+                      accessibilityLabel={canSend ? sendLabel : saveLabel}
+                      icon={canSend ? "arrow.up" : "checkmark"}
+                      onPress={() => submit(canSend ? "send" : "save")}
+                    />
+                  </View>
+                )}
+              </ComposerDictationToolbar>
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>

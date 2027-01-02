@@ -81,6 +81,7 @@ import {
   useComposerDraft,
   useComposerDraftResetGeneration,
 } from "../../state/use-composer-drafts";
+import { useDraftSender } from "../../state/composerDraftSend";
 import { keptQueuedEditAttachments, type QueuedRunEdit } from "../../state/queued-run-edit";
 import {
   composerContextSendBlockReason,
@@ -125,6 +126,8 @@ import type { RemoteClientConnectionState } from "../../lib/connection";
 import { MOBILE_TYPOGRAPHY } from "../../lib/typography";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import { ComposerSpeedToggle } from "../../components/ComposerSpeedToggle";
+import { rememberModelOptions } from "../../state/use-model-option-memory";
+import { useComposerEffortPicker } from "./ComposerEffortPicker";
 import { ComposerModelControl } from "./ComposerModelControl";
 import { Menu } from "../../components/ui/Menu";
 import {
@@ -138,12 +141,7 @@ import {
 } from "./composerSendPresentation";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
-import {
-  ATTACHMENT_GAP,
-  ATTACHMENT_SIZE,
-  EDITOR_MIN_HEIGHT,
-  composerLayout,
-} from "./composerLayout";
+import { ATTACHMENT_GAP, EDITOR_MIN_HEIGHT, composerLayout } from "./composerLayout";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerSuggestionChip } from "./ComposerSuggestionChip";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
@@ -200,6 +198,7 @@ export interface ThreadComposerProps {
   readonly contentMaxWidth?: number;
   readonly commandMenuMaxHeight: DerivedValue<number>;
   readonly commandMenuRoom: number;
+  readonly draftRoom: number | null;
   readonly bottomInset?: number;
   readonly connectionState: RemoteClientConnectionState;
   readonly environmentLabel: string | null;
@@ -255,10 +254,10 @@ export interface ThreadComposerProps {
   readonly canSwitchProvider: boolean;
   readonly onUpdateModelSelection: (modelSelection: ModelSelection) => void;
   readonly onExpandedChange?: (expanded: boolean) => void;
+  readonly onSettingsKeyboardHold: (held: boolean) => void;
   readonly onHeightChange?: (height: number) => void;
   readonly onEditorFocusChange?: (focused: boolean) => void;
-  /** Fires when the command popover opens or closes; hosts clear chrome it would overlap. */
-  readonly onCommandMenuOpenChange?: (open: boolean) => void;
+  readonly onComposerMenuChange?: (menu: "command" | "effort" | null) => void;
 }
 
 const COMPOSER_ATTACHMENT_ENTERING =
@@ -357,6 +356,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const settingsRoutePresentedRef = useRef(false);
   const settingsSheetPresentation = useThreadSettingsSheetPresentation({
     editorRef: inputRef,
+    onKeyboardHold: props.onSettingsKeyboardHold,
     onPresent: (page) => {
       if (settingsRoutePresentedRef.current) return;
       settingsRoutePresentedRef.current = true;
@@ -711,6 +711,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     focusFinish,
   } = useDictationAccessibilityFocus();
   const canSend = canSubmitDraft && hasContent && !isSubmissionLocked;
+  useDraftSender(
+    composerDraftKey,
+    canSubmitDraft && !isSubmissionLocked && !props.hidden
+      ? nativePasteSubmit.sendAfterCommit
+      : null,
+  );
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reports the composer's expanded state to the host screen, which lays out its chrome around it
   useEffect(() => {
@@ -726,9 +732,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       ? composerMenu.trigger
       : null;
   const isCommandMenuOpen = commandMenuTrigger !== null;
-  const { attachments: attachmentLayout, editorMaxHeight } = composerLayout({
+  const {
+    attachments: attachmentLayout,
+    attachmentSize,
+    editorMinHeight,
+    editorMaxHeight,
+  } = composerLayout({
     expanded: isExpanded,
     commandMenuRoom: isCommandMenuOpen ? props.commandMenuRoom : null,
+    draftRoom: props.draftRoom,
     hasAttachments: stripAttachments.length > 0 || pendingNativeImageCount > 0,
     canStackImages:
       pendingNativeImageCount === 0 &&
@@ -739,7 +751,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     0,
     Math.round((DICTATION_EDITOR_HEIGHT - bodyText.lineHeight) / 2),
   );
-  const baseEditorHeight = isVoiceInputPresented ? DICTATION_EDITOR_HEIGHT : EDITOR_MIN_HEIGHT;
+  const baseEditorHeight = isVoiceInputPresented ? DICTATION_EDITOR_HEIGHT : editorMinHeight;
   const editorPadding = isVoiceInputPresented ? dictationInset : EDITOR_VERTICAL_PADDING;
   const minEditorHeight =
     measuredSuggestion &&
@@ -778,15 +790,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     !showStopAction &&
     !showResumeAction &&
     dictationError === null;
-  const { onCommandMenuOpenChange } = props;
-  // Report closed on unmount too, so the host never keeps its chrome hidden.
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reports the command menu open to the host and closed again on close or unmount
-  useEffect(() => {
-    if (!isCommandMenuOpen) return;
-    onCommandMenuOpenChange?.(true);
-    return () => onCommandMenuOpenChange?.(false);
-  }, [isCommandMenuOpen, onCommandMenuOpenChange]);
-
   const onPressPreview = (source: FilePreviewSource) => {
     wasExpandedBeforePreviewRef.current = isFocused;
     setPreviewVideo(null);
@@ -948,6 +951,33 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     capabilities: currentModelOption?.capabilities,
     selections: currentModelSelection.options,
   });
+  const {
+    anchor: effortAnchor,
+    trigger: effortTrigger,
+    panel: effortPanel,
+    submit: submitEffort,
+    open: openEffort,
+  } = useComposerEffortPicker({
+    owner: props.hidden || !isExpanded ? null : composerDraftKey,
+    descriptors: providerOptionDescriptors,
+    model: currentModelSelection,
+    reportedModel: props.reportedModelSelection ?? null,
+    prompt: draftMessage,
+    maxHeight: props.commandMenuMaxHeight,
+    openSheet: settingsSheetPresentation.openReasoning,
+    onSelect: (selection) => {
+      if (!props.isDraft) rememberModelOptions(selection);
+      props.onUpdateModelSelection(selection);
+    },
+  });
+  const { onComposerMenuChange } = props;
+  const menu = effortPanel ? "effort" : isCommandMenuOpen ? "command" : null;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the host hides obscured controls until the menu closes or unmounts
+  useEffect(() => {
+    if (!menu) return;
+    onComposerMenuChange?.(menu);
+    return () => onComposerMenuChange?.(null);
+  }, [menu, onComposerMenuChange]);
   const { onDismissed: onSettingsSheetDismissed, openModels: openSettings } =
     settingsSheetPresentation;
 
@@ -1079,22 +1109,25 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       {/* The dock animates its top as the chip comes and goes. The same transition here cancels
           that out; without it Send jumps up under a finger still on the chip. */}
       <Animated.View
+        ref={effortAnchor}
+        collapsable={false}
         className="relative w-full self-center"
         layout={COMPOSER_LAYOUT_TRANSITION}
         style={{ maxWidth: props.contentMaxWidth }}
       >
-        {commandMenuTrigger ? (
-          <ComposerPopoverAnchor>
-            <ComposerCommandPopover
-              maxHeight={props.commandMenuMaxHeight}
-              items={composerMenu.items}
-              triggerKind={commandMenuTrigger.kind}
-              isLoading={composerMenu.isLoading}
-              error={composerMenu.error}
-              onSelect={composerMenu.onSelect}
-            />
-          </ComposerPopoverAnchor>
-        ) : null}
+        {effortPanel ??
+          (commandMenuTrigger ? (
+            <ComposerPopoverAnchor>
+              <ComposerCommandPopover
+                maxHeight={props.commandMenuMaxHeight}
+                items={composerMenu.items}
+                triggerKind={commandMenuTrigger.kind}
+                isLoading={composerMenu.isLoading}
+                error={composerMenu.error}
+                onSelect={composerMenu.onSelect}
+              />
+            </ComposerPopoverAnchor>
+          ) : null)}
 
         {selectedProviderStatus?.compatibilityAdvisory?.message &&
         (selectedProviderStatus.compatibilityAdvisory.status === "unsupported" ||
@@ -1117,7 +1150,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             {selectedProviderStatus.compatibilityAdvisory.message}
           </Text>
         ) : null}
-        {dictationError && !isCommandMenuOpen ? (
+        {dictationError && !isCommandMenuOpen && !effortPanel ? (
           <ComposerPopoverAnchor passthrough={voiceInput.state.errorCode === "no-speech"}>
             {dictationError}
           </ComposerPopoverAnchor>
@@ -1198,7 +1231,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             >
               <ComposerAttachmentStrip
                 uploadConnected={thumbnailConnection}
-                imageSize={ATTACHMENT_SIZE}
+                imageSize={attachmentSize}
                 environmentId={props.environmentId}
                 attachments={stripAttachments}
                 pendingImageCount={pendingNativeImageCount}
@@ -1403,12 +1436,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 placeholderHint={isExpanded && offersSuggestedPrompt ? gt`Space to use` : undefined}
                 onFocus={handleFocus}
                 onBlur={handleBlur}
-                onSubmit={(alternate) =>
-                  void handleSend(
-                    alternate && sendPresentation.alternate !== null
-                      ? sendPresentation.alternate
-                      : undefined,
-                  )
+                enterBehavior={submitEffort ? "send" : undefined}
+                onSubmit={
+                  submitEffort ??
+                  ((alternate) =>
+                    void handleSend(
+                      alternate && sendPresentation.alternate !== null
+                        ? sendPresentation.alternate
+                        : undefined,
+                    ))
                 }
                 submitTitle={sendPresentation.label}
                 alternateSubmitTitle={
@@ -1548,7 +1584,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       label={currentModelOption?.label ?? currentModelSelection.model}
                       prompt={draftMessage}
                       onPress={openSettings}
-                      onOpenReasoning={settingsSheetPresentation.openReasoning}
+                      effortRef={effortTrigger}
+                      effortOpen={Boolean(effortPanel)}
+                      onOpenReasoning={openEffort}
                     />
                   </View>
                   <ComposerSpeedToggle

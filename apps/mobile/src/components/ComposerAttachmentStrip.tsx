@@ -380,6 +380,9 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
   const radius = props.imageBorderRadius ?? 16;
   const removeButtonPlacement = props.removeButtonPlacement ?? "overlay";
   const removeButtonGutter = removeButtonPlacement === "gutter" ? 10 : 0;
+  // Retry and Remove share a tile; below this size they only fit in opposite corners.
+  const compact = size < 56;
+  const removeButtonInset = removeButtonPlacement === "gutter" ? 0 : compact ? 2 : 4;
 
   const pendingImageCount = props.pendingImageCount ?? 0;
   if (props.attachments.length === 0 && pendingImageCount === 0) {
@@ -413,6 +416,7 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
                 attachment={attachment}
                 size={size}
                 borderRadius={radius}
+                compact={compact}
                 onPressPreview={props.onPressPreview}
                 onPressVideo={props.onPressVideo}
                 onPressDocument={props.onPressDocument}
@@ -421,11 +425,8 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
                 accessibilityRole="button"
                 accessibilityLabel={gt`Remove ${{ name: attachment.name }}`}
                 className="absolute h-[22px] w-[22px] items-center justify-center rounded-[11px] bg-black/55"
-                style={{
-                  top: removeButtonPlacement === "gutter" ? 0 : 4,
-                  right: removeButtonPlacement === "gutter" ? 0 : 4,
-                }}
-                hitSlop={6}
+                style={{ top: removeButtonInset, right: removeButtonInset }}
+                hitSlop={compact ? { top: 6, right: 6 } : 6}
                 onPress={() => props.onRemove(attachment.id)}
               >
                 <SymbolView

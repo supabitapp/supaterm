@@ -6,8 +6,8 @@ import {
   getProviderOptionCurrentValue,
 } from "@supaterm/shared/model";
 
-import { View } from "react-native";
-import { AppText as Text } from "../../components/ui/AppText";
+import type { Ref } from "react";
+import { View, type ViewInstance } from "react-native";
 import { ComposerInlineControl } from "../../components/ComposerToolbar";
 import {
   ProviderIcon,
@@ -19,7 +19,10 @@ import { resolveReasoningControls, ULTRATHINK_LABEL } from "../../lib/providerOp
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { useGT } from "gt-react-native";
 
-export function ComposerModelControl(props: {
+export function ComposerModelControl({
+  effortRef,
+  ...props
+}: {
   readonly descriptors: ReadonlyArray<ProviderOptionDescriptor>;
   readonly selectedModel: ModelSelection | null;
   readonly reportedModelSelection?: ModelSelection | null;
@@ -28,6 +31,8 @@ export function ComposerModelControl(props: {
   readonly prompt: string;
   readonly disabled?: boolean;
   readonly onPress: () => void;
+  readonly effortRef: Ref<ViewInstance>;
+  readonly effortOpen: boolean;
   readonly onOpenReasoning: () => void;
 }) {
   const gt = useGT();
@@ -92,24 +97,20 @@ export function ComposerModelControl(props: {
           )
         }
         label={providerNameLabel ? `${shortLabel} · ${providerNameLabel}` : shortLabel}
-        showChevron={!reasoningLabel}
         maxWidth="100%"
         onPress={props.onPress}
       />
       {descriptor && reasoningLabel ? (
-        <>
-          <Text accessible={false} className="text-sm text-foreground-muted">
-            ·
-          </Text>
-          <ComposerInlineControl
-            accessibilityLabel={`${descriptor.label}, ${reasoningLabel}`}
-            compact
-            disabled={props.disabled}
-            label={reasoningLabel}
-            maxWidth="100%"
-            onPress={props.onOpenReasoning}
-          />
-        </>
+        <ComposerInlineControl
+          ref={effortRef}
+          selected={props.effortOpen}
+          accessibilityLabel={`${descriptor.label}, ${reasoningLabel}`}
+          compact
+          disabled={props.disabled}
+          label={reasoningLabel}
+          maxWidth="100%"
+          onPress={props.onOpenReasoning}
+        />
       ) : null}
     </View>
   );
