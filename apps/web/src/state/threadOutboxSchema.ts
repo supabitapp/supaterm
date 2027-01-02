@@ -34,6 +34,7 @@ const CreateThread = Schema.Struct({
   worktreePath: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
   group: Schema.optionalKey(ThreadGroup),
+  captain: Schema.optionalKey(Schema.Boolean),
 });
 
 export const OutboxTurnInput = Schema.Struct({
