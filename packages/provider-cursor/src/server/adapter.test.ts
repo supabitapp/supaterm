@@ -3043,7 +3043,351 @@ describe("CursorAdapter", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it("maps runtime modes to the SDK sandbox and auto-review controls", () => {
+  it.live("keeps MCP connections between turns until servers, config or team policy change", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, home, backend } = yield* liveCursorEnv("cursor-mcp-reuse-");
+      const connections: Array<string> = [];
+      const mcpServer = yield* Effect.acquireRelease(
+        Effect.promise(async () => {
+          const server = NodeHttp.createServer((request, response) => {
+            let body = "";
+            request.on("data", (chunk) => (body += chunk));
+            request.on("end", () => {
+              if (request.method !== "POST") return void response.writeHead(405).end();
+              const { id, method, params } = JSON.parse(body);
+              if (id === undefined) return void response.writeHead(202).end();
+              if (method === "initialize") {
+                connections.push(`${request.url} ${request.headers.authorization ?? ""}`.trim());
+              }
+              const result =
+                method === "initialize"
+                  ? {
+                      protocolVersion: params.protocolVersion,
+                      capabilities: { tools: {} },
+                      serverInfo: { name: "fixture", version: "1" },
+                    }
+                  : method === "tools/list"
+                    ? { tools: [{ name: "fixture_tool", inputSchema: { type: "object" } }] }
+                    : method === "resources/list"
+                      ? { resources: [] }
+                      : { prompts: [] };
+              response.writeHead(200, { "content-type": "application/json" });
+              response.end(JSON.stringify({ jsonrpc: "2.0", id, result }));
+            });
+          });
+          await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+          return server;
+        }),
+        (server) =>
+          Effect.sync(() => {
+            server.closeAllConnections();
+            server.close();
+          }),
+      );
+      const address = mcpServer.address();
+      const origin = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+      const writeConfig = (name: string) =>
+        fileSystem.writeFileString(
+          path.join(home, ".cursor", "mcp.json"),
+          JSON.stringify({ mcpServers: { [name]: { url: `${origin}/${name}` } } }),
+        );
+      yield* fileSystem.makeDirectory(path.join(home, ".cursor"), { recursive: true });
+      yield* writeConfig("docs");
+
+      const runner = yield* CursorAgentSdk.makeCursorAgentSdkRunner(() => undefined).pipe(
+        Effect.provide(CursorSdk.layer),
+      );
+      backend.teamPolicy = {};
+      const openedAt = Date.parse("2030-01-01T00:00:00.000Z");
+      yield* Effect.acquireRelease(
+        Effect.sync(() => vi.setSystemTime(openedAt)),
+        () => Effect.sync(() => vi.useRealTimers()),
+      );
+      const session = yield* Effect.acquireRelease(
+        runner.open({
+          operation: "create",
+          options: liveAgentOptions("composer-2", home, "cursor-mcp-reuse", "auto-accept-edits"),
+          threadId: ThreadId.make("cursor-mcp-reuse"),
+          providerSessionId: ProviderSessionId.make("cursor-mcp-reuse"),
+        }),
+        (session) => Effect.ignore(session.close),
+      );
+      const send = (token: string) =>
+        session.send({
+          message: "Hello.",
+          onQuestion: () => Effect.succeed(CURSOR_QUESTION_UNANSWERED),
+          options: {
+            mcpServers: {
+              supaterm: {
+                type: "http",
+                url: `${origin}/supaterm`,
+                headers: { Authorization: `Bearer ${token}` },
+              },
+            },
+          },
+        });
+      // The SDK answers the backend's context request only once every MCP server connected.
+      const turn = (token: string) =>
+        Effect.gen(function* () {
+          connections.length = 0;
+          const context = (backend.requestContext = yield* Deferred.make<Buffer>());
+          const run = yield* send(token);
+          const seen = (yield* Deferred.await(context)).toString();
+          yield* run.cancel;
+          yield* Effect.ignore(run.wait);
+          return { connections: connections.toSorted(), seen };
+        });
+
+      const first = yield* turn("one");
+      assert.include(first.connections, "/supaterm Bearer one");
+      assert.include(first.connections, "/docs");
+
+      const second = yield* turn("one");
+      assert.deepEqual(second.connections, []);
+      assert.include(second.seen, "fixture_tool");
+      assert.include(second.seen, "ask_user_question");
+
+      assert.deepEqual((yield* turn("two")).connections, ["/docs", "/supaterm Bearer two"]);
+      assert.deepEqual((yield* turn("two")).connections, []);
+
+      yield* writeConfig("wiki");
+      assert.deepEqual((yield* turn("two")).connections, ["/supaterm Bearer two", "/wiki"]);
+
+      // The SDK rereads team settings after ten minutes.
+      backend.teamPolicy = { allowOnly: `${origin}/supaterm` };
+      vi.setSystemTime(openedAt + 11 * 60_000);
+      assert.deepEqual((yield* turn("two")).connections, ["/supaterm Bearer two"]);
+      backend.teamPolicy = {};
+      vi.setSystemTime(openedAt + 22 * 60_000);
+      assert.deepEqual((yield* turn("two")).connections, ["/supaterm Bearer two", "/wiki"]);
+
+      backend.teamPolicy = { blockAllMcp: true };
+      vi.setSystemTime(openedAt + 33 * 60_000);
+      const blocked = yield* Effect.flip(send("two"));
+      assert.deepEqual(CursorAgentSdk.blockedInlineMcpServers(blocked), ["supaterm"]);
+      // Every turn offers the question tool, so that policy must not stop turns.
+      const context = (backend.requestContext = yield* Deferred.make<Buffer>());
+      const run = yield* session.send({
+        message: "Hello.",
+        onQuestion: () => Effect.succeed(CURSOR_QUESTION_UNANSWERED),
+      });
+      yield* Deferred.await(context);
+      yield* run.cancel;
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("receives the web tool calls the SDK leaves out of its updates", () =>
+    Effect.gen(function* () {
+      const { home, backend } = yield* liveCursorEnv("cursor-web-tools-");
+      const str = (field: number, value: string) => protoField(field, Buffer.from(value));
+      // InteractionUpdate.tool_call_completed (3) > ToolCall (2) > one tool with args and result.
+      const completed = (callId: string, tool: number, args: Buffer, result: Buffer) =>
+        protoField(
+          3,
+          Buffer.concat([
+            str(1, callId),
+            protoField(
+              2,
+              protoField(tool, Buffer.concat([protoField(1, args), protoField(2, result)])),
+            ),
+          ]),
+        );
+      const url = "https://example.com";
+      backend.updates.push(
+        completed("lookup", 44, str(1, "cursor"), protoField(1)),
+        completed(
+          "fetch",
+          37,
+          str(1, url),
+          protoField(1, Buffer.concat([str(1, url), str(2, "Example Domain")])),
+        ),
+        // The SDK reports reads by itself, so this one ends the wait.
+        completed("read", 8, str(1, "README.md"), protoField(1)),
+      );
+      const runner = yield* CursorAgentSdk.makeCursorAgentSdkRunner(() => undefined).pipe(
+        Effect.provide(CursorSdk.layer),
+      );
+      const session = yield* Effect.acquireRelease(
+        runner.open({
+          operation: "create",
+          options: liveAgentOptions("composer-2", home, "cursor-web-tools", "auto-accept-edits"),
+          threadId: ThreadId.make("cursor-web-tools"),
+          providerSessionId: ProviderSessionId.make("cursor-web-tools"),
+        }),
+        (session) => Effect.ignore(session.close),
+      );
+      const received: Array<unknown> = [];
+      const done = yield* Deferred.make<void>();
+      const run = yield* session.send({
+        message: "Fetch example.com",
+        onDelta: (update) =>
+          Effect.suspend(() => {
+            if (update.type !== "tool-call-completed") return Effect.void;
+            if (update.callId === "read") return Deferred.succeed(done, undefined);
+            received.push(update.toolCall);
+            return Effect.void;
+          }),
+      });
+      yield* Deferred.await(done);
+      yield* run.cancel;
+      assert.deepEqual(received, [
+        {
+          type: "webFetch",
+          args: { query: url },
+          result: { status: "success", value: { results: [{ url, snippet: "Example Domain" }] } },
+        },
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("reports the goal the SDK saves and continues it only when allowed", () =>
+    Effect.gen(function* () {
+      const { home, backend } = yield* liveCursorEnv("cursor-goal-hook-");
+      const runner = yield* CursorAgentSdk.makeCursorAgentSdkRunner(() => undefined).pipe(
+        Effect.provide(CursorSdk.layer),
+      );
+      const session = yield* Effect.acquireRelease(
+        runner.open({
+          operation: "create",
+          options: liveAgentOptions("composer-2", home, "cursor-goal-hook", "auto-accept-edits"),
+          threadId: ThreadId.make("cursor-goal-hook"),
+          providerSessionId: ProviderSessionId.make("cursor-goal-hook"),
+        }),
+        (session) => Effect.ignore(session.close),
+      );
+      const goal: CursorNativeGoal = {
+        id: "11111111-2222-4333-8444-555555555555",
+        objective: "Ship it",
+        status: "active",
+      };
+      let requests = 0;
+      // Answers with ConversationStateStructure.goal_state, then InteractionUpdate.turn_ended.
+      const answer = (continuations: number) => [
+        protoField(
+          3,
+          protoField(
+            32,
+            Buffer.concat([
+              protoField(1, Buffer.from(session.agentId)),
+              protoField(2, Buffer.from(goal.id)),
+              protoField(3, Buffer.from(goal.objective)),
+              Buffer.from([4 << 3, 1, 8 << 3, continuations]),
+            ]),
+          ),
+        ),
+        protoField(1, protoField(14)),
+      ];
+      backend.reply = () => answer(++requests);
+
+      const reports: Array<string> = [];
+      const run = yield* session.send({
+        message: "Start.",
+        onGoal: (reported, continuing) =>
+          Effect.sync(() => {
+            reports.push(`${continuing ? "continue?" : "saved"} ${reported?.objective ?? "none"}`);
+            return requests < 2;
+          }),
+      });
+      assert.equal((yield* run.wait).status, "finished");
+      assert.equal(requests, 2);
+      assert.deepEqual(reports, [
+        "saved none",
+        "saved Ship it",
+        "continue? Ship it",
+        "continue? Ship it",
+      ]);
+
+      assert.deepEqual(yield* session.readGoal!, goal);
+
+      // A steer sent while Supaterm decides runs first. The goal continues after it.
+      requests = 0;
+      backend.reply = () => answer(++requests < 3 ? 10 : 11);
+      const asked = yield* Deferred.make<void>();
+      const answered = yield* Deferred.make<boolean>();
+      const steered = yield* session.send({
+        message: "Go on.",
+        onGoal: (_, continuing) =>
+          !continuing || requests > 2
+            ? Effect.succeed(false)
+            : requests === 2
+              ? Effect.succeed(true)
+              : Deferred.succeed(asked, undefined).pipe(Effect.andThen(Deferred.await(answered))),
+      });
+      yield* Deferred.await(asked);
+      assert.equal(yield* steered.steer!("Also this."), "complete_delivered");
+      yield* Deferred.succeed(answered, true);
+      assert.equal((yield* steered.wait).status, "finished");
+      assert.equal(requests, 3);
+
+      const cleared = (yield* session.clearGoal!)!;
+      assert.deepEqual(cleared.goal, goal);
+      assert.isNull(yield* session.readGoal!);
+      assert.isNull(yield* session.clearGoal!);
+      // The removal is a run of its own: a rewind can keep it or undo it.
+      backend.reply = () => [protoField(1, protoField(14))];
+      yield* (yield* session.send({ message: "Next." })).wait;
+      yield* session.rewindAfterRun!(cleared.runId);
+      assert.isNull(yield* session.readGoal!);
+      yield* session.rewindAfterRun!(run.runId);
+      assert.deepEqual(yield* session.readGoal!, goal);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("steers a run with images the backend fetches from the agent's blob store", () =>
+    Effect.gen(function* () {
+      const { home, backend } = yield* liveCursorEnv("cursor-steer-images-");
+      const runner = yield* CursorAgentSdk.makeCursorAgentSdkRunner(() => undefined).pipe(
+        Effect.provide(CursorSdk.layer),
+      );
+      const session = yield* Effect.acquireRelease(
+        runner.open({
+          operation: "create",
+          options: liveAgentOptions("composer-2", home, "cursor-steer-images", "auto-accept-edits"),
+          threadId: ThreadId.make("cursor-steer-images"),
+          providerSessionId: ProviderSessionId.make("cursor-steer-images"),
+        }),
+        (session) => Effect.ignore(session.close),
+      );
+      const image = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+      const fetched = yield* Deferred.make<Buffer>();
+      let steered: { readonly text: string; readonly mimeType: string } | undefined;
+      backend.onClientMessage = (message, reply) => {
+        // conversationAction (4) > injectContextAction (19) > userContext (3) > userMessage (1).
+        const injection = protoPath(message, [4, 19]);
+        if (injection !== undefined) {
+          const userMessage = protoPath(injection, [3, 1]) ?? Buffer.alloc(0);
+          // selectedContext (3) > selectedImages (1): blobId (1), mimeType (7).
+          const selected = protoPath(userMessage, [3, 1]) ?? Buffer.alloc(0);
+          steered = {
+            text: protoGet(userMessage, 1)?.toString() ?? "",
+            mimeType: protoGet(selected, 7)?.toString() ?? "",
+          };
+          // kvServerMessage (4) > getBlobArgs (2).
+          reply(protoField(4, protoField(2, protoField(1, protoGet(selected, 1)))));
+          // interactionUpdate (1) > contextInjectionState (23) > state (2) > delivered (2).
+          const delivered = protoField(2, protoField(2));
+          const state = Buffer.concat([protoField(1, protoGet(injection, 1)), delivered]);
+          reply(protoField(1, protoField(23, state)));
+        }
+        // kvClientMessage (3) > getBlobResult (2) > blobData (1).
+        const blob = protoPath(message, [3, 2, 1]);
+        if (blob !== undefined) Deferred.doneUnsafe(fetched, Effect.succeed(blob));
+      };
+
+      const run = yield* session.send({ message: "Hello." });
+      yield* Deferred.await(backend.requestContext);
+      const outcome = yield* run.steer!("Look at this.", [
+        { data: image.toString("base64"), mimeType: "image/png" },
+      ]);
+      assert.equal(outcome, "complete_delivered");
+      assert.deepEqual(steered, { text: "Look at this.", mimeType: "image/png" });
+      assert.isTrue(image.equals(yield* Deferred.await(fetched)));
+      yield* run.cancel;
+      yield* Effect.ignore(run.wait);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it("maps runtime modes to the SDK sandbox, auto-review and approval controls", () => {
     const base = { cwd: "/tmp/cursor-adapter" };
     type Policy = Parameters<typeof cursorRuntimeAgentPolicy>[0];
     type Platform = Parameters<typeof cursorRuntimeAgentPolicy>[1];
@@ -3374,16 +3718,14 @@ describe("CursorAdapter", () => {
     );
   });
 
-  it("keeps the agent from switching modes, whichever mode it opens in", () => {
-    for (const interactionMode of ["default", "plan"] as const) {
-      const options = makeCursorAgentOptions({
-        modelSelection: { instanceId: CURSOR_INSTANCE, model: "composer-2.5" },
-        runtimePolicy: { runtimeMode: "full-access", interactionMode, cwd: "/workspace" },
-        threadId: ThreadId.make("cursor-mode-lock"),
-        platform: "linux",
-      });
-      assert.include(options.disallowedTools ?? [], "switchMode");
-    }
+  it("keeps the agent from switching modes", () => {
+    const options = makeCursorAgentOptions({
+      modelSelection: { instanceId: CURSOR_INSTANCE, model: "composer-2.5" },
+      runtimePolicy: { runtimeMode: "full-access", cwd: "/workspace" },
+      threadId: ThreadId.make("cursor-mode-lock"),
+      platform: "linux",
+    });
+    assert.include(options.disallowedTools ?? [], "switchMode");
   });
 
   it("loads project settings only when runtime policy permits unrestricted execution", () => {
@@ -4123,8 +4465,32 @@ const fakeCursorBackend = Effect.gen(function* () {
     Buffer.concat([Buffer.from([0x08, 0x01]), protoField(15, Buffer.from("ctx")), protoField(10)]),
   );
   const models = ["composer-2"];
+  const updates: Array<Buffer> = [];
   const runExecs: Array<Buffer> = [];
   const backgroundedShell = yield* Deferred.make<string | undefined>();
+  const frame = (message: Buffer) => {
+    const framed = Buffer.alloc(5 + message.length);
+    framed.writeUInt32BE(message.length, 1);
+    message.copy(framed, 5);
+    return framed;
+  };
+  const backend = {
+    requestContext,
+    models,
+    updates,
+    runExecs,
+    backgroundedShell,
+    // When set, each agent request is answered with these server messages and ends.
+    reply: undefined as (() => ReadonlyArray<Buffer>) | undefined,
+    // Sees each AgentClientMessage and can answer on the run's stream.
+    onClientMessage: undefined as
+      | ((message: Buffer, reply: (message: Buffer) => void) => void)
+      | undefined,
+    teamPolicy: undefined as
+      | { readonly blockAllMcp?: boolean; readonly allowOnly?: string }
+      | undefined,
+  };
+  let runStream: NodeHttp.ServerResponse | undefined;
   const handleRequest = (request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResponse) => {
     const chunks: Array<Buffer> = [];
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -4171,7 +4537,16 @@ const fakeCursorBackend = Effect.gen(function* () {
           return;
         case "/agent.v1.AgentService/RunSSE":
           response.writeHead(200, { "content-type": "application/connect+proto" });
-          response.write(Buffer.concat([requestContextExec, ...runExecs].map(connectFrame)));
+          if (backend.reply !== undefined) {
+            for (const message of backend.reply()) response.write(frame(message));
+            const end = frame(Buffer.from("{}"));
+            end.writeUInt8(2, 0);
+            response.end(end);
+            return;
+          }
+          runStream = response;
+          response.write(Buffer.concat([requestContextExec, ...runExecs].map(frame)));
+          for (const update of updates) response.write(frame(protoField(1, update)));
           return;
         // Shell commands check the repo against the team's blocklist; no team means no list.
         case "/aiserver.v1.DashboardService/GetTeamReposOrEmptyIfNotInTeam":
@@ -4180,15 +4555,16 @@ const fakeCursorBackend = Effect.gen(function* () {
           return;
         case "/aiserver.v1.BidiService/BidiAppend": {
           const appended = protoGet(Buffer.concat(chunks), 1);
-          const clientMessage = Buffer.from(appended?.toString() ?? "", "hex");
-          const backgrounded = protoPath(clientMessage, [2, 14, 7]);
+          const message = Buffer.from(appended?.toString() ?? "", "hex");
+          backend.onClientMessage?.(message, (reply) => runStream?.write(frame(reply)));
+          const backgrounded = protoPath(message, [2, 14, 7]);
           if (backgrounded !== undefined) {
             Deferred.doneUnsafe(
               backgroundedShell,
               Effect.succeed(protoGet(backgrounded, 2)?.toString()),
             );
           }
-          const success = protoPath(clientMessage, [2, 10, 1]);
+          const success = protoPath(message, [2, 10, 1]);
           if (success !== undefined) {
             const context = protoGet(success, 1);
             Deferred.doneUnsafe(
@@ -4216,15 +4592,8 @@ const fakeCursorBackend = Effect.gen(function* () {
         cursorBackendServer.closeAllConnections();
       }),
   );
-  return { requestContext, models, runExecs, backgroundedShell };
+  return backend;
 });
-
-function connectFrame(message: Buffer): Buffer {
-  const frame = Buffer.alloc(5 + message.length);
-  frame.writeUInt32BE(message.length, 1);
-  message.copy(frame, 5);
-  return frame;
-}
 
 function protoVarint(value: number): Buffer {
   const bytes: Array<number> = [];

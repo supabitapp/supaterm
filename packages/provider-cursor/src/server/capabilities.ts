@@ -14,9 +14,8 @@ export const CursorProviderCapabilities = {
     canRollbackThread: true,
     canForkThread: true,
     canForkFromTurn: true,
-    canForkWhileSourceRunning: true,
     canForkFromSubagentThread: false,
-    forkWhileSourceActive: "none",
+    forkWhileSourceActive: "stable",
     exposesNativeThreadId: true,
   },
   turns: {
@@ -61,7 +60,7 @@ export const CursorProviderCapabilities = {
   planning: {
     emitsPlanUpdated: true,
     emitsTodoList: true,
-    supportsStructuredQuestions: false,
+    supportsStructuredQuestions: true,
   },
   subagents: {
     supportsSubagents: true,

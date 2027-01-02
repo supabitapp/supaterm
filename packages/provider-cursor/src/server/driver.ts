@@ -46,6 +46,7 @@ import * as CursorCredentialStore from "./credentialStore.ts";
 import * as CursorAgentSdk from "./CursorAgentSdk.ts";
 import * as CursorSdk from "./CursorSdk.ts";
 import * as CursorUsageAccounts from "./CursorUsageAccounts.ts";
+import { withInstanceEnvironment } from "./workerEnvironment.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 
 const decodeCursorSettings = Schema.decodeSync(CursorSettings);

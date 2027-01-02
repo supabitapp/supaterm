@@ -109,8 +109,9 @@ export function mergeCursorFetch(
   };
 }
 
-export const CURSOR_ACCOUNT_CACHE_FILE_NAME = "usage-cursor-account-cache-v2.json";
-const CURSOR_ACCOUNT_CACHE_VERSION = 2;
+/** Versioned files isolate caches for different server versions sharing a state directory. */
+export const CURSOR_ACCOUNT_CACHE_FILE_NAME = "usage-cursor-account-cache-v3.json";
+const CURSOR_ACCOUNT_CACHE_VERSION = 3;
 
 type SerializedRecord = readonly [
   timestampMs: number,

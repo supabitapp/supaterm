@@ -693,7 +693,21 @@ export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(fu
   storeHome?: string,
 ) {
   const sdk = yield* CursorSdk.CursorSdk;
+  forwardCursorWebTools();
   const scope = yield* Effect.scope;
+  const platform = yield* HostProcess.Platform;
+  const storeLocation = (workspaceRef: string) =>
+    storeHome === undefined
+      ? { workspaceRef }
+      : {
+          workspaceRef,
+          stateRoot: cursorStoreRoot(
+            sdk.load().getDefaultSdkStateRoot,
+            storeHome,
+            workspaceRef,
+            platform,
+          ),
+        };
 
   // Prime with cursorsandbox before any Full access run; the SDK caches sandbox support per process.
   const sandboxSupportPrimeStarted = yield* Ref.make(false);
@@ -802,8 +816,7 @@ export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(fu
         catch: (cause) => runnerError(cause, `agent.${input.operation}`),
       });
       if (input.options.local?.sandboxOptions?.enabled === false) {
-        // Runs once per process, so a cancelled fork must not cut it short.
-        yield* Effect.uninterruptible(primeCursorSandboxSupport(input.options));
+        yield* primeCursorSandboxSupport(input.options);
       }
       const protocolLogger = protocolLoggerFor(input);
       const log = (event: CursorAgentSdkProtocolLogEvent) =>

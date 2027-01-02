@@ -117,6 +117,7 @@ rl.on("line", (line) => {
       );
       shell.unref();
       send({ type: "backgroundShell", sessionId: req.sessionId, event: { type: "started", id: "sh-2", pid: shell.pid, command: "tail -f" } });
+      send({ type: "backgroundShell", sessionId: req.sessionId, event: { type: "started", id: "sh-3", command: "pnpm dev" } });
     }
     return;
   }
@@ -741,24 +742,6 @@ describe("CursorAgentSdkProcessRunner", () => {
           const executable = yield* HostProcess.ExecutablePath;
           const shell = yield* standInShell;
 
-          // A shell that outlives the worker, in its own process group as the SDK starts it.
-          const orphan =
-            (yield* HostProcess.Platform) === "win32"
-              ? undefined
-              : yield* Effect.acquireRelease(
-                  Effect.sync(() => {
-                    const child = NodeChildProcess.spawn("/bin/sh", ["-c", "exec sleep 600"], {
-                      detached: true,
-                      stdio: "ignore",
-                    });
-                    const exited = new Promise<NodeJS.Signals | null>((resolve) =>
-                      child.once("exit", (_code, signal) => resolve(signal)),
-                    );
-                    return { child, exited };
-                  }),
-                  ({ child }) => Effect.sync(() => child.kill("SIGKILL")),
-                );
-
           const runner = yield* CursorAgentSdkProcessRunner.makeCursorAgentSdkProcessRunner({
             resolveLaunch: Effect.succeed({
               command: executable,
@@ -792,7 +775,7 @@ describe("CursorAgentSdkProcessRunner", () => {
           yield* run.wait;
 
           // Stopping sh-1 triggers a worker-side ended event, then the fake worker crashes to
-          // verify sh-2 is ended with it and gets a synthesized ended(stopped: true) event.
+          // verify the shells it took are ended and reported together as lost.
           const stopFirst = yield* Deferred.await(startedFirst);
           yield* Deferred.await(shell.connected);
           stopFirst();
@@ -803,6 +786,7 @@ describe("CursorAgentSdkProcessRunner", () => {
           assert.deepEqual(events, [
             { type: "started", id: "sh-1", pid: 4101, command: "sleep 60" },
             { type: "started", id: "sh-2", pid, command: "tail -f" },
+            { type: "started", id: "sh-3", pid: undefined, command: "pnpm dev" },
             {
               type: "ended",
               id: "sh-1",
@@ -812,22 +796,12 @@ describe("CursorAgentSdkProcessRunner", () => {
               exitCode: undefined,
               outputPath: undefined,
             },
-            {
-              type: "ended",
-              id: "sh-2",
-              pid,
-              command: "tail -f",
-              stopped: true,
-              exitCode: undefined,
-              outputPath: undefined,
-            },
+            { type: "lost", ids: ["sh-2", "sh-3"] },
           ]);
-          if (orphan !== undefined) {
-            assert.equal(yield* Effect.promise(() => orphan.exited), "SIGKILL");
-          }
           yield* session.close;
 
-          // Shutting the runner down on purpose ends shells as stopped.
+          // Shutting the runner down on purpose also ends the shells, and reports them as stopped.
+          const shutdownShell = yield* standInShell;
           const shutdownEvents: Array<string> = [];
           const shutdownEnded = yield* Deferred.make<void>();
           yield* Effect.scoped(
@@ -837,7 +811,10 @@ describe("CursorAgentSdkProcessRunner", () => {
                   resolveLaunch: Effect.succeed({
                     command: executable,
                     args: [scriptPath],
-                    env: { FAKE_WORKER_MODE: "background-shell" },
+                    env: {
+                      FAKE_WORKER_MODE: "background-shell",
+                      FAKE_SHELL_PORT: String(shutdownShell.port),
+                    },
                   }),
                   protocolLoggerFor: () => undefined,
                 });
@@ -860,9 +837,11 @@ describe("CursorAgentSdkProcessRunner", () => {
                   }),
               });
               yield* Deferred.await(started);
+              yield* Deferred.await(shutdownShell.connected);
             }),
           );
           yield* Deferred.await(shutdownEnded);
+          yield* Deferred.await(shutdownShell.exited);
           assert.deepEqual(shutdownEvents, ["stopped", "stopped", "stopped"]);
         }),
       ).pipe(Effect.provide(NodeServices.layer)),

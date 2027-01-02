@@ -1,5 +1,5 @@
 import type { ToolCall } from "@cursor/sdk";
-import { appendGeneratedImageEmbeds } from "@supaterm/shared/generatedImageMarkdown";
+import { appendMissingImageEmbeds } from "@supaterm/shared/markdownImageEmbeds";
 
 /**
  * Where Cursor saved a generated image. `args.filePath` is only the name the model asked for:
@@ -33,7 +33,7 @@ export class CursorGeneratedImages<Reply extends { readonly text: string }> {
   /** Adds each image `text` does not show yet. The images are handed out once. */
   embedIn(text: string) {
     if (this.paths.size === 0) return text;
-    const embedded = appendGeneratedImageEmbeds(text, this.paths);
+    const embedded = appendMissingImageEmbeds(text, this.paths);
     this.paths.clear();
     return embedded;
   }

@@ -165,18 +165,6 @@ export function cursorRuntimeAgentPolicy(
   };
 }
 
-const SUPATERM_MCP_SERVER = "supaterm";
-
-function cursorLoadsProjectLayer(
-  runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
-  platform: NodeJS.Platform,
-): boolean {
-  const policy = cursorRuntimeAgentPolicy(runtimePolicy, platform);
-  return (
-    runtimePolicy.runtimeMode === "full-access" && !policy.autoReview && !policy.sandboxEnabled
-  );
-}
-
 export function cursorMcpServers(
   session: McpProviderSession.McpProviderSessionConfig | undefined,
 ): Record<string, McpServerConfig> | undefined {
@@ -295,6 +283,21 @@ const CURSOR_AGENT_SETTING_SOURCES = [
   "plugins",
 ] as const satisfies ReadonlyArray<SettingSource>;
 
+/**
+ * Whether the checkout's own Cursor config (settings, hooks, MCP servers, plugins) may load: only
+ * unrestricted turns. Other turns get the checkout's rules through the request context. The
+ * @cursor/sdk patch ties plugins declared in `.cursor/settings.json` to the `"project"` source.
+ */
+function cursorLoadsProjectLayer(
+  runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+  platform: NodeJS.Platform,
+): boolean {
+  const policy = cursorRuntimeAgentPolicy(runtimePolicy, platform);
+  return (
+    runtimePolicy.runtimeMode === "full-access" && !policy.autoReview && !policy.sandboxEnabled
+  );
+}
+
 export function makeCursorAgentOptions(input: {
   readonly apiKey?: string;
   readonly modelSelection: ModelSelection;
@@ -310,6 +313,10 @@ export function makeCursorAgentOptions(input: {
     model: cursorSdkModelSelection(input.modelSelection, input.models, input.sdkModels),
     name: `supaterm ${input.threadId}`,
     mode: "agent",
+    // The SDK approves the agent's own mode switches and reports none of them.
+    disallowedTools: ["switchMode"],
+    // A captain only coordinates through Supaterm's MCP tools. The SDK does not save this limit.
+    ...(input.captain === true ? { tools: ["mcp"] } : {}),
     ...(input.apiKey === undefined ? {} : { apiKey: input.apiKey }),
     local: {
       ...(input.runtimePolicy.cwd === null ? {} : { cwd: input.runtimePolicy.cwd }),
@@ -317,9 +324,14 @@ export function makeCursorAgentOptions(input: {
         ? {}
         : { dirs: [...input.runtimePolicy.workspace.extraRoots] }),
       autoReview: policy.autoReview,
-      settingSources: cursorLoadsProjectLayer(input.runtimePolicy, input.platform)
-        ? [...CURSOR_AGENT_SETTING_SOURCES]
-        : CURSOR_AGENT_SETTING_SOURCES.filter((source) => source !== "project"),
+      // A captain loads only enterprise hooks. Other sources add MCP servers, hooks and skills.
+      // The user's own rules come through the request context.
+      settingSources:
+        input.captain === true
+          ? ["mdm"]
+          : cursorLoadsProjectLayer(input.runtimePolicy, input.platform)
+            ? [...CURSOR_AGENT_SETTING_SOURCES]
+            : CURSOR_AGENT_SETTING_SOURCES.filter((source) => source !== "project"),
       sandboxOptions: {
         enabled: policy.sandboxEnabled,
       },
@@ -3256,12 +3268,13 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
 
         const resolveWorkspaceMcpServers = (
           runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+          environment: NodeJS.ProcessEnv,
         ) =>
           runtimePolicy.cwd === null
             ? Effect.succeed({})
             : cursorWorkspaceMcpServers(
                 runtimePolicy.cwd,
-                adapterOptions.environment,
+                environment,
                 cursorLoadsProjectLayer(runtimePolicy, platform),
               ).pipe(
                 Effect.provideService(FileSystem.FileSystem, fileSystem),
@@ -3527,8 +3540,10 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
             runtimePolicy: turnInput.runtimePolicy,
             pullRequestLinking: !captain,
           });
-          // Resend only on a new/compacted/rewound conversation or when the model changes.
-          const sendRuntimeInstructions = delivered.runtime !== runtimeInstructions;
+          // Resend only on a new/compacted/rewound conversation or when the instructions change.
+          // They name the turn's model, so they stay on the prompt: changing the durable rule
+          // rebuilds the cached prompt.
+          const sendRuntimeInstructions = told.runtime !== runtimeInstructions;
           const text = sendRuntimeInstructions
             ? userText.length === 0
               ? runtimeInstructions
@@ -3718,7 +3733,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               // Restricted agents open without project settings, so their rules come separately.
               const projectRules = captain
                 ? ("user" as const)
-                : !cursorLoadsProjectConfig(turnInput.runtimePolicy, platform);
+                : !cursorLoadsProjectLayer(turnInput.runtimePolicy, platform);
               // A replay resends the stopped request as written, with any instructions it carried.
               const { message, prompt, instructions, runtimeInstructions } =
                 resume === "native"
@@ -4025,21 +4040,19 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                       context,
                       status,
                       ...(status === "failed"
-                        ? {
-                            failure:
-                              transportFailure === undefined
-                                ? makeProviderFailure({
-                                    cause: result.error,
-                                    message: result.error?.message,
-                                    class: CursorAgentSdk.isCursorUsageLimitError(result.error)
-                                      ? "usage_limit"
-                                      : "provider_error",
-                                  })
-                                : makeProviderFailure({
-                                    message: transportFailure,
-                                    class: "transport_error",
-                                  }),
-                          }
+                        ? transportFailure === undefined
+                          ? cursorTurnFailure({
+                              cause: result.error,
+                              // makeProviderFailure never reads a cause's own text.
+                              message: result.error?.message,
+                              class: "provider_error",
+                            })
+                          : {
+                              failure: makeProviderFailure({
+                                message: transportFailure,
+                                class: "transport_error",
+                              }),
+                            }
                         : {}),
                     });
                   }
@@ -4512,17 +4525,14 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                 ]);
               // A shell the discarded runs left running must not wake the rewound thread. Only the
               // session that started it can stop it, so this runs before any session is replaced.
-              const stopDiscardedShells = stopBackgroundShells(rollbackInput.providerThread.id);
+              yield* stopBackgroundShells(rollbackInput.providerThread.id);
               const now = yield* DateTime.now;
-              if (target.type === "provider_turn") {
-                const keptRunId = target.providerTurn.nativeTurnRef?.nativeId;
-                if (keptRunId == null) {
-                  return yield* new ProviderAdapter.ProviderAdapterProtocolError({
-                    driver: CursorAgentSdk.CURSOR_PROVIDER,
-                    detail: `Provider turn ${target.providerTurn.id} has no Grok Build run id.`,
-                  });
-                }
-                yield* stopDiscardedShells;
+              const keptRunId =
+                target.type === "provider_turn"
+                  ? nativeRunAt(target.providerTurn, rollbackInput.providerThreadTurns)
+                  : undefined;
+              // A fork starts after the conversation it copied, which it keeps.
+              if (keptRunId != null || rollbackInput.providerThread.forkedFrom !== null) {
                 const agent = yield* openAgent({
                   operation: "resume",
                   agentId: nativeThreadId(rollbackInput.providerThread),
@@ -4564,7 +4574,6 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                 }
               }
               // The first run starts without a checkpoint, so there is nothing to rewind onto.
-              yield* stopDiscardedShells;
               const opened = yield* openAgent({
                 operation: "create",
                 threadId,
