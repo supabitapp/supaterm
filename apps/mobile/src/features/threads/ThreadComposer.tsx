@@ -80,6 +80,7 @@ import {
   useComposerDraft,
   useComposerDraftResetGeneration,
 } from "../../state/use-composer-drafts";
+import { useDraftSender } from "../../state/composerDraftSend";
 import { keptQueuedEditAttachments, type QueuedRunEdit } from "../../state/queued-run-edit";
 import {
   composerContextSendBlockReason,
@@ -700,6 +701,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     focusFinish,
   } = useDictationAccessibilityFocus();
   const canSend = canSubmitDraft && hasContent && !isSubmissionLocked;
+  useDraftSender(
+    composerDraftKey,
+    canSubmitDraft && !isSubmissionLocked && !props.hidden
+      ? nativePasteSubmit.sendAfterCommit
+      : null,
+  );
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reports the composer's expanded state to the host screen, which lays out its chrome around it
   useEffect(() => {

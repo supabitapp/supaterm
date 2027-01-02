@@ -77,7 +77,7 @@ On mobile, tap the model name to search or filter by provider, and star a model 
 
 ## Quote an assistant response
 
-Select a passage in an assistant response or a [page the agent published](./html-renders.md) and choose **Quote**. Add a comment if you want to explain what to change. Your message shows a short excerpt followed by your comment.
+Select a passage in an assistant response or a [page the agent published](./html-renders.md) and choose **Quote**. Add a comment if you want to explain what to change. **Save** keeps the quote in your draft so you can add more, and **Send** sends the message right away. Your message shows a short excerpt followed by your comment.
 
 Select the excerpt to read the full quote or return to the source, and edit your comment while the quote is in your draft. If the source changes, the saved quote stays readable.
 

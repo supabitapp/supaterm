@@ -3,6 +3,7 @@ import {
   type AssistantCitation,
 } from "@supaterm/contracts/assistantCitations";
 import {
+  assistantCitationCommentChanged,
   collectAssistantCitations,
   formatAssistantCitationHref,
   serializeAssistantCitation,
@@ -13,11 +14,6 @@ type AssistantCitationCommentDismissal =
   | { kind: "commit"; comment: string }
   | { kind: "close" }
   | { kind: "keep-open" };
-
-/** Whether a comment draft differs from the saved comment; whitespace at either end does not count. */
-export function assistantCitationCommentChanged(draft: string, savedComment: string | undefined) {
-  return draft.trim() !== (savedComment ?? "").trim();
-}
 
 export function resolveAssistantCitationCommentDismissal({
   reason,
