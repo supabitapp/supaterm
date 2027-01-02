@@ -165,6 +165,7 @@ it.layer(layerTest)("CursorDriver", (it) => {
               }),
           }),
         );
+        expect(instance.investigatesCheckout).toBe(true);
         expect((yield* instance.snapshot.refresh).auth.status).toBe("unauthenticated");
         const skills = instance.snapshotForCwd!(home).pipe(
           Effect.map((snapshot) => snapshot.skills?.map((skill) => skill.name)),

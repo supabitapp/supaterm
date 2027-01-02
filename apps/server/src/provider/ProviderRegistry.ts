@@ -595,7 +595,7 @@ const snapshotInstanceKey = (provider: ServerProvider): ProviderInstanceId => {
 // `ProviderInstanceRegistry` rebuilds an instance (e.g. because its settings
 // changed), a fresh source rides the new PubSub instead of a closed one.
 const buildSnapshotSource = (instance: ProviderInstance): ProviderSnapshotSource => ({
-  supportsReviewGuides: instance.textGeneration.supportsReviewGuides === true,
+  supportsReviewGuides: instance.investigatesCheckout === true,
   instanceId: instance.instanceId,
   driverKind: instance.driverKind,
   getSnapshot: instance.snapshot.getSnapshot,

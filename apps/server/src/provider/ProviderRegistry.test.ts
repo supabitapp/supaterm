@@ -2024,6 +2024,7 @@ it.layer(
             },
             orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
             textGeneration: {} as ProviderInstance["textGeneration"],
+            investigatesCheckout: true,
           } satisfies ProviderInstance;
           const layerInstanceRegistry = Layer.succeed(
             ProviderInstanceRegistry.ProviderInstanceRegistry,
@@ -2054,6 +2055,8 @@ it.layer(
               (yield* registry.getProviders)[0]?.models,
               refreshedProvider.models,
             );
+            // Clients offer the provider for review guides only when its snapshot says so.
+            assert.isTrue((yield* registry.getProviders)[0]?.supportsReviewGuides);
           }).pipe(
             Effect.provide(
               ProviderRegistry.layer.pipe(
