@@ -38,7 +38,8 @@ import { allReachableShellsLiveAtom } from "../../state/shell";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
+import { fleetConsentText } from "@supaterm/client-runtime/state/fleet";
 
 /** A link handed over by the OS is a plain click: nothing about it asks for the browser. */
 const externalClick = {
@@ -87,6 +88,7 @@ function threadShowingBrowser(
 
 export function DesktopWebLinkCoordinator() {
   const gt = useGT();
+  const messages = useMessages();
   const router = useRouter();
   const { connectPairing, notifyConnected } = useConnectEnvironment();
   const primaryEnvironment = usePrimaryEnvironment();
@@ -136,15 +138,19 @@ export function DesktopWebLinkCoordinator() {
     if (pairedUrlsRef.current.has(pairingUrl)) return;
     // The origin keeps the scheme visible, so a plain HTTP backend is not mistaken for HTTPS.
     let origin: string;
+    let fleet: boolean;
     try {
-      origin = connectionAddressLabel(
-        new URL(resolveRemotePairingTarget({ pairingUrl }).httpBaseUrl).origin,
-      );
+      const target = resolveRemotePairingTarget({ pairingUrl });
+      origin = connectionAddressLabel(new URL(target.httpBaseUrl).origin);
+      fleet = target.fleet?.kind === "app";
     } catch (error) {
       reportPairingFailure(error);
       return;
     }
-    const confirmed = await requestConfirmDialog(gt`Connect to ${{ origin }}?`);
+    const question = gt`Connect to ${{ origin }}?`;
+    const confirmed = await requestConfirmDialog(
+      fleet ? `${question}\n${fleetConsentText("app", messages)}` : question,
+    );
     if (!confirmed) return;
     const result = await connectPairing({ pairingUrl });
     if (result._tag === "Failure") {
@@ -152,7 +158,7 @@ export function DesktopWebLinkCoordinator() {
       return;
     }
     pairedUrlsRef.current.add(pairingUrl);
-    notifyConnected();
+    notifyConnected(result.value.fleet);
   };
 
   const startThread = async (

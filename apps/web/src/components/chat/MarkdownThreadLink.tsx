@@ -20,6 +20,7 @@ import {
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { openLinkedThreadRead } from "../../lib/sideThreadNavigation";
 import { useEnvironmentConnected, useEnvironmentSaved } from "../../state/environments";
+import { useTurnsOnWhenOpened } from "../../state/fleet";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useLinkedThreadLabel } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
@@ -111,8 +112,9 @@ export function MarkdownThreadLink(props: {
   const saved = useEnvironmentSaved(environmentId);
   const connected = useEnvironmentConnected(environmentId);
   // A thread on a machine this client is not connected to still reads through the one that links to it.
+  const turnsOn = useTurnsOnWhenOpened(environmentId);
   const linkedLabel = useLinkedThreadLabel(
-    connected || environmentId === props.environmentId ? null : props.environmentId,
+    connected || turnsOn || environmentId === props.environmentId ? null : props.environmentId,
     environmentId,
   );
   const panelRef = props.threadRef;
@@ -166,7 +168,7 @@ export function MarkdownThreadLink(props: {
       />
     );
   }
-  if (missing && resolved === null && childRef === null && !mayBeOmitted) {
+  if (missing && resolved === null && childRef === null && !mayBeOmitted && !turnsOn) {
     const unknown = unknownThreadLinkLabel(props.link, props.environmentId, messages);
     return <UnresolvedChip label={props.label ?? unknown} tooltip={unknown} />;
   }

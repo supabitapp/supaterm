@@ -1006,6 +1006,8 @@ export interface AddProjectEnvironmentOption {
   readonly isPrimary: boolean;
   readonly pinned?: boolean;
   readonly isConnected: boolean;
+  /** A fleet computer that is switched off. Picking it turns it on. */
+  readonly turnsOn?: boolean;
   readonly status: string;
 }
 

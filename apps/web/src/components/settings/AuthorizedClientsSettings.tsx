@@ -6,7 +6,6 @@ import {
   clientSessionDetails,
   clientSessionName,
   clientSessionStatus,
-  type DeviceInvitation,
   isClientSessionLive,
   isTailscaleHttpsEndpoint,
   pairingShareOptions,
@@ -35,6 +34,7 @@ import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { CopyRelayInvitation } from "./CopyRelayInvitation";
+import type { CreatedInvitation } from "./createdInvitation";
 import { CreatePairingLinkDialog } from "./CreatePairingLinkDialog";
 import { formatAccessTimestamp } from "./ConnectionsSettings.logic";
 import { useNowSecond } from "../../hooks/useNowSecond";
@@ -178,7 +178,7 @@ type PairingLinkListRowProps = {
   pairingLink: AccessPairingLink;
   /** The environment isn't answering, so the link may have ended since it was listed. */
   mayBeUsed?: boolean;
-  invitation: DeviceInvitation | undefined;
+  invitation: CreatedInvitation | undefined;
   onShowInvitation: (id: string) => void;
   /** Whether this page is served by the environment the link pairs with. */
   servedByEnvironment: boolean;
@@ -214,7 +214,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const credential = invitation?.credential;
   const { endpoints, pairingHints } = resolvePairingLinkRoutes(
     advertisedEndpoints,
-    currentPairingHints,
+    { ...currentPairingHints, fleet: invitation?.fleet },
     invitation?.kind === "credential" ? invitation.relay : undefined,
     relaySettings,
   );
@@ -583,11 +583,22 @@ type ConnectedClientListRowProps = {
   revokingClientSessionId: string | null;
   onRevokeSession: (sessionId: AccessClientSession["sessionId"]) => void;
   canRevoke: boolean;
+  /** It signed in through the fleet, so a revoke here ends its access to this computer alone. */
+  throughFleet: boolean;
 };
+
+function ClientMark({ children }: { readonly children: ReactNode }) {
+  return (
+    <span className="shrink-0 whitespace-nowrap text-3xs text-muted-foreground/80 rounded-md border border-border/50 bg-muted/50 px-1 py-0.5">
+      {children}
+    </span>
+  );
+}
 
 const ConnectedClientListRow = memo(function ConnectedClientListRow({
   environmentId,
   clientSession,
+  throughFleet,
   revokingClientSessionId,
   onRevokeSession,
   canRevoke,
@@ -632,9 +643,14 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
                 {primaryLabel}
               </h3>
               {clientSession.current ? (
-                <span className="shrink-0 whitespace-nowrap text-3xs text-muted-foreground/80 rounded-md border border-border/50 bg-muted/50 px-1 py-0.5">
+                <ClientMark>
                   <T>This device</T>
-                </span>
+                </ClientMark>
+              ) : null}
+              {throughFleet ? (
+                <ClientMark>
+                  <T context="mark on a computer that is reached through the user's fleet">Fleet</T>
+                </ClientMark>
               ) : null}
             </div>
             <p className="text-xs text-muted-foreground wrap-anywhere">
@@ -655,7 +671,11 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
               disabled={!canRevoke}
               pending={revokingClientSessionId === clientSession.sessionId}
               tooltip={gt`Revoke this client's access`}
-              armedTooltip={gt`Click again to revoke ${{ client: primaryLabel }}. Paired devices need a new link to reconnect.`}
+              armedTooltip={
+                throughFleet
+                  ? gt`Click again to revoke ${{ client: primaryLabel }} on this computer only. To take it off every computer, use Settings → Environments → Fleet.`
+                  : gt`Click again to revoke ${{ client: primaryLabel }}. Paired devices need a new link to reconnect.`
+              }
               onRevoke={() => onRevokeSession(clientSession.sessionId)}
             />
           </div>
@@ -720,9 +740,11 @@ type PairingClientsListProps = {
   isLoading: boolean;
   mayBeUsed?: boolean;
   pairingLinks: ReadonlyArray<AccessPairingLink>;
-  invitations: ReadonlyMap<string, DeviceInvitation>;
+  invitations: ReadonlyMap<string, CreatedInvitation>;
   onShowInvitation: (id: string) => void;
   clientSessions: ReadonlyArray<AccessClientSession>;
+  /** The sessions that came through the fleet. */
+  fleetSessionIds: ReadonlySet<AccessClientSession["sessionId"]>;
   revokingPairingLinkId: string | null;
   revokingClientSessionId: string | null;
   onRevokePairingLink: (id: string) => void;
@@ -745,6 +767,7 @@ export const PairingClientsList = memo(function PairingClientsList({
   invitations,
   onShowInvitation,
   clientSessions,
+  fleetSessionIds,
   revokingPairingLinkId,
   revokingClientSessionId,
   onRevokePairingLink,
@@ -781,6 +804,7 @@ export const PairingClientsList = memo(function PairingClientsList({
           environmentId={environmentId}
           key={clientSession.sessionId}
           clientSession={clientSession}
+          throughFleet={fleetSessionIds.has(clientSession.sessionId)}
           revokingClientSessionId={revokingClientSessionId}
           onRevokeSession={onRevokeClientSession}
           canRevoke={canRevokeRow}

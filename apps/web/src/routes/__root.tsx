@@ -38,6 +38,7 @@ import { getCodexMicroBridge } from "../components/codexMicro/codexMicroBridge";
 import { SidePulseCoordinator } from "../components/sidePulse/SidePulseCoordinator";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
 import { isShellLessPage } from "../components/sidebar/mainAppLocation";
+import { FleetPairingCoordinator } from "../components/FleetPairingCoordinator";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
 import { ChatGptWelcomeCoordinator } from "../components/settings/ChatGptWelcomeCoordinator";
 import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
@@ -200,6 +201,7 @@ function RootRouteBranch() {
       <ThreadGroupDialogHost />
       <GuestShareDialogHost />
       <ProjectCloneToastCoordinator />
+      {primaryEnvironmentAuthenticated ? <FleetPairingCoordinator /> : null}
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />
       <CaptainLinkDialogHost />

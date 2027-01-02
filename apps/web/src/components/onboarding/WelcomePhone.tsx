@@ -18,11 +18,8 @@ import { useEnvironmentSessionState } from "../../state/session";
 import { CreatePairingLinkDialog } from "../settings/CreatePairingLinkDialog";
 import { PairingLinkCreatedDialog } from "../settings/PairingLinkCreatedDialog";
 import { isPublicRelayActive, usePublicRelayStatus } from "../settings/PublicRelaySettings";
-import {
-  invitationDetails,
-  resolvePairingShareValue,
-  type DeviceInvitation,
-} from "@supaterm/client-runtime/environment-access";
+import { resolvePairingShareValue } from "@supaterm/client-runtime/environment-access";
+import { type CreatedInvitation, createdInvitationDetails } from "../settings/createdInvitation";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { BrandQrCode } from "./BrandQrCode";
@@ -119,7 +116,7 @@ function PhonePairing({
   const status = usePublicRelayStatus(enabled ? environmentId : null);
   const mode = enabled ? "words" : "direct";
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [invitation, setInvitation] = useState<DeviceInvitation | null>(null);
+  const [invitation, setInvitation] = useState<CreatedInvitation | null>(null);
   const access = useEnvironmentQuery(
     invitation ? authEnvironment.accessChanges({ environmentId, input: null }) : null,
   );
@@ -153,11 +150,12 @@ function PhonePairing({
         <PairingLinkCreatedDialog
           key={invitation.id}
           finalFocus={triggerRef}
-          {...invitationDetails(invitation, access, ({ credential, relay }) =>
+          {...createdInvitationDetails(invitation, access, ({ credential, relay }) =>
             resolvePairingShareValue(credential, relay?.relayEndpoint, {
               environmentId,
               irohRelayUrls: relay?.irohRelayUrls,
               routes: config.directEndpoints?.map((endpoint) => endpoint.httpBaseUrl),
+              fleet: invitation.fleet,
             }),
           )}
           onClose={() => setInvitation(null)}

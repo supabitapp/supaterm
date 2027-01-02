@@ -161,6 +161,7 @@ function SourceLinkRow({
     await linkAt(next);
   };
   if (!canList) return null;
+  const throughFleet = current?.fleet === true;
   const relinkAccess =
     row.canRelink && row.value !== null && row.value !== LINK_OFF ? row.value : null;
   return (
@@ -171,7 +172,13 @@ function SourceLinkRow({
             Agents on <Var>{source.label}</Var>
           </T>
         </span>
-        {row.note === null ? null : <span className="block text-muted-foreground">{row.note}</span>}
+        {throughFleet ? (
+          <span className="block text-muted-foreground">
+            <T>Through the fleet</T>
+          </span>
+        ) : row.note === null ? null : (
+          <span className="block text-muted-foreground">{row.note}</span>
+        )}
       </span>
       <span className="flex items-center gap-2">
         {row.expired && row.canForget ? (
@@ -211,7 +218,7 @@ function SourceLinkRow({
             </SelectValue>
           </SelectTrigger>
           <SelectPopup alignItemWithTrigger={false}>
-            <SelectItem value={LINK_OFF} disabled={!row.canForget}>
+            <SelectItem value={LINK_OFF} disabled={throughFleet || !row.canForget}>
               {gt({ context: "agent link turned off" })`Off`}
             </SelectItem>
             {AuthMcpClientAccess.literals.map((option) => (

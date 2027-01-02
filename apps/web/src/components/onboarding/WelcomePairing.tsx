@@ -9,6 +9,7 @@ import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { connectPairing } from "../../connection/onboarding";
+import { useConnectEnvironment } from "../../hooks/useConnectEnvironment";
 import { isImeComposing } from "../../lib/imeComposition";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { InstallSupatermCommands } from "../InstallSupatermCommands";
@@ -29,6 +30,7 @@ export function WelcomePairing({
   const router = useRouter();
   const desktopBridge = window.desktopBridge;
   const connectPairingEnvironment = useAtomCommand(connectPairing, { reportFailure: false });
+  const { notifyConnected } = useConnectEnvironment();
   const invitation = usePairingInvitation(desktopBridge);
   const [isPairing, setIsPairing] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -48,8 +50,10 @@ export function WelcomePairing({
     const result = await connectPairingEnvironment({ pairingUrl: resolved.pairingUrl });
     setIsPairing(false);
     if (result._tag === "Success") {
+      const { environmentId, fleet } = result.value;
+      if (fleet !== undefined) notifyConnected(fleet);
       // Setup may be left mid-pairing, now that Settings opens during first run.
-      if (router.state.location.href === pairedFrom) onPaired(result.value);
+      if (router.state.location.href === pairedFrom) onPaired(environmentId);
       return;
     }
     if (isAtomCommandInterrupted(result)) return;

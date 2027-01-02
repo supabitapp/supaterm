@@ -77,7 +77,7 @@ describe("desktop connection registration", () => {
   it("registers only the link unlocked by the words and keeps both out of the response", async () => {
     const { pairingUrl, ...request } = connectionRequest;
     const pairingWords = "violin garden tiger lamp";
-    const register = vi.fn(async () => AsyncResult.success(environmentId));
+    const register = vi.fn(async () => AsyncResult.success({ environmentId }));
     const response = await handleDesktopAppConnectionRequest(
       { ...request, pairingWords },
       register,
@@ -106,7 +106,7 @@ describe("desktop connection registration", () => {
     let completed = false;
     const response = handleDesktopAppConnectionRequest(connectionRequest, async () => {
       markStarted();
-      return AsyncResult.success(await registration);
+      return AsyncResult.success({ environmentId: await registration });
     }).then((value) => {
       completed = true;
       return value;

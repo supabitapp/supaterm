@@ -32,7 +32,7 @@ const OVERSIZED_LABEL = "x".repeat(2400);
 function setup(request: HostedPairingRequest) {
   state.request = request;
   state.connect.mockReset();
-  state.connect.mockResolvedValue(AsyncResult.success(undefined));
+  state.connect.mockResolvedValue(AsyncResult.success({ environmentId: "backend" }));
 }
 
 it.each([

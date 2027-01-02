@@ -17,6 +17,7 @@ import { cn } from "~/lib/utils";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { usePreparedConnection } from "~/state/session";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
+import { AppWindowIcon } from "@supaterm/icons";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { msg, useMessages, mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
@@ -115,7 +116,7 @@ export function EnvironmentRow({
   className,
   children,
 }: {
-  readonly kind: EnvironmentMachineKind;
+  readonly kind: EnvironmentMachineKind | "app";
   readonly label: string;
   /** Beside the name; plain text renders as a muted note. */
   readonly status?: ReactNode;
@@ -128,6 +129,7 @@ export function EnvironmentRow({
   readonly className?: string;
   readonly children?: ReactNode;
 }) {
+  const iconClassName = cn("size-4 text-muted-foreground", dimmed && "opacity-60");
   return (
     <div
       className={cn(
@@ -136,11 +138,11 @@ export function EnvironmentRow({
         className,
       )}
     >
-      <EnvironmentMachineIcon
-        aria-hidden
-        kind={kind}
-        className={cn("size-4 text-muted-foreground", dimmed && "opacity-60")}
-      />
+      {kind === "app" ? (
+        <AppWindowIcon aria-hidden className={iconClassName} />
+      ) : (
+        <EnvironmentMachineIcon aria-hidden kind={kind} className={iconClassName} />
+      )}
       <div className={cn("min-w-0 @max-xl/env-row:col-span-2", dimmed && "opacity-60")}>
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <p

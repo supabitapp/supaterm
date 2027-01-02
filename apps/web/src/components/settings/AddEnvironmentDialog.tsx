@@ -50,6 +50,7 @@ import {
   updateRemotePairingCode,
   resolveRemotePairingForm,
 } from "./remotePairingForm";
+import type { PairingFleetOutcome } from "@supaterm/client-runtime/connection";
 import { connectSshEnvironment as connectSshEnvironmentAtom } from "~/connection/onboarding";
 import { useConnectEnvironment } from "~/hooks/useConnectEnvironment";
 import { useEnvironmentQuery } from "~/state/query";
@@ -156,7 +157,7 @@ export function AddEnvironmentDialog({
     }
     onOpenChange(nextOpen);
   };
-  const finishConnection = (session: number) => {
+  const finishConnection = (session: number, fleet?: PairingFleetOutcome) => {
     setIsAddingSavedBackend(false);
     if (session !== savedBackendSessionRef.current) return;
     handleOpenChange(false);
@@ -166,7 +167,7 @@ export function AddEnvironmentDialog({
         title: gt`Route added`,
       });
     } else {
-      notifyConnected();
+      notifyConnected(fleet);
     }
   };
 
@@ -272,7 +273,7 @@ export function AddEnvironmentDialog({
       return;
     }
 
-    finishConnection(session);
+    finishConnection(session, result.value.fleet);
   };
 
   const handleSavedBackendSshFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

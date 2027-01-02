@@ -3,7 +3,9 @@ import {
   buildPairingUrl,
   getPairingTokenFromUrl,
   readHostedPairingRequest,
+  type PairingFleetHint,
   readPairingAppLink,
+  resolveRemotePairingTarget,
 } from "@supaterm/shared/remote";
 
 export interface RemotePairingForm {
@@ -44,6 +46,16 @@ export function parsePairingUrlFields(
       : null;
   } catch {
     return null;
+  }
+}
+
+/** The fleet a pasted invitation is for. Words say only once they have been joined. */
+export function invitationFleet(input: InvitationInput): PairingFleetHint | undefined {
+  if (typeof input === "string" || !input.pairingUrl) return undefined;
+  try {
+    return resolveRemotePairingTarget({ pairingUrl: input.pairingUrl }).fleet;
+  } catch {
+    return undefined;
   }
 }
 

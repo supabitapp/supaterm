@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { useAtomValue } from "@effect/atom-react";
+import { useAtom, useAtomValue } from "@effect/atom-react";
+import { fleetConsentText } from "@supaterm/client-runtime/state/fleet";
 import {
   AuthAccessWriteScope,
   AuthDiagnosticsReadScope,
@@ -33,9 +34,12 @@ import { type RefObject, useEffect, useId, useState } from "react";
 
 import { WEBSITE_URL } from "~/branding";
 import { authEnvironment } from "~/state/auth";
+import { useEnvironmentLabel } from "~/state/environments";
+import { fleetEnvironment, pairDeviceRequestAtom, useInvitingFleet } from "~/state/fleet";
 import { serverEnvironment } from "~/state/server";
 import { readEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { type CreatedInvitation, fleetAppInvitation } from "./createdInvitation";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import {
@@ -57,7 +61,6 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   invitationFromWords,
   togglePairingScopeSelection,
-  type DeviceInvitation,
   type PairingMode,
 } from "@supaterm/client-runtime/environment-access";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -109,7 +112,7 @@ export function CreatePairingLinkDialog({
   readonly triggerVariant?: "default" | "outline";
   readonly mode: PairingMode;
   readonly delegatableScopes: ReadonlyArray<AuthEnvironmentScope>;
-  readonly onCreated: (invitation: DeviceInvitation) => void;
+  readonly onCreated: (invitation: CreatedInvitation) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -120,6 +123,7 @@ export function CreatePairingLinkDialog({
   const createPairingWords = useAtomCommand(authEnvironment.createPairingWords, {
     reportFailure: false,
   });
+  const inviteToFleet = useAtomCommand(fleetEnvironment.invite, { reportFailure: false });
   const revoke = useAtomCommand(authEnvironment.revokePairingLink);
   const supportsPush = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
@@ -130,7 +134,18 @@ export function CreatePairingLinkDialog({
   );
   const permissionsId = useId();
   const labelId = useId();
-  const [open, setOpen] = useState(false);
+  const reachId = useId();
+  const [opened, setOpened] = useState(false);
+  // Fleet sends the user here to pair an app, with this dialog already open.
+  const [requested, setRequested] = useAtom(pairDeviceRequestAtom);
+  const open = opened || requested === environmentId;
+  const setOpen = (next: boolean) => {
+    setOpened(next);
+    if (!next && requested !== null) setRequested(null);
+  };
+  const environmentLabel = useEnvironmentLabel(environmentId) ?? "";
+  const [onlyHere, setOnlyHere] = useState(false);
+  const invitingFleet = useInvitingFleet(environmentId, open);
   const [label, setLabel] = useState("");
   const [preset, setPreset] = useState<(typeof PERMISSION_PRESETS)[number]["value"]>("standard");
   const [customScopes, setCustomScopes] = useState<ReadonlyArray<AuthGrantScope>>([]);
@@ -159,7 +174,14 @@ export function CreatePairingLinkDialog({
       .map(({ title }) => m(title))
       .join(" · ");
   };
-  const canCreate = selectedScopes.length > 0 && (mode === "direct" || canPrepareRelay);
+  const fullAccess = AuthStandardClientScopes.every((scope) =>
+    selectedScopes.some((selected) => selected === scope),
+  );
+  const fleetId = fullAccess && !onlyHere ? invitingFleet.fleetId : null;
+  const canCreate =
+    selectedScopes.length > 0 &&
+    !(fullAccess && invitingFleet.pending) &&
+    (fleetId !== null || mode === "direct" || canPrepareRelay);
   const mayCreate = () =>
     !pending &&
     canCreate &&
@@ -176,7 +198,29 @@ export function CreatePairingLinkDialog({
     const { signal } = controller;
     setRequestInFlight(controller);
     const request = { environmentId, input: access() };
+    const { label: deviceName } = request.input;
     const result = await settlePromise(async () => {
+      if (fleetId !== null) {
+        const invited = await inviteToFleet({
+          environmentId,
+          input: {
+            kind: "app",
+            words: mode === "words",
+            ...(deviceName === undefined ? {} : { label: deviceName }),
+          },
+        });
+        if (invited._tag === "Failure") {
+          if (isAtomCommandInterrupted(invited)) return;
+          throw squashAtomCommandFailure(invited);
+        }
+        if (signal.aborted) {
+          await revoke({ environmentId, input: { id: invited.value.id } });
+          return;
+        }
+        setOpen(false);
+        onCreated(fleetAppInvitation(environmentId, invited.value));
+        return;
+      }
       let relay: RelayConnectionInfo | undefined;
       if (mode === "words") {
         const words = await createPairingWords(request);
@@ -242,6 +286,7 @@ export function CreatePairingLinkDialog({
         setLabel("");
         setPreset("standard");
         setCustomScopes([]);
+        setOnlyHere(false);
         setOpen(true);
       }}
     >
@@ -348,6 +393,39 @@ export function CreatePairingLinkDialog({
                 </div>
               </RadioGroup>
             </div>
+            {invitingFleet.fleetId === null ? null : (
+              <div className="grid gap-1.5">
+                <Label id={reachId} render={<span />}>
+                  <T>Computers it can use</T>
+                </Label>
+                <RadioGroup
+                  aria-labelledby={reachId}
+                  value={fleetId === null ? "computer" : "fleet"}
+                  disabled={pending}
+                  onValueChange={(value) => setOnlyHere(value === "computer")}
+                >
+                  <div className="divide-y divide-border overflow-hidden rounded-xl border">
+                    <label className={`${permissionRow} items-center has-checked:bg-primary/5`}>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium">
+                          <T>Every computer in the fleet</T>
+                        </span>
+                        <span className="block text-pretty text-xs leading-5 text-muted-foreground">
+                          {fullAccess ? fleetConsentText("app", m) : gt`Needs full access.`}
+                        </span>
+                      </span>
+                      <Radio value="fleet" disabled={!fullAccess} />
+                    </label>
+                    <label className={`${permissionRow} items-center has-checked:bg-primary/5`}>
+                      <span className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">
+                        {gt`Only ${{ computer: environmentLabel }}`}
+                      </span>
+                      <Radio value="computer" />
+                    </label>
+                  </div>
+                </RadioGroup>
+              </div>
+            )}
             {preset === "custom" ? (
               <div className="overflow-hidden rounded-xl border">
                 <ScrollArea scrollFade chainVerticalScroll className="sm:max-h-64">

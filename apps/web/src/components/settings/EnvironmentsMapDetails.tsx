@@ -786,7 +786,7 @@ function LinkDetails({
               {gt({ context: "button: also link the second machine to the first one" })`Link back…`}
             </Button>
           ) : null}
-          {canUnlink ? (
+          {canUnlink && !link.fleet ? (
             <Button
               size="xs"
               variant="destructive-outline"
@@ -805,7 +805,9 @@ function LinkDetails({
             <AccessMeter access={link.access} className="text-foreground/80" />
             {m(access.label)}
           </span>
-          <span className="text-muted-foreground">{m(access.description)}</span>
+          <span className="text-muted-foreground">
+            {link.fleet ? gt`Through the fleet` : m(access.description)}
+          </span>
         </dd>
         <dt className={term}>{gt({ context: "state of a link between two machines" })`Status`}</dt>
         <dd

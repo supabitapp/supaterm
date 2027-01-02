@@ -1,6 +1,7 @@
 import type { DesktopBridge } from "@supaterm/contracts/ipc";
 import { connectionAddressLabel } from "@supaterm/client-runtime/connection";
 import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairingWords";
+import { fleetConsentText } from "@supaterm/client-runtime/state/fleet";
 import { joinPairingWords, pairingWordsIn } from "../../connection/pairingWords";
 import { XIcon } from "@supaterm/icons";
 import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
@@ -9,7 +10,7 @@ import { type KeyboardEventHandler, useId, useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { type InvitationInput, parsePairingUrlFields } from "./remotePairingForm";
+import { type InvitationInput, invitationFleet, parsePairingUrlFields } from "./remotePairingForm";
 
 export function usePairingInvitation(bridge: DesktopBridge | undefined) {
   const gt = useGT();
@@ -66,6 +67,7 @@ export function PairingInvitationField({
   readonly onKeyDown: KeyboardEventHandler<HTMLInputElement>;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const id = useId();
   const pasted = typeof value !== "string";
   const label = wordsSupported && !pasted ? gt`Pairing words` : gt`Invitation`;
@@ -137,6 +139,9 @@ export function PairingInvitationField({
           </Button>
         ) : null}
       </div>
+      {invitationFleet(value)?.kind === "app" ? (
+        <p className="text-xs text-pretty text-muted-foreground">{fleetConsentText("app", m)}</p>
+      ) : null}
     </div>
   );
 }
