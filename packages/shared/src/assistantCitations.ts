@@ -40,6 +40,11 @@ export function withAssistantCitationComment(
   return trimmedComment ? { ...source, comment: trimmedComment } : source;
 }
 
+/** Whether saving this comment would change the citation's. */
+export function assistantCitationCommentChanged(draft: string, savedComment: string | undefined) {
+  return draft.trim() !== (savedComment ?? "").trim();
+}
+
 export function formatAssistantCitationHref(citation: AssistantCitation): string {
   const path = [citation.environmentId, citation.threadId, citation.messageId]
     .map(encodePathPart)

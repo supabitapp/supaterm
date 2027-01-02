@@ -2,6 +2,7 @@ import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   type AssistantCitation,
 } from "@supaterm/contracts/assistantCitations";
+import { assistantCitationCommentChanged } from "@supaterm/shared/assistantCitations";
 import { T, useGT, Var } from "gt-react";
 import {
   use,
@@ -28,7 +29,6 @@ import { textDirection } from "~/textDirection";
 import { ComposerContextActionsContext } from "../composerContextPresentation";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { assistantCitationCommentChanged } from "./assistantCitationCommentDismissal";
 import { MicrophoneName, VoiceLevelMeter } from "./ComposerSpeechButton";
 
 /** Lets the popover settle the editor's draft when the popover itself is dismissed. */
