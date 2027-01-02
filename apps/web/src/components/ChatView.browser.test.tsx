@@ -2085,6 +2085,10 @@ it("a captain's chat hides its work, takes its threads' approvals and opens them
   await expect.element(work).not.toBeInTheDocument();
 
   const request = page.getByRole("region", { name: `${worker.title} needs you` });
+  await expect.element(request.getByText("Needs approval")).toBeVisible();
+  // The card says it, so the line below the chat does not repeat it.
+  const conversation = page.getByRole("region", { name: "Conversation" });
+  await expect.element(conversation.getByText("1 thread needs you")).not.toBeInTheDocument();
   await userEvent.click(request.getByRole("button", { name: "Approve", exact: true }));
   await vi.waitFor(() =>
     expect(dispatchedCommands()).toContainEqual(

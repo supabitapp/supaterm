@@ -63,6 +63,7 @@ import {
   SquarePenIcon,
   TerminalIcon,
   TimerIcon,
+  ShipWheelIcon,
   UndoIcon,
   XIcon,
   ZapIcon,
@@ -1255,7 +1256,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: [shownStatus?.label, captainLine?.text].filter(Boolean).join(", ") || null,
+    statusLabel:
+      [isCaptain ? gt`Captain` : null, shownStatus?.label, captainLine?.text]
+        .filter(Boolean)
+        .join(", ") || null,
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1594,21 +1598,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return rowEnd;
       case "projectIcon":
         return projectIcon;
-      case "projectName":
-        if (captainLine !== null) {
-          return (
-            <span dir={textDirection(captainLine.text)} className="truncate">
-              {captainLine.text}
-            </span>
-          );
-        }
-        return (
-          props.projectDisplayName && (
-            <span dir={textDirection(props.projectDisplayName)} className="truncate">
-              {props.projectDisplayName}
-            </span>
-          )
+      case "projectName": {
+        const line = captainLine?.text ?? props.projectDisplayName;
+        const text = line && (
+          <span dir={textDirection(line)} className="truncate">
+            {line}
+          </span>
         );
+        return isCaptainCard ? (
+          <span className="flex min-w-0 items-center gap-1">
+            <ShipWheelIcon aria-hidden className="size-3.5 shrink-0" />
+            {text}
+          </span>
+        ) : (
+          text
+        );
+      }
       case "terminals":
         return runningTerminalIds.length ? terminalStatusIcon : null;
       case "pullRequest":

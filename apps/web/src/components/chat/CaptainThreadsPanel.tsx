@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   CAPTAIN_THREAD_GROUPS,
+  captainRequestKindText,
   captainRequestsByThread,
   captainRequestText,
   captainRowThreadKey,
@@ -41,6 +42,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   SearchIcon,
+  ShipWheelIcon,
   SquareIcon,
 } from "@supaterm/icons";
 import { useState, type ReactNode } from "react";
@@ -81,7 +83,7 @@ import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { AgentElapsed } from "./AgentElapsed";
 import { useOwnerWindow } from "~/lib/ownerWindow";
-import { focusCaptainRequest } from "./CaptainRequests";
+import { CAPTAIN_REQUEST_ICON, focusCaptainRequest } from "./CaptainRequests";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { THREAD_DETAILS_PANEL_ROW_CLASS } from "./threadDetailsPanelStyles";
 import { toSubagentElapsedInput } from "./threadSubagentsPanel.logic";
@@ -96,7 +98,7 @@ const GROUP_ICON = {
   failed: { icon: CircleAlertIcon, weight: "fill", className: "text-destructive" },
   working: { icon: CircleDashedIcon, weight: "regular", className: "text-info-foreground" },
   waiting: { icon: CircleIcon, weight: "regular", className: "text-muted-foreground" },
-  done: { icon: CircleCheckIcon, weight: "fill", className: "text-success-foreground" },
+  done: { icon: CircleCheckIcon, weight: "regular", className: "text-muted-foreground" },
   stopped: { icon: CircleSlashIcon, weight: "regular", className: "text-muted-foreground" },
 } as const satisfies Record<CaptainThreadGroup, unknown>;
 
@@ -335,18 +337,29 @@ export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedT
 
   return (
     <div data-testid="captain-threads" className="pb-1.5">
-      <div className="flex min-h-10 items-center gap-0.5 ps-4.5 pe-2 pt-1.5">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <h3 className="shrink-0 text-sm font-semibold text-foreground tabular-nums">
-            {gt`${plural(
-              { count: rows.length },
-              {
-                one: part`${{ count: rows.length }} thread`,
-                other: part`${{ count: rows.length }} threads`,
-              },
-            )}`}
-          </h3>
-          {sharedModel === null ? null : <ModelName model={sharedModel} />}
+      <div className="flex items-start gap-0.5 ps-4.5 pe-2 pt-2.5 pb-1.5">
+        <ShipWheelIcon aria-hidden className="mt-0.5 me-1.5 size-4 shrink-0 text-foreground" />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold text-foreground">{gt`Captain`}</h3>
+          <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground tabular-nums">
+            <span className="shrink-0">
+              {rows.length === 0
+                ? familyRead === "settled" && <T>No threads yet</T>
+                : gt`${plural(
+                    { count: rows.length },
+                    {
+                      one: part`${{ count: rows.length }} thread`,
+                      other: part`${{ count: rows.length }} threads`,
+                    },
+                  )}`}
+            </span>
+            {sharedModel === null ? null : (
+              <>
+                <span aria-hidden>·</span>
+                <ModelName model={sharedModel} />
+              </>
+            )}
+          </p>
         </div>
         {rows.length >= SEARCH_FROM ? (
           <SharedTooltipTrigger
@@ -420,8 +433,8 @@ export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedT
             </Button>
           ) : (
             <T>
-              Threads the captain starts show up here. To hand it one of yours, drag the thread onto
-              the captain in the sidebar.
+              Threads the captain starts show up here. To add one of yours, move it here from its
+              menu or drag it onto the captain in the sidebar.
             </T>
           )}
         </p>
@@ -470,8 +483,7 @@ export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedT
               <ul>
                 {shown.map((row) => {
                   const title = rowTitle(row);
-                  const { icon: Icon, weight, className } = GROUP_ICON[group];
-                  const model = sharedModel === null ? (models.get(row.key) ?? null) : null;
+                  const { icon: GroupIcon, weight, className } = GROUP_ICON[group];
                   const state = rowState(group, row, environmentId);
                   const link = resolveThreadCurrentPullRequestLink(
                     row.childShell?.pullRequests ?? [],
@@ -480,12 +492,10 @@ export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedT
                     group === "needsYou"
                       ? requestByThread.get(captainRowThreadKey(row, environmentId) ?? "")
                       : undefined;
-                  const detail =
-                    request !== undefined
-                      ? captainRequestText(request, m)
-                      : group === "failed"
-                        ? row.childShell?.lastError
-                        : undefined;
+                  const Icon = request ? CAPTAIN_REQUEST_ICON[request.kind] : GroupIcon;
+                  const asks = request && captainRequestText(request, m);
+                  const model = sharedModel === null ? (models.get(row.key) ?? null) : null;
+                  const error = group === "failed" ? row.childShell?.lastError : undefined;
                   return (
                     <li key={row.key} className="relative">
                       <CaptainThreadButton
@@ -511,7 +521,22 @@ export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedT
                           >
                             {title}
                           </span>
-                          {model === null && state === null && link === null ? null : (
+                          {request ? (
+                            <span className="sr-only">
+                              {captainRequestKindText(request.kind, m)}
+                            </span>
+                          ) : null}
+                          {asks ? (
+                            <span
+                              dir={textDirection(asks)}
+                              className={cn(
+                                "truncate text-xs font-normal text-muted-foreground",
+                                link !== null && "pe-16",
+                              )}
+                            >
+                              {asks}
+                            </span>
+                          ) : model === null && state === null && link === null ? null : (
                             <span
                               className={cn(
                                 "flex h-4 min-w-0 items-center gap-1 text-xs font-normal text-muted-foreground tabular-nums",
@@ -523,12 +548,12 @@ export function CaptainThreadsPanel({ threadRef }: { readonly threadRef: ScopedT
                               {state === null ? null : <span className="shrink-0">{state}</span>}
                             </span>
                           )}
-                          {detail ? (
+                          {error ? (
                             <span
-                              dir={textDirection(detail)}
+                              dir={textDirection(error)}
                               className="line-clamp-2 text-xs font-normal whitespace-normal text-muted-foreground"
                             >
-                              {detail}
+                              {error}
                             </span>
                           ) : null}
                         </span>

@@ -108,8 +108,7 @@ interface PendingUserInputBodyProps {
   readonly supportsQuestionAutoDismiss?: boolean;
   /** What to do about a question nobody can answer any more. */
   readonly staleNote?: string;
-  /** Absent where a header above the questions already offers it. */
-  readonly onDismiss?: () => Promise<unknown>;
+  readonly onDismiss: () => Promise<unknown>;
 }
 
 interface PendingUserInputCardProps extends PendingUserInputBodyProps {
@@ -668,7 +667,7 @@ export function PendingUserInputBody(
         ) : (
           <View className="flex-1" />
         )}
-        {props.pendingUserInput.dismissible && props.onDismiss ? (
+        {props.pendingUserInput.dismissible ? (
           <Button
             label={gt`Skip`}
             tone="text"
@@ -676,7 +675,7 @@ export function PendingUserInputBody(
             onPress={() => {
               cancelAutoAdvance();
               playDecisionHaptic(false);
-              void props.onDismiss?.();
+              void props.onDismiss();
             }}
           />
         ) : null}

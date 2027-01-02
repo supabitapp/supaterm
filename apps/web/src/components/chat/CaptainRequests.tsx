@@ -3,6 +3,7 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
   type CaptainRequest,
+  captainRequestKindText,
   captainRequestText,
   isCaptainsOwn,
   pickCaptainRequest,
@@ -32,7 +33,10 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleHelpIcon,
-  XIcon,
+  ExternalLinkIcon,
+  KeyRoundIcon,
+  LinkIcon,
+  ShieldAlertIcon,
 } from "@supaterm/icons";
 import { use, useState, type FormEvent, type ReactNode } from "react";
 
@@ -75,6 +79,14 @@ import {
 const NO_HEADER_ACTION = () => {};
 const NO_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
 
+export const CAPTAIN_REQUEST_ICON = {
+  approval: ShieldAlertIcon,
+  question: CircleHelpIcon,
+  secret: KeyRoundIcon,
+  link: LinkIcon,
+  action: ExternalLinkIcon,
+} as const satisfies Record<CaptainRequest["kind"], unknown>;
+
 type QuestionRequest = Extract<CaptainRequest, { readonly kind: "question" }>;
 
 /** Moves the keyboard to the card once the request just picked is drawn. */
@@ -103,6 +115,7 @@ function QuestionBody({
   const stale = pending.responseCapability === "not_resumable";
   const canRespond = canOperate && !stale;
   const respond = useAtomCommand(threadEnvironment.respondToUserInput, { reportFailure: false });
+  const dismiss = useAtomCommand(threadEnvironment.dismissUserInput, "question dismissal");
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const draftKey = userInputDraftKey(environmentId, threadId, pending.requestId);
@@ -265,6 +278,21 @@ function QuestionBody({
               />
             </div>
           )}
+          {pending.dismissible ? (
+            <Button
+              variant="ghost-muted"
+              size="sm"
+              title={gt`Dismiss question without answering`}
+              disabled={responding || !canOperate}
+              onClick={async () => {
+                setResponding(true);
+                await dismiss({ environmentId, input: { threadId, requestId: pending.requestId } });
+                setResponding(false);
+              }}
+            >
+              {gt`Skip`}
+            </Button>
+          ) : null}
           {/* One click on a single choice already answers; the rest need a way to say they are done. */}
           {active.multiSelect ||
           progress.customAnswer.trim() !== "" ||
@@ -289,14 +317,9 @@ function QuestionBody({
   );
 }
 
-/** Which question of the request this is, and the way out without an answer. */
-function QuestionActions({ request }: { readonly request: QuestionRequest }) {
-  const gt = useGT();
+function QuestionProgress({ request }: { readonly request: QuestionRequest }) {
   const { thread, question: pending } = request;
   const { environmentId, id: threadId } = thread;
-  const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const dismiss = useAtomCommand(threadEnvironment.dismissUserInput, "question dismissal");
-  const [dismissing, setDismissing] = useState(false);
   const draftKey = userInputDraftKey(environmentId, threadId, pending.requestId);
   const index = usePendingUserInputQuestionIndex((state) => state[draftKey] ?? 0);
   const supportsQuestionAutoDismiss = useSupportsQuestionAutoDismiss(environmentId);
@@ -309,22 +332,6 @@ function QuestionActions({ request }: { readonly request: QuestionRequest }) {
         <span className="px-1 text-muted-foreground tabular-nums">
           {index + 1}/{pending.questions.length}
         </span>
-      ) : null}
-      {pending.dismissible ? (
-        <Button
-          variant="ghost-muted"
-          size="icon-xs"
-          aria-label={gt`Dismiss question without answering`}
-          title={gt`Dismiss question without answering`}
-          disabled={dismissing || !canRespond}
-          onClick={async () => {
-            setDismissing(true);
-            await dismiss({ environmentId, input: { threadId, requestId: pending.requestId } });
-            setDismissing(false);
-          }}
-        >
-          <XIcon />
-        </Button>
       ) : null}
     </>
   );
@@ -402,6 +409,7 @@ export function CaptainRequests(props: {
   readonly quietKeys: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const requests = useAtomValue(captainRequestsAtom(props.threadRef));
   const { index, request, folded } = useAtomValue(shownCaptainRequestAtom(props.threadRef));
   if (request === undefined) return null;
@@ -409,6 +417,7 @@ export function CaptainRequests(props: {
     pickCaptainRequest(appAtomRegistry, props.threadRef, requests[next]!.key, fold);
   const own = isCaptainsOwn(request, props.threadRef);
   const title = own ? gt`Captain` : request.thread.title;
+  const Icon = CAPTAIN_REQUEST_ICON[request.kind];
   return (
     <section
       data-captain-requests
@@ -416,12 +425,13 @@ export function CaptainRequests(props: {
       className="mb-2 flex max-h-96 flex-col overflow-y-auto rounded-xl border border-warning/40 bg-card"
     >
       <header className="flex min-h-9 items-center gap-1 ps-3.5 pe-2 py-1 text-xs">
-        <CircleHelpIcon aria-hidden weight="fill" className="size-3.5 shrink-0 text-warning" />
-        <span className="flex min-w-0 flex-1 px-0.5">
+        <Icon aria-hidden weight="fill" className="size-3.5 shrink-0 text-warning" />
+        <span aria-live="polite" className="flex min-w-0 flex-1 items-center gap-2 px-0.5">
           {own ? (
             <span className="truncate font-medium text-foreground">{title}</span>
           ) : (
             <InlineButton
+              className="min-w-0 shrink"
               onClick={() =>
                 props.onOpenThread(scopeThreadRef(request.thread.environmentId, request.thread.id))
               }
@@ -431,7 +441,14 @@ export function CaptainRequests(props: {
               </span>
             </InlineButton>
           )}
+          {/* On a phone the icon says it, so the name keeps the room. */}
+          <span className="shrink-0 text-muted-foreground max-sm:sr-only">
+            {captainRequestKindText(request.kind, m)}
+          </span>
         </span>
+        {request.kind === "question" ? (
+          <QuestionProgress key={request.key} request={request} />
+        ) : null}
         {requests.length > 1 ? (
           <span className="flex shrink-0 items-center text-muted-foreground tabular-nums">
             <Button
@@ -466,9 +483,6 @@ export function CaptainRequests(props: {
         >
           <ChevronDownIcon className={folded ? "rotate-180" : undefined} />
         </Button>
-        {request.kind === "question" ? (
-          <QuestionActions key={request.key} request={request} />
-        ) : null}
       </header>
       {folded ? null : (
         <BackgroundThreadContext value={use(BackgroundThreadContext) || props.quietKeys}>
