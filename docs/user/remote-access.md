@@ -57,7 +57,7 @@ The connection is saved in the desktop app. Manage or remove it in **Settings �
 
 ## Name your environments
 
-Environments use their machine's name. To rename one on every device, open **Settings → Sharing & access**, select the machine, and choose **Rename…** from its menu. On mobile, open the machine in **Settings → Environments** and tap its name to rename it or its icon to change the icon. On the host, run `supaterm environment name "Big Box"` or set `"environmentName"` in its `userdata/settings.json`. Run `supaterm environment name --reset` to use the machine's name again.
+Environments use their machine's name. To rename one on every device, including the machine you are using, open **Settings → Environments** and choose **Rename…** from its menu. On mobile, open the machine in **Settings → Environments** and tap its name to rename it or its icon to change the icon. On the host, run `supaterm environment name "Big Box"` or set `"environmentName"` in its `userdata/settings.json`. Run `supaterm environment name --reset` to use the machine's name again.
 
 ## Get thread notifications on your phone
 
@@ -85,7 +85,7 @@ On web and desktop, open **Settings → Environments → Routes** on the machine
 
 Supaterm can ask the Tailscale app on the host to serve it over HTTPS on your tailnet. Install Tailscale and sign in on the host and on the device you connect from. A relay pairing already connects directly over your tailnet when both devices have joined it, so Tailscale HTTPS is for browsers and for pairing without the relay.
 
-- **Desktop host**: Enable **Settings → Sharing & access → Network & server → Tailscale HTTPS**. **Network access** can stay off. Turn it off there to remove the route. When the desktop app runs only its WSL backend, sign in to Tailscale on Windows and keep WSL localhost forwarding enabled.
+- **Desktop host**: Enable **Settings → Sharing & access → Network & server → Tailscale HTTPS**. **Network access** can stay off. Turn Tailscale HTTPS off there to remove the route. It belongs to the tailnet you turned it on for: on another tailnet it pauses, and it returns when you switch back. To use it on the other tailnet, turn it off and on while you are there. The first tailnet keeps its route until you switch back and remove it with the command below. When the desktop app runs only its WSL backend, sign in to Tailscale on Windows and keep WSL localhost forwarding enabled.
 - **CLI host**: Start the server with `supaterm serve --tailscale-serve`, or run `supaterm pair --tailscale` for a server that is already running. The link uses an address such as `https://machine.tailnet.ts.net/`. The route `pair --tailscale` adds persists across restarts; remove it with `tailscale serve --https=443 --set-path=/ off`. If port 443 is taken, choose another with `--tailscale-serve-port`.
 - **Requirements**: Your tailnet needs [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates). On Linux, a non-root user needs Tailscale's [operator permission](https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission). Without them, Supaterm still starts but cannot add the HTTPS route.
 
@@ -183,7 +183,7 @@ A Git checkout continues in a new worktree with your unpushed commits, uncommitt
 - If the bundle exceeds 50 MiB, push the branch and retry. Moving a Git repository requires at least one commit.
 - If the branch is already checked out on the destination, the new worktree starts at the incoming commit with a detached HEAD. The existing checkout stays intact. A diverged branch that is free to check out blocks the move.
 - Commit and push changes inside submodules first; the destination checks them out from their remotes. Stage renames or deletions of Git LFS files and push new LFS content first; LFS files arrive as pointers.
-- Let subagents finish or stop them first. Unpushed subagent work travels as `supaterm/moved/…` branches. If the destination has one of those branches checked out at a different commit, switch that checkout to another branch before retrying.
+- Let subagents finish or stop them first. If one that hit a usage limit resumes after the move, its result goes to the moved thread. While that machine is off, Supaterm keeps trying for about a week, then says so in the copy left behind. Unpushed subagent work travels as `supaterm/moved/…` branches. If the destination has one of those branches checked out at a different commit, switch that checkout to another branch before retrying.
 - Over a link with less than full access, open the moved thread on the destination and choose **Make it a normal thread** to continue.
 - If the connection drops mid-move, the thread stays locked while Supaterm keeps checking whether it arrived. If a check fails, choose **Release anyway** to continue here. The thread may then also be running on the destination.
 

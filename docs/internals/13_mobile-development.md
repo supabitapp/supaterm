@@ -14,6 +14,9 @@
   ([`metro.config.js`](../../apps/mobile/metro.config.js)), so an import evaluates at first use, not
   at launch. Startup work that must always run, like outbox delivery, is an `install*` function in
   `App.tsx`'s service list. `import "x"` still runs in place.
+- **Home starts from a partial copy.** A launch draws Home from a [small saved
+  copy](../../packages/client-runtime/src/platform/homeShellRow.ts) while the full thread list loads.
+  Never save that copy over the full one. Raise `HOME_SHELL_VERSION` when its stored form changes.
 
 ## Measuring renders
 

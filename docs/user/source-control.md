@@ -36,12 +36,12 @@ On github.com and GHE.com, agents use the login you chose too, so their `gh` com
 
 - Repositories where you chose no login, or the login is no longer signed in.
 - Hosts where Supaterm uses a saved token or `GH_TOKEN`.
-- Grok Build and OpenCode, where one process serves several threads.
+- OpenCode, where one process serves several threads.
 - GitHub Copilot, unless the instance sets `COPILOT_GITHUB_TOKEN`. In that case, `gh` uses the repository login and Copilot uses the token.
 - GitHub Enterprise Server, where agents use the `gh` login for that host.
 - A provider with its own `GH_TOKEN` or `GITHUB_TOKEN` in Settings.
 
-After you change a login, Claude uses it from its next turn. Other agents keep the old one until their session restarts, so stop the thread first.
+After you change a login, Claude and Grok Build use it from their next turn. Grok Build refuses that turn while commands it started still run in the background. Other agents keep the old login until their session restarts, so stop the thread first.
 
 Update the server and the client before you set owner and repository rules.
 
@@ -62,9 +62,9 @@ Once **Push** or **Commit & push** starts pushing, select **Cancel** to stop it.
 
 ## Start, clone, or publish a project
 
-- **New project**: Choose **New project** in the command palette (`Cmd/Ctrl+K`) or under **Add Project** and type a name. Supaterm creates a Git repository in `~/.supaterm/projects` and opens a thread in it. Turn on **Create private repository** to also publish it to a host you are signed in to.
-- **Clone**: Use **Add Project** to pick a hosting provider or paste a Git URL. A branch or file page copied from GitHub, GitLab, GitCafe, Codeberg, or Bitbucket also works. The clone runs in the background, so you can draft your first prompt. When the host refuses the machine's SSH key, Supaterm clones over HTTPS instead; when GitHub refuses HTTPS credentials, it retries over SSH.
-- **Clone into host folders**: Turn this on in **Settings → Threads** (or **Source control & issues** on mobile) for [ghq](https://github.com/x-motemen/ghq)-style `<host>/<owner>/<repo>` paths under **Add project starts in**.
+- **New project**: Choose **New project** in the command palette (`Cmd/Ctrl+K`) or under **Add Project** and type a name. Supaterm creates a Git repository in the folder set in **Settings → Threads → Projects folder**, which must already exist, and opens a thread in it. With no folder set, it uses `~/.supaterm/projects`. Turn on **Create private repository** to also publish it to a host you are signed in to.
+- **Clone**: Use **Add Project** to pick a hosting provider or paste a Git URL. A branch or file page copied from GitHub, GitLab, GitCafe, Codeberg, or Bitbucket also works. Supaterm suggests your **Projects folder** as the location. The clone runs in the background, so you can draft your first prompt. When the host refuses the machine's SSH key, Supaterm clones over HTTPS instead; when GitHub refuses HTTPS credentials, it retries over SSH.
+- **Clone into host folders**: Turn this on in **Settings → Threads** (or **Source control & issues** on mobile) for [ghq](https://github.com/x-motemen/ghq)-style `<host>/<owner>/<repo>` paths under your **Projects folder**.
 - **Publish**: For a local repository without a remote, **Publish repository** in [Git actions](#show-git-actions) creates the hosted repository, adds it as `origin`, and pushes your commits.
 
 ## Review turn changes
@@ -90,7 +90,7 @@ A GitHub checkout with an `upstream` remote lists the upstream repository's pull
 
 ### Review guides (beta)
 
-Turn on **Review guides (beta)** in **Settings → Source control & issues** to add a **Guide** tab to pull requests. Choose **Write guide** for an ordered tour of the change by Claude or Codex. Stops marked **Look closely** need a maintainer's call.
+Turn on **Review guides (beta)** in **Settings → Source control & issues** to add a **Guide** tab to pull requests. Choose **Write guide** for an ordered tour of the change by Claude, Codex, or Grok Build. Stops marked **Look closely** need a maintainer's call.
 
 - Shape emphasis and ordering with **Review guide instructions** in the same settings; projects can override them. **Review guide model** picks the model.
 - On web, select lines in a stop to add a review comment or ask an agent about that stop.
@@ -103,7 +103,7 @@ A thread can link several pull requests, including ones from another repository 
 - **Agent pull request tools**: Agents can read, open, update, reply on, and merge pull requests in the thread's repository with your configured sign-in. A merge is refused if someone pushed since the agent last read the pull request.
 - **Watch a pull request**: Ask the agent to watch or babysit a pull request, or turn it on in **Linked items**. The server checks at least every 2 minutes. It wakes the agent when a check fails or waits for a maintainer's approval, when required checks pass (or pass again after a rerun it is waiting on), and on comments or reviews from someone else, conflicts, a merge-queue drop on github.com, cancelled auto-merge on GitHub, or a merge or close. A successful merge by the watching agent itself skips the wake-up.
   - A watched thread stays in **Working** while checks run, or until the pull request merges or closes when you asked the agent to act on it. It is never marked Done automatically.
-  - Watching ends on merge or close, when you press Stop, when you mark the thread Done or archive it, after 10 comment-only wakes in a row, or after 8 failed reads in a row. In the thread details card, click the eye on a watched pull request to stop watching. Subagents cannot watch pull requests; the thread that delegated to them does.
+  - Watching ends on merge or close, when you press Stop, when you mark the thread Done or archive it, after 10 comment-only wakes in a row, or after 8 failed reads in a row. In the thread details card, click the eye on a watched pull request to stop watching. Subagents cannot watch pull requests, except threads run by a [captain](./subagents.md#captains-beta); the thread that delegated to them does.
 
 ## GitHub stacks
 

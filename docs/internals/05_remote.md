@@ -39,6 +39,14 @@ receiving side lists, renews and revokes it like any other session.
   A layout command still needs a person's
   [approval of its text](./04_environment-auth.md#non-standard-principals) and, for an agent, a
   thread in Full access.
+- **A captain's takeover of a linked thread never moves the thread.** It is two records, one on each
+  machine, joined by a `claimId`. A failed takeover is
+  [undone once](../../apps/server/src/peer/CaptainClaims.ts) and reported, with no retries or
+  recovery. The thread's user can always release it, even with the captain's machine off or unlinked.
+- **The thread's machine has to allow a takeover.** It takes a full-access link, and **Captains**
+  must be on there too. A release is accepted with the setting off, so that no thread is stranded. A
+  takeover by the captain's agent stays within the captain's permission mode. A person's own move is
+  not limited by that mode, as on a single machine.
 - **Namespace idempotency keys.** Every caller on the linking side shares one session on the
   receiving side, so hash keys with the caller's namespace before forwarding.
 - **Linked threads use the standard thread stream.**

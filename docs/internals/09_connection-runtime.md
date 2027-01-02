@@ -24,12 +24,14 @@ session ownership here prevents competing reconnect loops.
   earlier routes to finish, and later routes wait for it.
 - Foregrounding, network changes, explicit retries, offline reports and an unanswered request probe
   the session first. OS offline reports are often wrong, especially for loopback. Only a failed
-  probe replaces the socket, with one exception: a socket that died during suspension can give no
-  close event. After a long mobile suspension, a direct route races a replacement against the
-  probe. After a mobile resume or a network change, a relay route starts one only at the quick
-  probe deadline, and the old socket can still win until the standard deadline, because a live relay
-  socket can answer that late. An SSH route never does, because its tunnel costs too much to open on speculation. Desktop takes system wake
-  from Electron's power monitor, because the window can stay visible across sleep.
+  probe replaces the socket, with two exceptions on direct routes. A socket that died during
+  suspension can give no close event, so after a long mobile suspension a replacement races the
+  probe. A socket usually goes with its network, so a network change or a return online dials a
+  replacement at once, and the old session stays until the new one is ready. After a mobile resume
+  or a network change, a relay route starts one only at the quick probe deadline, and the old socket
+  can still win until the standard deadline, because a live relay socket can answer that late. An SSH
+  route never does, because its tunnel costs too much to open on speculation. Desktop takes system
+  wake from Electron's power monitor, because the window can stay visible across sleep.
 - On an [Encrypted Relay](./06_encrypted-relay.md) route, those probes wait for the WebSocket itself.
   The tunnel carries HTTP on separate streams, so it can answer HTTP while WebSocket replies are
   delayed.
@@ -39,6 +41,7 @@ session ownership here prevents competing reconnect loops.
   [`setBackgroundUse`](../../packages/client-runtime/src/connection/backgroundUse.ts).
 - React Native's timers stop on Android in the background, and on iOS once it suspends the app. Send
   anything that must reach a host as the app backgrounds from the AppState event, not behind a timer.
+  For the same reason, leaving the app ends every wait between the routes of an attempt.
 - The [registry](../../packages/client-runtime/src/connection/registry.ts) keeps the registration and
   cached projections through an involuntary disconnect. Explicit removal clears credentials, caches
   and drafts.
@@ -65,6 +68,9 @@ Session listings keep connected sessions after their credential expires so they 
   own sync state. Never label a failed subscription "reconnecting" when the transport is healthy.
 - Cached projections stay readable offline, but must never imply a live connection or overwrite newer
   live data on reconnect.
+- The desktop page can [open on saved projects](../../apps/web/src/earlyDesktopStart.ts) before its
+  local server answers. Only the boot screen shows database work, so the page goes back to it when
+  that work starts.
 - **Shell snapshots are intentionally partial.** Servers omit idle subagent children and older done
   threads, so a missing row never proves a thread is deleted. Verify with the family or server before
   deleting data or worktrees. A `thread.removed` item proves it only when marked `deleted`, because

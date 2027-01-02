@@ -92,8 +92,9 @@ and turn on **Start with every session**. A server only one project uses has its
 own choice; select the project first.
 
 A server you change in Settings → Tools reaches an open Claude thread with your next message, which
-restarts Claude. If you only added servers and a server the agent started is running, such as a dev
-server, Claude keeps going and gets them after that server stops.
+restarts Claude once its background work finishes and any one-time scheduled wakeup has run. If you
+only added servers and a server the agent started is running, such as a dev server, Claude keeps
+going and gets them after that server stops.
 
 Set `"enabled": false` on a server to switch it off without removing it. The names `supaterm` and
 `supaterm-direct` are taken by Supaterm's own servers.

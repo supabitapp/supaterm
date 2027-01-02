@@ -49,7 +49,7 @@ If a turn fails because its workspace folder is missing, restore the folder and 
 
 - **Drop files onto a thread** (web/desktop): Drag files onto a thread row to attach them to its composer.
 - **Pin and reorder**: Pin a thread from its menu, or drag threads between **Pinned**, **Needs you**, and **Done**. Drag a thread from **Snoozed** to **Needs you** to wake it. On mobile, choose **Arrange threads** from a thread's menu. The pinned order syncs across devices. Pinned threads are never marked Done automatically.
-- **Undo** (web/desktop): Unpinning, marking Done, snoozing, archiving, or discarding a draft shows a 5-second **Undo** notice (`mod+z`; see [Keybindings](./keybindings.md)).
+- **Undo** (web/desktop): Unpinning, marking Done, snoozing, archiving, discarding a draft, or moving a thread to or from a [captain](./subagents.md#captains-beta) shows a 5-second **Undo** notice (`mod+z`; see [Keybindings](./keybindings.md)).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or set **Thread title instructions** in **Settings → Threads → Text generation** (global or per project).
 - **Thread rows**: **Thread list options → Thread rows** (the filter button on mobile) switches between **Compact**, one line per thread, and **Detailed**, which adds a second. To choose what Detailed rows show, open **Settings → Appearance → Sidebar thread rows** and select **Customize** (web/desktop), or open **Settings → Thread rows** (mobile). On web and desktop, hover over a row for the details it leaves out.
 
@@ -58,7 +58,7 @@ If a turn fails because its workspace folder is missing, restore the folder and 
 The thread list sorts threads by what they want from you:
 
 - **Pinned**: Threads you keep at the top, even while they run.
-- **Needs you**: Threads waiting for you to answer, read, or continue, and your unsent drafts. A green check marks a result you have not read.
+- **Needs you**: Threads waiting for you to answer, read, or continue, and your unsent drafts. A green check marks a result you have not read. [Captains](./subagents.md#captains-beta) come first and stay here while their threads work.
 - **Working**: Threads that are running (dashed circle) or waiting on subagents, side chats, watched PRs, or monitors (clock). The time counts from your message, or from when the wait began. Threads in a [group](#thread-groups-beta) stay with their group instead. A dev server the agent left running does not keep a thread here.
 - **Snoozed**: Threads you put off, with the time left until they wake.
 - **Done**: Threads you finished.
@@ -106,6 +106,8 @@ While the setting is off for a machine, its threads list as normal and its agent
 
 On web and desktop, `Cmd/Ctrl+Shift+D` marks the open thread Done, or reopens it if it is already Done. **Reopen thread** returns it to active work.
 
+Deleting a thread also deletes its side chats and subagents, and stops commands its agent left running, such as a dev server. Deleting a captain [deletes the threads it runs](./subagents.md#stop-or-delete-a-captain).
+
 > Tip: If an automation posts into a thread, mark it Done instead of archiving. Archiving makes each run fail.
 
 ### Automatic completion
@@ -145,7 +147,7 @@ On mobile, long-press the copy button under your message or tap the pin under an
 
 ## Usage limits, subagents, and thread details
 
-- **Usage limits**: When a provider hits a rate or usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**, or turn on the defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**). If the provider refuses a scheduled resume without giving a new reset time, Supaterm retries after 2, 5, and 15 minutes. Choose **Cancel auto-resume** or stop the thread to cancel the next retry.
+- **Usage limits**: When a provider hits a rate or usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**, or turn on the defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**). A thread set to resume continues early if its usage readings show the used-up limit clearing. If the provider refuses a scheduled resume without giving a new reset time, Supaterm retries after 2, 5, and 15 minutes. Choose **Cancel auto-resume** or stop the thread to cancel the next retry.
 - **Limits in delegated work**: A delegated task can wait up to five minutes for a known reset. For longer waits, the parent receives the limit and reset time. Marking the parent Done or archiving it prevents automatic retries of its local subagents, but a **Resume at reset** choice on the child still applies. Cancel a task you've replaced so it stays stopped.
 - **Limits in workflow steps**: Steps follow the [workflow's](./workflows.md) retry policy. You can still choose **Resume at reset** on a specific step.
 - **Subagents**: Expand the work duration to follow delegated work. On mobile, tap the agent count to open **Agents**. Stopping a parent thread also stops its delegated subagents. See [Subagents and delegation](./subagents.md).
