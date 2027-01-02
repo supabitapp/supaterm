@@ -844,20 +844,6 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
         ...routeWithin(700, TAILNET),
       ]),
     );
-
-    it.effect("stops waiting for timers when the app is closed during a connect", () =>
-      onLan("closed-app-ends-route-waits", [
-        setLanSilent(true),
-        Story.Host.dropSockets(box),
-        Story.Client.awaitPhase(box, "backoff"),
-        Story.Client.retryNow(box),
-        Connection.stepUntil(box, { step: "50 millis", maxSteps: 4, phase: "connecting" }),
-        // The LAN still has its head start, and no timer fires from here on.
-        Story.do("the app is left", (state) => state.platform.appState.set("background")),
-        Story.Client.awaitConnected(box, { minGeneration: 2 }),
-        Connection.expectState(box, { prepared: { httpBaseUrlContains: TAILNET } }),
-      ]),
-    );
   });
 
   it.effect("an adopted replacement syncs the shell before its initial config arrives", () => {

@@ -14,11 +14,7 @@ export {
 export { runEach, runIsolated } from "./runEach.ts";
 export * from "./shellCacheDecoding.ts";
 export * from "./serverConfigDecoding.ts";
-export {
-  isServerConfigDigest,
-  rememberServerConfigDigest,
-  serverConfigDigest,
-} from "./serverConfigDigest.ts";
+export { isServerConfigDigest, serverConfigDigest } from "./serverConfigDigest.ts";
 export * from "./serverConfigReuse.ts";
 export * from "./shellCacheEncoding.ts";
 export * from "./threadCacheEncoding.ts";

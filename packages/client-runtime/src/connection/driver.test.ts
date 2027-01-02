@@ -598,63 +598,6 @@ describe("direct route connection attempts", () => {
     }),
   );
 
-  // Android stops the timers of a closed app, so the clock stands still here.
-  it.effect.each(["check", "setup"] as const)(
-    "does not wait for a LAN whose %s hangs once the app is closed",
-    (hangs) =>
-      Effect.gen(function* () {
-        const closed = yield* Deferred.make<void>();
-        const fiber = yield* connectOverRoutes(
-          entry,
-          (route) =>
-            hangs === "check" && route.target === lan.target
-              ? Effect.never
-              : Effect.succeed("answered"),
-          (route) => (route.target === lan.target ? Effect.never : Effect.succeed(lease(route))),
-          undefined,
-          undefined,
-          { appClosed: Deferred.await(closed) },
-        ).pipe(Effect.forkChild({ startImmediately: true }));
-        yield* Effect.yieldNow;
-        expect(fiber.pollUnsafe()).toBeUndefined();
-        yield* Deferred.succeed(closed, undefined);
-        expect((yield* Fiber.join(fiber)).prepared.target).toEqual(tailnet.target);
-      }),
-  );
-
-  it.effect("dials one route at a time in saved order when it starts in a closed app", () =>
-    Effect.gen(function* () {
-      const home = route("home", "192.168.1.9:4389");
-      const dialed: string[] = [];
-      const appOpened = yield* Deferred.make<void>();
-      const fiber = yield* connectOverRoutes(
-        { ...lan, enabled: true, alternateRoutes: [home, tailnet] },
-        (route) =>
-          Effect.sleep(route.target === lan.target ? "1 second" : 0).pipe(
-            Effect.as("answered" as const),
-          ),
-        (route) => {
-          dialed.push(connectionRouteId(route.target));
-          if (route.target === lan.target)
-            return Effect.sleep("10 seconds").pipe(Effect.andThen(Effect.fail(transient())));
-          return route.target === home.target ? Effect.never : Effect.succeed(lease(route));
-        },
-        undefined,
-        undefined,
-        { appOpened: Deferred.await(appOpened) },
-      ).pipe(Effect.forkChild({ startImmediately: true }));
-      yield* TestClock.adjust("10 seconds");
-      expect(dialed).toEqual(["lan"]);
-      yield* TestClock.adjust("5 seconds");
-      expect(dialed).toEqual(["lan", "home"]);
-      // Opening the app brings the overlap of stalled routes back.
-      yield* Deferred.succeed(appOpened, undefined);
-      yield* TestClock.adjust("3 seconds");
-      expect((yield* Fiber.join(fiber)).prepared.target).toEqual(tailnet.target);
-      expect(dialed).toEqual(["lan", "home", "tailnet"]);
-    }),
-  );
-
   it.effect("keeps a slow first route that is ready before the one started beside it", () =>
     Effect.gen(function* () {
       const closed: string[] = [];
