@@ -60,7 +60,7 @@ const make = Effect.gen(function* () {
     const { label, platform, relayEndpoint, irohRelayUrls } = yield* environment.getDescriptor;
     const direct = (yield* endpoints.resolveAvailable()).map((endpoint) => endpoint.httpBaseUrl);
     return {
-      label: label.slice(0, 128),
+      label: label.slice(0, 128).trim(),
       os: platform.os,
       // The LAN is plain HTTP, which only an app that was paired over it may use.
       addresses: [

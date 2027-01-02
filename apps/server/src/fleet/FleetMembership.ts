@@ -131,10 +131,13 @@ export class FleetMembership extends Context.Service<
         readonly keepWaiting?: boolean;
       },
     ) => Effect.Effect<void, FleetError>;
-    /** Takes the caller's page and answers with what it lacks. `supply` false only takes. */
+    /**
+     * Takes a page and answers with what the sender lacks. Anyone may hand in records, which prove
+     * themselves. A `member` that lost its standing is told only why.
+     */
     readonly exchange: (
       request: FleetExchangeRequest,
-      options?: { readonly source?: FleetEnrollmentId; readonly supply?: boolean },
+      member?: FleetEnrollmentId,
     ) => Effect.Effect<FleetExchangeResponse, FleetError>;
     /** The records that prove `enrollmentId`, as one page. */
     readonly evidence: (
@@ -636,13 +639,26 @@ const make = Effect.gen(function* () {
     yield* applyLocked([profileItem(signer, view.fleetId, view.self, revision, fields)]);
   }, lock.withPermits(1));
 
+  /** The removals of `enrollmentId` with what they rest on, so it can see for itself that it is out. */
+  const verdictOn = (view: FleetView, enrollmentId: FleetEnrollmentId) =>
+    [...view.records.values()].flatMap(({ id, body }) =>
+      body.type === "removal" && body.enrollmentId === enrollmentId
+        ? fleetSupportChain(view.records, id).flatMap((fact) => view.items.get(fact.id) ?? [])
+        : [],
+    );
+
   const exchange: FleetMembership["Service"]["exchange"] = Effect.fn("FleetMembership.exchange")(
-    function* (request, options = {}) {
+    function* (request, member) {
       const before = yield* requireView;
       if (before.fleetId !== request.fleetId) {
         return yield* error("other-fleet", "This computer is in another fleet.");
       }
-      if (request.items.length > 0) yield* applyLocked(request.items, options);
+      if (request.items.length > 0) {
+        yield* applyLocked(request.items, {
+          source: member,
+          keepWaiting: member === undefined || before.enrollments.has(member),
+        });
+      }
       const view = yield* requireView;
       const waiting = new Set(
         request.offer.length === 0
@@ -651,14 +667,24 @@ const make = Effect.gen(function* () {
       );
       const want = request.offer.filter((id) => !view.items.has(id) && !waiting.has(id));
       const from = request.cursor?.store === view.store ? request.cursor.sequence : 0;
-      const same = view.digest === request.digest;
-      const supply = !same && options.supply !== false;
-      const rest = supply ? [...view.items.values()].filter((item) => item.sequence > from) : [];
+      const status = member === undefined ? "active" : view.enrollments.get(member)?.status;
+      const welcome = status === "active" || status === "suspended";
+      const rest =
+        view.digest === request.digest
+          ? []
+          : welcome
+            ? [...view.items.values()].filter((item) => item.sequence > from)
+            : member === undefined
+              ? []
+              : verdictOn(view, member);
       const page = fleetPage(rest, fleetIdsSize(want));
       return {
         digest: view.digest,
-        cursor: { store: view.store, sequence: page.at(-1)?.sequence ?? from },
-        more: page.length < rest.length,
+        cursor: {
+          store: view.store,
+          sequence: welcome ? (page.at(-1)?.sequence ?? from) : from,
+        },
+        more: welcome && page.length < rest.length,
         items: page.map(({ body, signature }) => ({ body, signature })),
         want,
       };

@@ -343,6 +343,7 @@ const make = Effect.gen(function* () {
     { proof, evidence },
     client,
   ) {
+    if (membership.disabled !== undefined) return yield* error("disabled", membership.disabled);
     const view = yield* requireFleet(proof.fleetId);
     if (view.selfStatus !== "active") {
       return yield* error(
@@ -371,15 +372,10 @@ const make = Effect.gen(function* () {
   }) {
     const view = yield* requireFleet(proof.fleetId);
     const subject = findSubject(view, proof, exchange.items);
-    if (subject?.kind !== "computer") return yield* MISSING_EVIDENCE;
+    if (subject === undefined) return yield* MISSING_EVIDENCE;
     yield* checkProof(proof, "sync", subject);
-    // Anyone may hand in records, which prove themselves. Only a member is told of others.
-    const status = view.enrollments.get(proof.enrollmentId)?.status;
     return {
-      exchange: yield* membership.exchange(exchange, {
-        source: proof.enrollmentId,
-        supply: status === "active" || status === "suspended",
-      }),
+      exchange: yield* membership.exchange(exchange, proof.enrollmentId),
       challenge: yield* newChallenge,
     };
   });

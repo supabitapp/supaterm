@@ -13,6 +13,7 @@ import { irohJoinFailureOf } from "@supaterm/shared/iroh/helperClient";
 import { pairingBootstrapRelays, parsePairingWords } from "@supaterm/shared/iroh/protocol";
 import { fleetInvitationPairingId, sealFleetBody } from "@supaterm/shared/fleet/records";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -29,6 +30,7 @@ import * as FleetTransport from "./FleetTransport.ts";
 import { fleetInvitationSubject } from "./invitationSubject.ts";
 
 const WORDS_TIMEOUT = Duration.seconds(30);
+const WORDS_KEPT = Duration.minutes(5);
 /** Joining is done once the approval is stored, so a slow rest of the history can follow. */
 const FIRST_SYNC_TIMEOUT = Duration.seconds(20);
 const DEPARTURE_TIMEOUT = Duration.seconds(10);
@@ -90,13 +92,20 @@ const make = Effect.gen(function* () {
     );
   };
 
+  // Words open once, and a person looks at an invitation before accepting it.
+  let openedWords:
+    | { readonly words: string; readonly link: string; readonly until: number }
+    | undefined;
+
   const invitationLink = Effect.fn("FleetCommands.invitationLink")(function* (invitation: string) {
     const pairing = parsePairingWords(invitation);
     if (pairing === null) return invitation;
+    const now = yield* Clock.currentTimeMillis;
+    if (openedWords?.words === pairing.words && now < openedWords.until) return openedWords.link;
     const client = yield* helper.client.pipe(
       Effect.mapError(() => error("unreachable", WORDS_FAILURES.unavailable)),
     );
-    return yield* Effect.tryPromise({
+    const link = yield* Effect.tryPromise({
       try: async (signal) => {
         await client.start(pairingBootstrapRelays(pairing.lookupUrl));
         const joining = client.join(pairing);
@@ -110,6 +119,8 @@ const make = Effect.gen(function* () {
         orElse: () => Effect.fail(error("unreachable", WORDS_FAILURES.unreachable)),
       }),
     );
+    openedWords = { words: pairing.words, link, until: now + Duration.toMillis(WORDS_KEPT) };
+    return link;
   });
 
   /** The computer behind an invitation, without spending it. */

@@ -362,6 +362,61 @@ it.live("repeats of an approval and idle checks cost almost nothing", () =>
   }).pipe(Effect.scoped),
 );
 
+it.live("four words that open only once still allow a look before joining", () =>
+  Effect.gen(function* () {
+    const mac = yield* startComputer("mac");
+    yield* mac.commands.create;
+    const invitation = yield* mac.invitation("computer");
+    let opened = 0;
+    const linux = yield* startComputer("linux", {
+      words: () => {
+        opened += 1;
+        return opened === 1 ? Promise.resolve(invitation) : Promise.reject(new Error("used"));
+      },
+    });
+    const words = "violin garden tiger lamp";
+    expect((yield* linux.commands.preview(words)).computers).toEqual(["mac"]);
+    yield* linux.commands.join(words);
+    expect(yield* linux.members).toEqual({ mac: "active", linux: "active" });
+  }).pipe(Effect.scoped),
+);
+
+it.live("a removed computer learns only that it is out", () =>
+  Effect.gen(function* () {
+    const mac = yield* startComputer("mac");
+    const linux = yield* startComputer("linux");
+    yield* joinFleet(mac, linux);
+    yield* sleep(linux, true);
+    yield* mac.commands.remove(yield* mac.enrollmentOf("linux"));
+    const phone = installApp("phone");
+    yield* phone.enroll(mac, credentialOf(yield* mac.invitation("app")), phone.newSubject());
+    yield* linux.sync.syncWith(yield* linux.enrollmentOf("mac"));
+    expect((yield* linux.commands.show).fleet?.selfStatus).toBe("removed");
+    expect(yield* linux.members).toEqual({ mac: "active", linux: "removed" });
+    expect(yield* reasonOf(linux.commands.invite({ kind: "app" }, linux.owner.sessionId))).toBe(
+      "removed",
+    );
+    yield* linux.commands.leave;
+    expect((yield* linux.commands.show).fleet).toBeNull();
+  }).pipe(Effect.scoped),
+);
+
+it.live("an app on hold can still hear what settles it", () =>
+  Effect.gen(function* () {
+    const mac = yield* startComputer("mac");
+    yield* mac.commands.create;
+    const phone = installApp("phone");
+    const subject = phone.newSubject();
+    yield* phone.enroll(mac, credentialOf(yield* mac.invitation("app")), subject);
+    const fleetId = yield* fleetIdOf(mac);
+    const proof = yield* phone.prove(mac, "sync", fleetId, subject.enrollmentId);
+    const { exchange } = yield* mac.client.fleet.sync({
+      payload: { proof, exchange: { fleetId, digest: "", cursor: null, offer: [], items: [] } },
+    });
+    expect(exchange.items.length).toBeGreaterThan(2);
+  }).pipe(Effect.scoped),
+);
+
 it.live("limited links, strangers and other fleets get nothing", () =>
   Effect.gen(function* () {
     const mac = yield* startComputer("mac");

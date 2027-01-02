@@ -19,6 +19,7 @@ import {
   signFleetBytes,
   signFleetItem,
 } from "@supaterm/shared/fleet/records";
+import { createIrohHelperClient } from "@supaterm/shared/iroh/helperClient";
 import { buildPairingUrl } from "@supaterm/shared/remote";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -45,6 +46,7 @@ import * as ServerConfig from "../config.ts";
 import * as DirectEndpoints from "../environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerHttp from "../http.ts";
+import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as IrohHelperTestkit from "../iroh/IrohHelper.testkit.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -68,6 +70,8 @@ export interface ComputerOptions {
   /** Keeps its database and keys here, so the same computer can be started again. */
   readonly home?: string;
   readonly policy?: ManagedPolicyDocument;
+  /** What the four words open, for a computer that joins with them. */
+  readonly words?: () => Promise<string>;
   readonly capabilities?: Partial<ExecutionEnvironmentDescriptor["capabilities"]>;
 }
 
@@ -77,6 +81,7 @@ export const startComputer = Effect.fn("Fleet.testkit.startComputer")(function* 
   options: ComputerOptions = {},
 ) {
   const scope = yield* Scope.Scope;
+  const { words } = options;
   const asleep = yield* Ref.make(false);
   const requests = yield* Ref.make<ReadonlyArray<string>>([]);
   const server = yield* Layer.buildWithScope(
@@ -140,7 +145,20 @@ export const startComputer = Effect.fn("Fleet.testkit.startComputer")(function* 
       }),
     ),
     Layer.provide(RelayCompanion.layer),
-    Layer.provide(IrohHelperTestkit.layerTest),
+    Layer.provide(
+      words === undefined
+        ? IrohHelperTestkit.layerTest
+        : Layer.succeed(IrohHelper.IrohHelper, {
+            client: Effect.succeed({
+              ...createIrohHelperClient(
+                () => ({ send: () => {}, close: () => {} }),
+                () => "",
+              ),
+              start: () => Promise.resolve(""),
+              join: () => ({ payload: words(), cancel: () => {} }),
+            }),
+          }),
+    ),
     Layer.provide(ManagedPolicy.layerTest(options.policy)),
     Layer.provideMerge(layerDatabase),
     Layer.provideMerge(ServerSecretStore.layer),
